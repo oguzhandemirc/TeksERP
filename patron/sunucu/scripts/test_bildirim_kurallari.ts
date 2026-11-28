@@ -1,19 +1,21 @@
 // =============================================================================
 // BİLDİRİM KURALLARI BEKÇİSİ (B5) — her kural negatif + pozitif:
 //   §1 tekrar gönderim YOK: aynı olay iki turda tek satır, tek gönderim (pozitif: yeni gün yeni olay)
-//   §2 sessiz saatte gönderilmez → bitişe ertelenir (deneme hakkı yanmaz); bitişte gider · sessiz kapalı → hemen gider
+//   §2 sessiz saatte gönderilmez → bitişe ertelenir (deneme hakkı yanmaz); bitişte gider · sessiz kapalı → hemen gider ·
+//      ayar değişince ertelenen yeni ayarla yeniden değerlendirilir (§2e hâlâ sessiz → yine ertelenir, §2f kapatıldı → gider)
 //   §3 kapalı türe / "bildirim yok"a gönderilmez (ATLANDI) · açık tür gider · sonradan açılınca eski olay GİTMEZ
 //   §4 izinsiz hesaba gitmez: finans içerikli çek bildirimi yalnız finans izinli hesaba; doğuştan sonra izni
 //      düşürülen hesaba gönderim anında da gitmez
 //   §5 gelen kutusu sonucu yalnız yazana; eşik yalnız karşılaştırma (eşik = değer → olay yok)
 //   §6 tesis saati: gün anahtarı ve sessiz saat ANLIK `tesis.saatDilimi`nden (RLS altında okunur; yoksa İstanbul)
+//   §7 tesis varsayılanı değişince bütün hesapların ertelenmiş satırları yeniden değerlendirilir
 // Koşum: npx tsx scripts/test_bildirim_kurallari.ts
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import { withTesis } from "../src/lib/tenant";
 import { RecordingTransport } from "../src/push/transports";
 import { ayar, ayarYaz, anlikYaz, bildirimler, cihazKaydet, GECIKEN, simdikiSessiz, tur } from "./lib/bildirim-fikstur";
-import { hesapKur, kontrol, ortamKur, sonuc, temizleTesis, tesisKur, type Ortam, type TestHesabi } from "./lib/test-ortam";
+import { api, hesapKur, kontrol, ortamKur, sonuc, temizleTesis, tesisKur, type Ortam, type TestHesabi } from "./lib/test-ortam";
 
 const OZET_SIPARIS = ["bulut:ozet:oku", "bulut:siparis:oku"];
 const DAY = 86_400_000;
@@ -33,6 +35,28 @@ async function tesisSaatiBolumu(o: Ortam): Promise<void> {
     const satir = (await bildirimler(o, k.tesisId, "geciken-siparis"))[0];
     kontrol("§6a ⭐ gün anahtarı tesis gününden (New York 09.10, İstanbul 10.10 değil)", satir?.dedupKey === "geciken-siparis:2026-10-09", satir?.dedupKey ?? "satır yok");
     kontrol("§6b ⭐ sessiz saat tesis saatinden: New York 22:00 sessizde → ertelendi, gitmedi", r.created === 1 && t.sent.length === 0 && satir?.status === "BEKLIYOR", JSON.stringify(r));
+  } finally {
+    await temizleTesis(o, k.tesisId);
+  }
+}
+
+/** Kendi ayarı olmayan hesap tesis varsayılanıyla ertelenir; yönetici sessizliği kaldırınca hemen gider. */
+async function tesisVarsayilaniBolumu(o: Ortam): Promise<void> {
+  o.saat.ayarla(Date.parse("2026-10-20T09:00:00Z"));
+  const k = await tesisKur(o);
+  try {
+    const h = await hesapKur(o, k.tesisId, OZET_SIPARIS);
+    const yonetici = await hesapKur(o, k.tesisId, ["bulut:hesap:yonet"]);
+    await cihazKaydet(o, h);
+    await ayarYaz(o, h, null);
+    const varsayilan = async (s: ReturnType<typeof ayar>) => (await api(o, "POST", "/api/bildirim/tesis-varsayilani", { belirtec: yonetici.belirtec, govde: { ayarlar: s } })).status;
+    const v1 = await varsayilan(ayar({ sessiz: simdikiSessiz(o.saat.simdi(), 120) }));
+    await anlikYaz(o, k.tesisId, "ozet.siparis", GECIKEN(3));
+    const t = new RecordingTransport();
+    const r1 = await tur(o, k.tesisId, t);
+    const v2 = await varsayilan(ayar());
+    const r2 = await tur(o, k.tesisId, t);
+    kontrol("§7a ⭐ tesis varsayılanında sessiz kapatılınca ertelenen hemen gider", v1 === 200 && v2 === 200 && r1.deferred === 1 && r2.sent === 1 && t.sent.length === 1, JSON.stringify({ v1, v2, r1, r2 }));
   } finally {
     await temizleTesis(o, k.tesisId);
   }
@@ -73,6 +97,18 @@ async function main(): Promise<void> {
     o.saat.ilerlet(25 * 60_000);
     const s3 = await tur(o, k.tesisId, t);
     kontrol("§2d ⭐ pozitif: bitişten sonra gider", s3.sent === 1 && t.sent.length === 3, JSON.stringify(s3));
+    // Ertelenmiş satır ayar değişince yeni ayarla yeniden değerlendirilir (eski erteleme sabahı bekletmez).
+    const tq = new RecordingTransport();
+    o.saat.ilerlet(DAY);
+    await ayarYaz(o, a, ayar({ sessiz: simdikiSessiz(o.saat.simdi(), 120) }));
+    const e1 = await tur(o, k.tesisId, tq);
+    await ayarYaz(o, a, ayar({ sessiz: simdikiSessiz(o.saat.simdi(), 90) }));
+    const e2 = await tur(o, k.tesisId, tq);
+    const yeniden = (await bildirimler(o, k.tesisId)).at(-1)!;
+    kontrol("§2e yeni ayarda hâlâ sessiz → yine ertelenir, deneme hakkı yanmaz", e1.deferred === 1 && e2.deferred === 1 && e2.sent === 0 && tq.sent.length === 0 && yeniden.attempts === 0, JSON.stringify({ e1, e2, d: yeniden.attempts }));
+    await ayarYaz(o, a, ayar());
+    const e3 = await tur(o, k.tesisId, tq);
+    kontrol("§2f ⭐ ertelendikten sonra sessiz saat kapatılınca hemen gider (eski erteleme beklenmez)", e3.sent === 1 && tq.sent.length === 1, JSON.stringify(e3));
 
     console.log("\n§3 kapalı tür / bildirim yok");
     o.saat.ilerlet(DAY);
@@ -122,6 +158,9 @@ async function main(): Promise<void> {
 
     console.log("\n§6 tesis saati (ANLIK tesis.saatDilimi)");
     await tesisSaatiBolumu(o);
+
+    console.log("\n§7 tesis varsayılanı değişince ertelenen yeniden değerlendirilir");
+    await tesisVarsayilaniBolumu(o);
   } finally {
     await temizleTesis(o, k.tesisId);
     await o.kapat();
