@@ -24,13 +24,15 @@ import {
   type AllocationSummary,
 } from "./helpers/order-link-allocation.helper";
 
-type AllocationResult = { changes: AllocationChange[]; warnings: string[]; summary: AllocationSummary };
+export type AllocationResult = { changes: AllocationChange[]; warnings: string[]; summary: AllocationSummary };
 
 /**
  * Gönderilmeyen açık bağın miktarı KORUNUR (kısmi güncelleme). Satır başına sıralı
  * `updateMany WHERE {id, unlinkedAt:null}`; 0 satır = bağ koparıldı → 409.
+ * TEK BOĞAZ: Sipariş Bağla, iş emri yaratma ve Düzenle bu fonksiyondan yazar (tavan + defter);
+ * WO satır kilidi çağıranın işidir (yaratmada satır tx'in kendi doğumu).
  */
-async function applyAllocationsTx(
+export async function applyOrderLinkAllocationsTx(
   tx: Prisma.TransactionClient,
   workOrderId: string,
   entries: AllocationEntry[],
@@ -67,7 +69,7 @@ export async function setOrderLinkAllocations(
   const result = await prisma.$transaction(async (tx) => {
     // WO satır kilidi İLK ifade: tavan (giren metre) ve Σ eşzamanlı paylaştırma/top girişiyle yarışmasın.
     await touchWorkOrderTx(tx, workOrderId);
-    return applyAllocationsTx(tx, workOrderId, allocations, { trigger: ORDER_ALLOCATION_TRIGGER, userId });
+    return applyOrderLinkAllocationsTx(tx, workOrderId, allocations, { trigger: ORDER_ALLOCATION_TRIGGER, userId });
   });
 
   if (result.changes.length > 0) {

@@ -38,6 +38,8 @@ import {
   readProductionRouteMode,
 } from "../system-setting.service";
 import { withBarcodeRetry } from "../../utils/barcode-retry";
+import { applyOrderLinkAllocationsTx, type AllocationResult } from "../workorder-allocation.service";
+import { ORDER_ALLOCATION_TRIGGER } from "../helpers/order-link-allocation.helper";
 import { isClientTokenP2002, p2002Mentions } from "../../utils/p2002";
 import { assertWorkOrderReplayAlive, tokenReplay } from "../helpers/token-replay.helper";
 import { nextSeriesNo } from "../number-series.service";
@@ -576,7 +578,9 @@ export async function prepareCreate(this: WorkOrderServiceThis, data: WorkOrderC
     // ONUN üzerinden karar verilir (alan adı `batchNumber`, anlamı iş emri no).
     assertManualNumberAllowed("workOrder", manualWorkOrderNumber);
 
-    return { data, type, customerId, finalSteps, allocations, resolvedTargetItemId, woItemUsage, resolvedTargetColorId, routeWarnings, targetPropertyIds, targetValues, manualWorkOrderNumber, defaultTargetItem };
+    // `allocationOutcome`: insertPreparedTx'in paylaştırma sonucu (audit + uyarı için finishCreate okur).
+    const allocationOutcome = null as AllocationResult | null;
+    return { data, type, customerId, finalSteps, allocations, resolvedTargetItemId, woItemUsage, resolvedTargetColorId, routeWarnings, targetPropertyIds, targetValues, manualWorkOrderNumber, defaultTargetItem, allocationOutcome };
   }
 
 // eslint-disable-next-line max-params -- `this` bağlam bildirimi parametre değil; özgün metot 4 parametreli
@@ -584,9 +588,8 @@ export async function insertPreparedTx(this: WorkOrderServiceThis, tx: Prisma.Tr
     const { data, type, customerId, finalSteps, allocations, resolvedTargetItemId, woItemUsage, resolvedTargetColorId, targetPropertyIds, targetValues, manualWorkOrderNumber, defaultTargetItem } = prep;
     if (resolvedTargetItemId) await assertItemUsableTx(tx, resolvedTargetItemId, woItemUsage, { workOrderTarget: true });
     const workOrderNumber = manualWorkOrderNumber ?? (await this.generateWorkOrderNumber(numberDb));
-    // Gevşek model: per-kalem aşırı-tahsis kontrolü YOK. Sipariş bağı yalnız
-    // "bu iş emri hangi siparişler için" niyetidir (metraj taşımaz); fazla
-    // üretim Tambur'da stoğa düşer. Yalnız satırların varlığını doğrula.
+    // Gevşek model: sipariş açığı aşımı yalnız uyarı; fazla üretim Tambur'da stoğa düşer.
+    // Paylaştırma metresi bağdan SONRA tek boğazdan yazılır (`allocateOnCreateTx`).
     if (allocations.length > 0) {
       const found = await tx.orderLine.count({ where: { id: { in: allocations.map((a) => a.orderLineId) } } });
       if (found !== allocations.length) {
@@ -642,9 +645,10 @@ export async function insertPreparedTx(this: WorkOrderServiceThis, tx: Prisma.Tr
         ...(allocations.length > 0
           ? {
               orderLinks: {
+                // Bağ HEP 0 doğar; > 0 miktar aşağıda `applyOrderLinkAllocationsTx` ile yazılır.
                 create: allocations.map((a) => ({
                   orderLineId:  a.orderLineId,
-                  allocatedQty: a.allocatedQty,
+                  allocatedQty: 0,
                 })),
               },
             }
@@ -671,11 +675,33 @@ export async function insertPreparedTx(this: WorkOrderServiceThis, tx: Prisma.Tr
     // Kartsız WO olmaz → mobil fason sevkte ilk sevkten önce bile okutulabilir.
     await travelerCardService.createForWorkOrder(tx, wo.id, userId);
 
+    prep.allocationOutcome = await allocateOnCreateTx(tx, wo, allocations, userId);
     return wo;
   }
 
+/**
+ * Yaratmada paylaştırma: "Sipariş Bağla" ile AYNI boğaz (tavan, MT dışı 400, defter);
+ * ret tx'i geri alır, iş emri doğmaz. Yanıttaki bağlar yazılan miktarla güncellenir.
+ */
+async function allocateOnCreateTx(
+  tx: Prisma.TransactionClient,
+  wo: { id: string; orderLinks: { orderLineId: string; allocatedQty: Prisma.Decimal }[] },
+  allocations: { orderLineId: string; allocatedQty: number }[],
+  userId: string | undefined,
+): Promise<AllocationResult | null> {
+  const entries = allocations.filter((a) => a.allocatedQty > 0);
+  if (entries.length === 0) return null;
+  const done = await applyOrderLinkAllocationsTx(tx, wo.id, entries, { trigger: ORDER_ALLOCATION_TRIGGER, userId });
+  const to = new Map(done.changes.map((c) => [c.orderLineId, c.to]));
+  for (const l of wo.orderLinks) {
+    const v = to.get(l.orderLineId);
+    if (v !== undefined) l.allocatedQty = new Prisma.Decimal(v);
+  }
+  return done;
+}
+
 export async function finishCreate(workOrder: Awaited<ReturnType<WorkOrderService["insertPreparedTx"]>>, prep: PreparedWorkOrder, userId?: string) {
-    const { finalSteps, allocations, routeWarnings, targetPropertyIds, targetValues, defaultTargetItem } = prep;
+    const { finalSteps, allocations, routeWarnings, targetPropertyIds, targetValues, defaultTargetItem, allocationOutcome } = prep;
 
     await AuditService.log({
       userId,
@@ -691,6 +717,9 @@ export async function finishCreate(workOrder: Awaited<ReturnType<WorkOrderServic
         stepCount:          finalSteps.length,
         routeTemplateId:    workOrder.routeTemplateId,
         allocationCount:    allocations.length,
+        ...(allocationOutcome && allocationOutcome.changes.length > 0
+          ? { allocationChanges: allocationOutcome.changes, allocation: allocationOutcome.summary }
+          : {}),
         targetItemId:       workOrder.targetItemId,
         targetColorId:      workOrder.targetColorId,
         targetPropertyIds,
@@ -704,6 +733,7 @@ export async function finishCreate(workOrder: Awaited<ReturnType<WorkOrderServic
 
     // Tambursuz rota (KQ-D8, K7): yazılmış rotadan okunur; engel değil UYARI.
     routeWarnings.push(...(await collectWorkOrderDecisionWarnings(workOrder.id)));
+    routeWarnings.push(...(allocationOutcome?.warnings ?? []));
     return {
       success: true,
       data: workOrder,

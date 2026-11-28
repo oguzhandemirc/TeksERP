@@ -14,13 +14,23 @@
 //  §8 Klon (orderMode=keep) paylaştırmayı taşımaz → 0
 //  §9 CANCELLED → 409 WO_PLAN_FROZEN
 //  §10 Route kapısı: workorder:write ister, workorder:read 403
+//  §11 (2026-11-29) YARATMADA paylaştırma: bağ 0 doğar, > 0 miktar aynı tx'te tek boğazdan (tavan, MT, defter,
+//      replay) — red iş emrini doğurmaz; eski `orderLineIds` gövdesi aynen
+//  §12 (2026-11-29) DÜZENLEDE paylaştırma: metresiz gövde aynen; metre gelirse aynı boğaz (giren satır da tavana)
+//  §13 (2026-11-29) create + replace `allocatedQty` Sipariş Bağla ile AYNI Zod alanı (negatif/NaN/sonsuz/1e9 red)
 //
 // NEGATİF SONDALAR (2026-11-19, elle bozulup koşuldu, geri alındı):
 //  S1 helper'da `allocated.gt(basis)` → `false` → §2b/§2c kırmızı.
 //  S2 replace'te `if (wanted === undefined) continue;` silinip `wanted ?? 0` yazıldı → §4b kırmızı.
 //  S3 klonda `allocatedQty: 0` yerine 5 yazıldı → §8 kırmızı.
+//  S4 (2026-11-29) create eski doğrudan yazıma döndü (`allocatedQty: a.allocatedQty`, boğaz yok) → §11c/e/f/g/h kırmızı.
+//  S5 (2026-11-29) replace eski doğrudan `updateMany { allocatedQty }` yazımına döndü (boğaz yok) → §12b–f kırmızı.
+//  S6 (2026-11-29) ortak Zod alanından `.max(999_999_999)` silindi → §13 create/replace red satırları kırmızı (1e9 geçti).
 // =============================================================================
+import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
+import { ZodError } from "zod";
+import { WorkOrderController } from "../src/controllers/workorder.controller";
 import prisma, { pool } from "../src/lib/prisma";
 import { AppError } from "../src/utils/app-error";
 import { WorkOrderService } from "../src/services/workorder.service";
@@ -234,6 +244,121 @@ async function main(): Promise<void> {
   check("workorder:write geçer", gate(["workorder:write"])?.ok === true);
   const denied = gate(["workorder:read"]);
   check("yalnız workorder:read → 403", denied?.ok === false && denied.err instanceof AppError && denied.err.statusCode === 403);
+
+  await yaratmadaPaylastirma(actor);
+  await duzenlemedePaylastirma(actor);
+  await govdeSozlesmesi(actor);
+}
+
+// ── §11 YARATMADA paylaştırma (2026-11-29, Adnan 11-20 düzeltmesinin aynası) ──
+type CreateBody = Parameters<typeof svc.create>[0];
+const allocEvents = (woId: string) => prisma.workOrderEvent.count({ where: { workOrderId: woId, field: "orderAllocation" } });
+const tokenWo = (t: string) => prisma.workOrder.count({ where: { clientToken: t } });
+async function siparisliWo(actor: string, extra: Partial<CreateBody> & { clientToken: string }) {
+  const res = await svc.create(
+    { type: "ORDER_PRODUCTION", targetItemId: ITEM, width: 180, steps: [{ stationId: ST_A }, { stationId: ST_TAMBUR }], ...extra } as CreateBody,
+    actor,
+  );
+  const id = (res.data as { id: string }).id;
+  if (!fx.woIds.includes(id)) fx.woIds.push(id);
+  return { id, res: res as typeof res & { idempotentReplay?: boolean; warnings?: string[] } };
+}
+
+async function yaratmadaPaylastirma(actor: string): Promise<void> {
+  section("§11 Yaratmada paylaştırma");
+  const [A, B] = await mkOrder([{ quantity: 600 }, { quantity: 250 }]);
+  const T1 = randomUUID();
+  const body = { clientToken: T1, targetQuantity: 500, orderLineAllocations: [{ orderLineId: A!, allocatedQty: 300 }, { orderLineId: B! }] };
+  const c1 = await siparisliWo(actor, body);
+  check("§11a yaratmada A 300 yazıldı, miktarsız B 0 doğdu", (await qtyOf(c1.id, A!)) === 300 && (await qtyOf(c1.id, B!)) === 0, `${await qtyOf(c1.id, A!)} / ${await qtyOf(c1.id, B!)}`);
+  const a11 = await allocOf(c1.id);
+  check("§11b özet: tavan hedef 500 (TARGET), paylaştırılan 300", a11.basisKind === "TARGET" && a11.basis === 500 && a11.allocated === 300, JSON.stringify(a11));
+  check("§11c defterde 1 FIELD_CHANGED orderAllocation satırı", (await allocEvents(c1.id)) === 1);
+  const respLink = (c1.res.data as unknown as { orderLinks: { orderLineId: string; allocatedQty: unknown }[] }).orderLinks.find((l) => l.orderLineId === A);
+  check("§11d yanıttaki bağ güncel miktarı taşır (300)", Number(respLink?.allocatedQty) === 300, String(respLink?.allocatedQty));
+  const c1r = await siparisliWo(actor, body);
+  check("§11e aynı clientToken replay → aynı iş emri, defter ikinci kez yazılmaz",
+    c1r.id === c1.id && c1r.res.idempotentReplay === true && (await allocEvents(c1.id)) === 1 && (await qtyOf(c1.id, A!)) === 300);
+
+  const [C, D] = await mkOrder([{ quantity: 600 }, { quantity: 300 }]);
+  const T2 = randomUUID();
+  const h11 = await hata(() => siparisliWo(actor, { clientToken: T2, targetQuantity: 500, orderLineAllocations: [{ orderLineId: C!, allocatedQty: 400 }, { orderLineId: D!, allocatedQty: 200 }] }));
+  check("§11f 400+200 > hedef 500 → 400 ALLOCATION_OVER_BASIS", h11?.code === "ALLOCATION_OVER_BASIS" && h11.status === 400, JSON.stringify(h11));
+  check("§11g red → iş emri DOĞMADI (tx geri alındı)", (await tokenWo(T2)) === 0);
+
+  const [K] = await mkOrder([{ quantity: 50, unit: "KG" }]);
+  const T3 = randomUUID();
+  const h11k = await hata(() => siparisliWo(actor, { clientToken: T3, targetQuantity: 500, orderLineAllocations: [{ orderLineId: K!, allocatedQty: 5 }] }));
+  check("§11h KG satıra metre → 400 ALLOCATION_UNIT_NOT_MEASURED, iş emri doğmadı", h11k?.code === "ALLOCATION_UNIT_NOT_MEASURED" && (await tokenWo(T3)) === 0, JSON.stringify(h11k));
+
+  const c4 = await siparisliWo(actor, { clientToken: randomUUID(), targetQuantity: 500, orderLineIds: [C!, D!] });
+  check("§11i eski gövde (orderLineIds) → iki bağ 0, orderAllocation olayı yok",
+    (await qtyOf(c4.id, C!)) === 0 && (await qtyOf(c4.id, D!)) === 0 && (await allocEvents(c4.id)) === 0);
+}
+
+// ── §12 DÜZENLEDE paylaştırma: metresiz gövde eskisi gibi; metre gelirse aynı boğaz ──
+async function duzenle(actor: string, woId: string, links: Pick<CreateBody, "orderLineIds" | "orderLineAllocations">) {
+  const w = await prisma.workOrder.findUniqueOrThrow({ where: { id: woId }, select: { targetQuantity: true } });
+  const steps = await prisma.workOrderStep.findMany({ where: { workOrderId: woId }, orderBy: { stepSequence: "asc" }, select: { id: true, stationId: true } });
+  return svc.replace(woId, {
+    type: "ORDER_PRODUCTION", targetItemId: ITEM, width: 180, targetQuantity: w.targetQuantity == null ? null : Number(w.targetQuantity),
+    steps, ...links,
+  } as unknown as Parameters<typeof svc.replace>[1], actor) as Promise<{ warnings?: string[]; data: unknown }>;
+}
+
+async function duzenlemedePaylastirma(actor: string): Promise<void> {
+  section("§12 Düzenlemede paylaştırma");
+  const wo = await mkWo(1000);
+  const [P2, Q] = await mkOrder([{ quantity: 800 }, { quantity: 150 }]);
+  await link.linkOrderLines(wo, [P2!, Q!], actor);
+  await setOrderLinkAllocations(wo, [{ orderLineId: P2!, allocatedQty: 300 }, { orderLineId: Q!, allocatedQty: 100 }], actor);
+  const ev0 = await allocEvents(wo);
+  const [N] = await mkOrder([{ quantity: 400 }]);
+  const r1 = await duzenle(actor, wo, { orderLineIds: [P2!, Q!, N!] });
+  check("§12a orderLineIds gövdesi → 300/100 korunur, giren N 0, olay yok, açık uyarısı yok",
+    (await qtyOf(wo, P2!)) === 300 && (await qtyOf(wo, Q!)) === 100 && (await qtyOf(wo, N!)) === 0 && (await allocEvents(wo)) === ev0 &&
+      !(r1.warnings ?? []).some((x) => x.includes("açığı")));
+  const r3 = await duzenle(actor, wo, { orderLineAllocations: [{ orderLineId: P2!, allocatedQty: 700 }, { orderLineId: Q!, allocatedQty: 200 }] });
+  check("§12b 700+200 ≤ hedef 1000 → yazıldı, defterde 2 yeni orderAllocation olayı",
+    (await qtyOf(wo, P2!)) === 700 && (await qtyOf(wo, Q!)) === 200 && (await allocEvents(wo)) === ev0 + 2, `olay ${(await allocEvents(wo)) - ev0}`);
+  check("§12c açığı (150 m) aşan Q UYARI alır, engel değil", (r3.warnings ?? []).some((x) => x.includes("açığı")), (r3.warnings ?? []).join(" | "));
+  const h1 = await hata(() => duzenle(actor, wo, { orderLineAllocations: [{ orderLineId: P2!, allocatedQty: 900 }, { orderLineId: Q!, allocatedQty: 200 }] }));
+  check("§12d 900+200 > hedef 1000 → 400 ALLOCATION_OVER_BASIS", h1?.code === "ALLOCATION_OVER_BASIS" && h1.status === 400, JSON.stringify(h1));
+  check("§12e red → değerler geri alındı (700/200)", (await qtyOf(wo, P2!)) === 700 && (await qtyOf(wo, Q!)) === 200);
+  const [M] = await mkOrder([{ quantity: 500 }]);
+  const h3 = await hata(() => duzenle(actor, wo, { orderLineAllocations: [{ orderLineId: P2! }, { orderLineId: Q! }, { orderLineId: M!, allocatedQty: 200 }] }));
+  check("§12f giren satırın metresi tavana sayılır: 700+200+200 > 1000 → 400, M bağlanmadı",
+    h3?.code === "ALLOCATION_OVER_BASIS" && (await qtyOf(wo, M!)) === null, JSON.stringify(h3));
+}
+
+// ── §13 Gövde sözleşmesi: create ve replace `allocatedQty`yi Sipariş Bağla ile AYNI Zod kuralıyla süzer ──
+async function govdeSozlesmesi(actor: string): Promise<void> {
+  section("§13 Gövde sözleşmesi (Zod)");
+  const ctl = new WorkOrderController();
+  let reached = 0;
+  (ctl as unknown as { service: unknown }).service = {
+    create: async () => { reached++; return {}; },
+    replace: async () => { reached++; return {}; },
+  };
+  const run = async (kind: "create" | "replace", qty: number): Promise<string> => {
+    let err: unknown = undefined;
+    const body = { type: "ORDER_PRODUCTION", targetItemId: ITEM, steps: [{ stationId: ST_TAMBUR }], orderLineAllocations: [{ orderLineId: randomUUID(), allocatedQty: qty }] };
+    const req = { body, params: { id: randomUUID() }, user: { userId: actor } } as unknown as Request;
+    const res = { status: () => res, json: () => res } as unknown as Response;
+    const before = reached;
+    await ctl[kind](req, res, ((e: unknown) => { err = e; }) as NextFunction);
+    if (err instanceof ZodError) return "zod";
+    if (err) return String(err);
+    return reached === before + 1 ? "ok" : "servis çağrılmadı";
+  };
+  for (const kind of ["create", "replace"] as const) {
+    const bad: string[] = [];
+    for (const q of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1_000_000_000]) bad.push(await run(kind, q));
+    check(`§13 ${kind}: negatif / NaN / sonsuz / 1e9 metre → Zod reddi, servise inmez`, bad.every((r) => r === "zod"), bad.join(","));
+    const good: string[] = [];
+    for (const q of [0, 12.5, 999_999_999]) good.push(await run(kind, q));
+    check(`§13 ${kind}: 0 / 12,5 / 999.999.999 → geçer`, good.every((r) => r === "ok"), good.join(","));
+  }
 }
 
 async function cleanup(): Promise<void> {

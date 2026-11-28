@@ -19,6 +19,14 @@ import { TIMELINE_GROUPS, type TimelineGroup } from "../constants/workorder-even
 import { readFilterList } from "../utils/query-parser";
 import "../types/express-augment";
 
+// Paylaştırma metresi — TEK Zod tanımı: create · replace (Düzenle) · Sipariş Bağla aynı kuralla
+// süzer. Kolon Decimal(12,3); üst sınır taşmayı 500 yerine 400 yapar.
+export const allocatedQtyField = z
+  .number({ error: "Metre sayı olmalı" })
+  .finite("Metre sayı olmalı")
+  .nonnegative("Metre negatif olamaz")
+  .max(999_999_999, "Metre çok büyük");
+
 export const targetValueItemSchema = z.object({
   propertyId: z.string().uuid("Geçersiz özellik ID"),
   valueId: z.string().uuid("Geçersiz değer ID"),
@@ -98,7 +106,7 @@ const workOrderCoreShape = {
   orderLineAllocations: z
     .array(z.object({
       orderLineId:  z.string().uuid(),
-      allocatedQty: z.number().nonnegative().optional(),
+      allocatedQty: allocatedQtyField.optional(),
     }))
     .optional(),
   orderLineIds: z.array(z.string().uuid()).optional().nullable(),
@@ -446,7 +454,7 @@ const replaceWorkOrderSchema = z.object({
   orderLineAllocations: z
     .array(z.object({
       orderLineId:  z.string().uuid(),
-      allocatedQty: z.number().nonnegative().optional(),
+      allocatedQty: allocatedQtyField.optional(),
     }))
     .optional(),
   orderLineIds: z.array(z.string().uuid()).optional().nullable(),

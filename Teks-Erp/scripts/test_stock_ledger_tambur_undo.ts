@@ -30,8 +30,8 @@
 //   §13–§19 ⭐ KAPANIŞIN İKİ DEFTERİ BİRLİKTE DÖNER (hüküm ① b1+b2+b3-DAR, 2026-09-13): FULL discard/
 //      scrap bağlı çıkışı tersler (§13/§14) · SINGLE_RESTORE dokunmaz (§15) · arşiv-SINGLE → FULL (§18) ·
 //      scrap-kalan çocuğuna yalnız FULL (§19, 409 UNDO_SCRAP_REMAINDER_FULL_ONLY)
-//   §16 · §17 ⭐ GERÇEK AŞIM (hüküm ② a): keşif terminal, ebeveyne taşınır — SINGLE×3 ve FULL'de
-//      durum = defter = 120, canlı OVERAGE n=1 Σ=20, taşıma satırı aynı rollVarianceId
+//   §16 · §17 ⭐ AŞIMLI KESİMİN GERİ ALMASI (2026-11-29, hüküm ② a'yı çevirir): keşif terslenir,
+//      ebeveyne taşınmaz — SINGLE×3 ve FULL'de durum = defter = 100, initialQty 100, canlı OVERAGE yok
 //       — durum = defter. ⚠️ Bu ayak iki bekçinin ARASINDAKİ DİKİŞİ ölçer: §3
 //       finalize yolunu (ebeveyn çıkışı YOK), `test_stock_ledger_transform` kesimin
 //       İLERİ yolunu ölçüyordu; TRANSFORM çiftinin GERİ ALINMASI ikisinin arasında
@@ -569,15 +569,19 @@ async function main(): Promise<void> {
     check("§16z pozitif kontrol: 3. kesim ebeveyne TAMBUR_OVERCUT 20 yazdı, sourceRollId = 3. çocuk", Number(kesif16?.qty) === 20 && kesif16?.sourceRollId === f16.cocuklar[2], JSON.stringify(kesif16));
     for (const c of [...f16.cocuklar].reverse()) await undo.applyUndo(c, undefined, { mode: "SINGLE", reason: "bekçi §16" });
     const d16 = await asimOlc(f16.ebeveyn);
-    check("§16 ⭐ aşımlı SINGLE×3: DURUM = DEFTER = 120, initialQty 120", d16.current === 120 && d16.net === 120 && d16.initial === 120, `durum=${d16.current} defter=${d16.net} initial=${d16.initial}`);
-    check("§16b canlı OVERAGE n=1 Σ=20 (bump keşifle karşılandı, ikinci satır YOK)", d16.asim.length === 1 && Number(d16.asim[0]!.qty) === 20 && d16.asim[0]!.source === "TAMBUR_OVERCUT", JSON.stringify(d16.asim.map((a) => `${a.source}:${a.qty}`)));
-    check("§16c keşfin depo etkisi EBEVEYNE TAŞINDI: OVERAGE +20 satırı aynı rollVarianceId ile", d16.tasima.length === 1 && Number(d16.tasima[0]!.qty) === 20 && d16.tasima[0]!.rollVarianceId === kesif16?.id, JSON.stringify(d16.tasima.map((t) => ({ qty: t.qty, v: t.rollVarianceId === kesif16?.id }))));
+    // ⚠️ ÇEVRİLDİ 2026-11-29: geri alma kesimin TAM tersidir — keşif `reversedAt` ile
+    // damgalanır, çocuğun OVERAGE stok satırı kendi terslemesiyle kapanır, EBEVEYNE TAŞINMAZ.
+    const kesif16Son = await prisma.rollVariance.findUnique({ where: { id: kesif16!.id }, select: { reversedAt: true } });
+    check("§16 ⭐ aşımlı SINGLE×3: DURUM = DEFTER = 100, initialQty 100 (çekilmedi)", d16.current === 100 && d16.net === 100 && d16.initial === 100, `durum=${d16.current} defter=${d16.net} initial=${d16.initial}`);
+    check("§16b canlı OVERAGE kalmadı ve keşif damgalı (silinmedi)", d16.asim.length === 0 && kesif16Son?.reversedAt != null, JSON.stringify({ canli: d16.asim.map((a) => `${a.source}:${a.qty}`), kesif: kesif16Son }));
+    check("§16c keşfin depo etkisi ebeveyne TAŞINMADI (taşıma satırı yok)", d16.tasima.length === 0, JSON.stringify(d16.tasima.map((t) => ({ qty: t.qty }))));
     // §17 FULL (aşımlı kesimler + discard kapanışı → arşiv → FULL)
     const f17 = await asimliKesim();
     await tambur.finalizeWarehouseCut(f17.ebeveyn, { remainingAction: "discard", varianceReasonCode: null, varianceReasonText: "bekçi §17" });
     await undo.applyUndo(f17.ebeveyn, undefined, { mode: "FULL", reason: "bekçi §17 aşımlı FULL" });
     const d17 = await asimOlc(f17.ebeveyn);
-    check("§17 ⭐ aşımlı FULL: DURUM = DEFTER = 120, canlı OVERAGE n=1 Σ=20, taşıma satırı ebeveynde", d17.current === 120 && d17.net === 120 && d17.asim.length === 1 && Number(d17.asim[0]!.qty) === 20 && d17.tasima.length === 1, `durum=${d17.current} defter=${d17.net} asim=${JSON.stringify(d17.asim.map((a) => `${a.source}:${a.qty}`))} taşıma=${d17.tasima.length}`);
+    const kesif17 = await prisma.rollVariance.findMany({ where: { rollId: f17.ebeveyn, source: "TAMBUR_OVERCUT" }, select: { reversedAt: true } });
+    check("§17 ⭐ aşımlı FULL: DURUM = DEFTER = 100, initialQty 100, canlı OVERAGE yok, keşif damgalı, taşıma yok", d17.current === 100 && d17.net === 100 && d17.initial === 100 && d17.asim.length === 0 && kesif17.length === 1 && kesif17[0]!.reversedAt !== null && d17.tasima.length === 0, `durum=${d17.current} defter=${d17.net} initial=${d17.initial} asim=${JSON.stringify(d17.asim.map((a) => `${a.source}:${a.qty}`))} taşıma=${d17.tasima.length}`);
   }
 
   console.log(`\n=== Sonuç: ${pass} geçti, ${fail} başarısız ===`);

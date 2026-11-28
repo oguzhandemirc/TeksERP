@@ -16,6 +16,8 @@ import {
 } from "../helpers/property-revoke.helper";
 import { ACTIVE_ORDER_LINK, unlinkOrderLinesTx } from "../helpers/order-link.helper";
 import prisma from "../../lib/prisma";
+import { applyOrderLinkAllocationsTx, type AllocationResult } from "../workorder-allocation.service";
+import { ORDER_ALLOCATION_TRIGGER } from "../helpers/order-link-allocation.helper";
 import { collectWorkOrderDecisionWarnings } from "../helpers/defect-decision.helper";
 import { AuditService } from "../audit.service";
 import { AppError } from "../../utils/app-error";
@@ -424,7 +426,9 @@ export async function replace(
     if (colorChanging) await assertTargetColorChange(prisma, existing, resolvedTargetColorId);
 
     // ── Transaction: smart merge (steps id-bazlı diff) ───────────────────────
+    let replaceAllocResult: AllocationResult | null = null;
     const updated = await prisma.$transaction(async (tx) => {
+      replaceAllocResult = null;
       // İLK ifade: 8030 SHARED → kart FOR SHARE (WO satır claim'inden önce, kilit sırası).
       if (resolvedTargetItemId) await assertItemUsableTx(tx, resolvedTargetItemId, replaceItemUsage, replaceUsageOpts);
       // ATOMİK CLAIM: tx başında (yıkıcı drop-and-recreate'ten ÖNCE) WO satırını
@@ -740,17 +744,21 @@ export async function replace(
           userId: userId ?? null,
         });
       }
-      for (const l of keptLinks) {
-        const wanted = wantedAlloc.get(l.orderLineId);
-        if (wanted === undefined) continue; // miktar gelmedi → mevcut paylaştırma korunur
-        await tx.workOrderToOrderLine.updateMany({
-          where: { id: l.id, ...ACTIVE_ORDER_LINK },
-          data: { allocatedQty: wanted },
-        });
-      }
+      // Paylaştırma metresi doğrudan yazılmaz: giren bağ 0 doğar, gelen miktarlar iş emri
+      // alanlarından SONRA (yeni hedef metre tavana girsin) tek boğazdan geçer. Miktar
+      // gelmeyen kalan bağ korunur; miktarsız gövde boğaza hiç girmez (eski davranış).
+      const replaceAllocEntries = [
+        ...keptLinks.flatMap((l) => {
+          const wanted = wantedAlloc.get(l.orderLineId);
+          return wanted === undefined ? [] : [{ orderLineId: l.orderLineId, allocatedQty: wanted }];
+        }),
+        ...enteringAlloc.flatMap((a) =>
+          a.allocatedQty !== undefined && a.allocatedQty > 0 ? [{ orderLineId: a.orderLineId, allocatedQty: a.allocatedQty }] : [],
+        ),
+      ];
       if (enteringAlloc.length > 0) {
         await tx.workOrderToOrderLine.createMany({
-          data: enteringAlloc.map((a) => ({ workOrderId: id, orderLineId: a.orderLineId, allocatedQty: a.allocatedQty ?? 0 })),
+          data: enteringAlloc.map((a) => ({ workOrderId: id, orderLineId: a.orderLineId, allocatedQty: 0 })),
           skipDuplicates: true,
         });
       }
@@ -815,8 +823,20 @@ export async function replace(
       await markTravelerCardDirtyTx(tx, id);
       await recordWorkOrderFieldDiffTx(tx, id, { before, after: wo }, eventCtx);
 
+      // Tek boğaz (tavan 400, MT dışı 400, defter); ret tüm Düzenle'yi geri alır. WO satırı claim'le kilitli.
+      if (replaceAllocEntries.length > 0) {
+        const done = await applyOrderLinkAllocationsTx(tx, id, replaceAllocEntries, { ...eventCtx, trigger: ORDER_ALLOCATION_TRIGGER });
+        replaceAllocResult = done;
+        const to = new Map(done.changes.map((c) => [c.orderLineId, c.to]));
+        for (const l of wo.orderLinks) {
+          const v = to.get(l.orderLineId);
+          if (v !== undefined) l.allocatedQty = new Prisma.Decimal(v);
+        }
+      }
+
       return wo;
     });
+    const replaceAllocDone = replaceAllocResult as AllocationResult | null;
 
     await AuditService.log({
       userId,
@@ -830,6 +850,9 @@ export async function replace(
         stepCount: finalSteps.length,
         routeTemplateId: updated.routeTemplateId,
         allocationCount: allocations.length,
+        ...(replaceAllocDone && replaceAllocDone.changes.length > 0
+          ? { allocationChanges: replaceAllocDone.changes, allocation: replaceAllocDone.summary }
+          : {}),
         targetItemId: updated.targetItemId,
         targetColorId: updated.targetColorId,
         materialProvidedBy: updated.materialProvidedBy,
@@ -839,6 +862,7 @@ export async function replace(
 
     // Rota değişince karar boşluğu yeniden ölçülür (KQ-D8) — SKIPPED Tambur karar saymaz.
     replaceWarnings.push(...(await collectWorkOrderDecisionWarnings(id)));
+    replaceWarnings.push(...(replaceAllocDone?.warnings ?? []));
     return {
       success: true,
       data: updated,

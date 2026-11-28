@@ -5,8 +5,9 @@
 // Çalıştırma: npx tsx scripts/run-all-tests.ts receipt_qty_readers
 //
 // NEDEN: iki para yüzeyi "fatura MAL KABUL ANINI belgeler" diyerek `Roll.initialQty`
-// okuyordu; oysa tambur geri alması aşımlı kesimde `initialQty`yi yukarı çeker
-// (`restoreBumpTx`, `initialBump`). Kabul topu depoda kesilip geri alınınca fatura
+// okuyordu; oysa tambur geri alması aşımlı kesimde `initialQty`yi yukarı çekiyordu
+// (`restoreBumpTx`, `initialBump`; 2026-11-29'dan beri aşım terslenir, bump'lı hâl
+// yalnız eski kayıtlarda ve §D'de elle kurulur). Kabul topu depoda kesilip geri alınınca fatura
 // taslağı ve sipariş karşılaması bump kadar BÜYÜYORDU (1c ölçtü, hüküm §6/§10.6;
 // bu bekçi doğduğu gün aynı kusuru §D/§G'de yakaladı — ② "gerekli mi" cevabı).
 //
@@ -186,8 +187,14 @@ async function main(): Promise<void> {
 
   await undo.applyUndo(cocuklar[0]!, undefined, { mode: "SINGLE", reason: "bekçi §D" });
   const dSonra = await prisma.roll.findUniqueOrThrow({ where: { id: f.parent }, select: { initialQty: true } });
-  check("§Dz fikstür: tümü geri alınınca initialQty 120'ye çekildi (bump yazıldı)", Number(dSonra.initialQty) === 120, `initialQty=${Number(dSonra.initialQty)}`);
-  await durum(f, "D", "tümü geri, initialQty bump'lı");
+  // 2026-11-29'dan beri geri alma aşım keşfini de tersler — bu yoldan bump DOĞMAZ.
+  // Bump'lı hâl canlıda ESKİ geri almalardan kalır; okuyucuların ona karşı
+  // sağlamlığı aynı hâl elle kurularak ölçülmeye devam eder.
+  check("§Dz fikstür: tümü geri alınınca initialQty 100 kaldı (aşım terslendi, bump yok)", Number(dSonra.initialQty) === 100, `initialQty=${Number(dSonra.initialQty)}`);
+  await durum(f, "D0", "tümü geri, initialQty çekilmedi");
+  // ESKİ geri almanın bıraktığı bump'lı hâlin fikstürü (tek kolon güncellemesi).
+  await prisma.roll.update({ where: { id: f.parent }, data: { initialQty: 120 } });
+  await durum(f, "D", "eski geri almadan kalan bump'lı initialQty (120)");
 
   await kes(f.parent, 60);
   await kes(f.parent, 70);
