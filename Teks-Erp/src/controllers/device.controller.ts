@@ -16,7 +16,7 @@ import { AuthService } from "../services/auth.service";
 import { AuditService } from "../services/audit.service";
 import { matchesPermission } from "../middlewares/rbac.middleware";
 import {
-  releaseLoginAttempt, reserveLoginAttempt, resetLoginLockout, resolveLoginLockoutKeys, resolveRequestSourceKey,
+  releaseLoginAttempt, reserveLoginAttempt, resolveLoginLockoutKeys, resolveRequestSourceKey, settleLoginSuccess,
 } from "../middlewares/login-lockout";
 import { AppError } from "../utils/app-error";
 import { rejectPendingDevices } from "../services/helpers/device-pending-guard.helper";
@@ -211,7 +211,7 @@ export class DeviceController {
       actor = await AuthService.verifyPasswordForApproval(body.username, body.password, {
         clientType: "mobile", totpCode: body.totp, totpCapable: true,
       });
-      resetLoginLockout(lockKeys);
+      settleLoginSuccess(lockKeys, "account");
       recordAccountSuccess(req, body.username);
     } catch (error) {
       // Giriş ucuyla aynı: yalnız 401 kaba kuvvet sayılır; 409 TOTP_REQUIRED / 403 deneme değildir.

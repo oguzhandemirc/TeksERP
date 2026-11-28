@@ -21,7 +21,15 @@ import "../types/express-augment";
 /** Anahtar başına deneme durumu: ardışık yanlış (fails), toplam ceza turu
  *  (penaltyRounds — escalate için), blok bitiş zamanı (epoch ms) ve son deneme
  *  anı (lastFailAt — F48 idle-decay için). */
-type FailEntry = { fails: number; penaltyRounds: number; blockedUntil: number; lastFailAt: number };
+type FailEntry = {
+  fails: number; penaltyRounds: number; blockedUntil: number; lastFailAt: number;
+  /** Y4: son rezervasyonun / kilidi kuranın sıra no'su + o andaki sayaç — eşiği kuran deneme BAŞARILI
+   *  çıkarsa `settleLoginSuccess` yalnız KENDİ kurduğu kilidi geri alabilsin (kalıcı değil). */
+  lastSeq?: number; lockSeq?: number; lockedAtFails?: number;
+};
+
+/** Rezervasyon sıra sayacı (tek süreç; yalnız eşitlik için). */
+let reserveSeq = 0;
 
 const failCounts = new Map<string, FailEntry>();
 /** Bellek tavanı — bu sayının üstünde sweep ile bayat girişler budanır. */
@@ -156,9 +164,8 @@ export function resolveRequestSourceKey(req: Request, env: NodeJS.ProcessEnv = p
 // kullanıcının komşusunu kilitlemeden saldırganı durdurur.
 //
 // Bu davranış `LOGIN_LOCKOUT_SCOPE`/`TRUST_PROXY` ile açılır; ortam değişkeni
-// YOKKEN `resolveLoginLockoutKeys` tek elemanlı bir liste döner ve aşağıdaki
-// rezervasyon mantığı bugünküyle BİREBİR aynı yolu koşar (tek kod yolu — iki
-// ayrı dal yazılsaydı zamanla ayrışırlardı).
+// YOKKEN geniş kova ×1'dir (eşik bugünkü gibi IP başına) ve dar kova yalnız
+// başarılı girişin kendi hatalarını geniş kovadan düşmesi için tutulur (Y4).
 // =============================================================================
 
 /** Bir kilit kovası: anahtar + eşik çarpanı (1 = bugünkü eşik). */
@@ -167,6 +174,8 @@ export type LockoutKeySpec = {
   budgetMultiplier: number;
   /** Başarılı girişte ceza merdiveni de sıfırlanır (O4: yalnız DAR kova — sahibi kanıtladı; geniş kova paylaşımlı). */
   resetPenaltyOnSuccess?: boolean;
+  /** Kaynağın (IP / cihaz geneli) ORTAK kovası — başarılı giriş onu SIFIRLAMAZ (Y4, `settleLoginSuccess`). */
+  wide?: boolean;
 };
 
 /**
@@ -183,7 +192,7 @@ export const WIDE_KEY_BUDGET_MULTIPLIER = 5;
  * tablette operatörler birbirini kilitlemesin); LAN'da kova yok (bayt-aynı).
  */
 export function pinDeviceLockoutKeys(deviceId: string | null | undefined, hosted = isHostedInstallation()): LockoutKeySpec[] {
-  return hosted && deviceId ? [{ key: `pin-dev:${deviceId}`, budgetMultiplier: WIDE_KEY_BUDGET_MULTIPLIER }] : [];
+  return hosted && deviceId ? [{ key: `pin-dev:${deviceId}`, budgetMultiplier: WIDE_KEY_BUDGET_MULTIPLIER, wide: true }] : [];
 }
 
 /** Kimlik parçasını normalize et — anahtar patlamasını ve büyük/küçük harf
@@ -213,9 +222,6 @@ export function resolveLoginLockoutKeys(
   // tekrarlamak log'u boğar, o yüzden burada sessiz okunur.
   const { loginLockoutScope, clientIpHeader } = readWebHardeningConfig(env, () => {});
   const ipKey = resolveLoginLockoutKey(req, clientIpHeader);
-  if (loginLockoutScope === "ip") return [{ key: ipKey, budgetMultiplier: 1 }];
-  // O4: geniş kova YÖNTEME göre ayrı (parola `ip` — eski anahtar korunur; PIN/kart önekli) → tabletlerin PIN
-  // yanlışları ofisin parola girişini kilitlemez. Kanıtlı cihazdan PIN/kart geniş kovaya hiç girmez (dar kova cihazdır).
   const method = lockoutMethodOf(identity);
   // Ceza merdiveni başarıda yalnız HESAP kimlikli dar kovada sıfırlanır; PIN/kart dar kovası CİHAZDIR — kendi
   // PIN'ini bilen biri o cihazın merdivenini sıfırlayamasın.
@@ -224,10 +230,15 @@ export function resolveLoginLockoutKeys(
     budgetMultiplier: 1,
     resetPenaltyOnSuccess: method === "password",
   };
+  // Y4: fabrika kipinde de dar kova tutulur; eşik değişmez (geniş ×1 → aynı IP'den 5 hata yine kilit), işi
+  // başarılı girişin geniş kovadan YALNIZ kendi hatalarını düşebilmesidir.
+  if (loginLockoutScope === "ip") return [narrow, { key: ipKey, budgetMultiplier: 1, wide: true }];
+  // O4: geniş kova YÖNTEME göre ayrı (parola `ip` — eski anahtar korunur; PIN/kart önekli) → tabletlerin PIN
+  // yanlışları ofisin parola girişini kilitlemez. Kanıtlı cihazdan PIN/kart geniş kovaya hiç girmez (dar kova cihazdır).
   if (method !== "password" && req.device?.proofVerified) return [narrow];
   const factory = factoryMultiplierFor(ipKey, readFactoryEgressConfig(env, () => {}));
   const wideKey = method === "password" ? ipKey : `${method}|${ipKey}`;
-  return [narrow, { key: wideKey, budgetMultiplier: WIDE_KEY_BUDGET_MULTIPLIER * factory }];
+  return [narrow, { key: wideKey, budgetMultiplier: WIDE_KEY_BUDGET_MULTIPLIER * factory, wide: true }];
 }
 
 /** Kimlik önekinden yöntem: `pin:` · `card:` · diğerleri (u:, sp:, cp:, bp:, wt:) parola sınıfı. */
@@ -252,8 +263,8 @@ function toSpecs(key: string | LockoutKeySpec[]): Array<LockoutKeySpec & { hash:
  * check→verify→record akışında N istek record'dan önce check'i geçip
  * brute-force penceresi açıyordu).
  *
- * Deneme başarısız VARSAYIMIYLA sayılır; başarılı giriş `resetLoginLockout` ile
- * geri alır (net sıfır). Eşiği kuran deneme yine doğrulamaya geçer, SONRAKİ
+ * Deneme başarısız VARSAYIMIYLA sayılır; başarılı giriş `settleLoginSuccess` ile
+ * kendi payını geri alır. Eşiği kuran deneme yine doğrulamaya geçer, SONRAKİ
  * denemeler bloklanır (orijinal "N deneme sonra kilit" semantiği korunur). Kilit
  * kapatılamaz: `pinLockoutEnabled` yalnız `true` olabilir (O-04).
  *
@@ -301,6 +312,7 @@ export async function reserveLoginAttempt(
   // 2) REZERVASYON — her kova kendi eşiğiyle (çarpan 1 = bugünkü eşik).
   let justLocked = false;
   let newBlockMs = 0;
+  const seq = ++reserveSeq;
   for (const spec of specs) {
     const entry = failCounts.get(spec.hash)
       ?? { fails: 0, penaltyRounds: 0, blockedUntil: 0, lastFailAt: 0 };
@@ -310,14 +322,20 @@ export async function reserveLoginAttempt(
     if (entry.lastFailAt > 0 && now - entry.lastFailAt > decayMs) {
       const drop = Math.floor((now - entry.lastFailAt) / decayMs);
       entry.penaltyRounds = Math.max(0, entry.penaltyRounds - drop);
+      // Y4: başarılı giriş geniş kovayı artık sıfırlamadığından hatalar boşta ÇÜRÜR (ortak NAT'taki ofis gün
+      // boyu biriktirmez); sürekli deneyenin sayacı çürümez — her deneme pencereyi tazeler.
+      entry.fails = 0;
     }
     entry.lastFailAt = now;
+    entry.lastSeq = seq;
     entry.fails += 1;
     // Eşik kovanın bütçesiyle ölçeklenir: dar kova ×1 (hesabı korur), geniş
     // (IP) kova ×N (spraying'i yakalar ama tek meşru kullanıcıyı kilitlemez).
     const budget = Math.max(1, attempts * spec.budgetMultiplier);
     if (entry.fails >= budget) {
       entry.penaltyRounds += 1;
+      entry.lockSeq = seq;
+      entry.lockedAtFails = entry.fails;
       entry.fails = 0;
       entry.blockedUntil =
         entry.penaltyRounds >= escalateAfter
@@ -349,20 +367,12 @@ export async function reserveLoginAttempt(
 }
 
 /**
- * Başarılı giriş / brute-force olmayan hata (F49): bu denemenin rezervasyonunu
- * geri al — ardışık sayacı (fails) ve aktif bloğu (blockedUntil) sıfırla.
- * F48: escalation ladder'ı (penaltyRounds) SİLME; başarılı giriş turlar-arası
- * cezayı bypass etmesin (aksi halde araya bir geçerli giriş sokan saldırgan
- * escalation'ı süresiz sıfırlar). penaltyRounds idle-decay ile zamanla çürür.
+ * TAM TEMİZLİK: verilen kovaların sayacını ve aktif bloğunu sıfırlar, geniş kova dahil.
+ * ⚠️ GİRİŞ YOLUNDA KULLANILMAZ — başarılı giriş `settleLoginSuccess`ten geçer (Y4; bekçi
+ * `test_login_lockout_success_settle` controller'larda bu çağrıyı yasaklar). Yalnız bekçi temizliği içindir.
+ * F48: penaltyRounds yalnız `resetPenaltyOnSuccess` kovada silinir (idle-decay ile çürür).
  */
 export function resetLoginLockout(key: string | LockoutKeySpec[]): void {
-  // ⚠️ GENİŞ (IP) kova da sıfırlanır ve bu BİLİNÇLİ. Sıfırlanmasaydı ortak
-  // NAT'taki ofis gün boyunca hatalarını biriktirir (fails yalnız eşikte ya da
-  // burada sıfırlanıyor, kendiliğinden çürümüyor) ve akşama doğru tüm ofis
-  // kilitlenirdi. Bedeli: geçerli bir kimlik bilgisi ELE GEÇİRMİŞ saldırgan araya
-  // başarılı bir giriş sokarak IP bütçesini sıfırlayabilir — ama o noktada zaten
-  // içeridedir. Bu, `penaltyRounds`ın bilinçli olarak SIFIRLANMAMASI kuralıyla
-  // (aşağıdaki F48 notu) aynı dengeye dayanır.
   for (const spec of toSpecs(key)) {
     const e = failCounts.get(spec.hash);
     if (!e) continue;
@@ -371,6 +381,68 @@ export function resetLoginLockout(key: string | LockoutKeySpec[]): void {
     if (spec.resetPenaltyOnSuccess) e.penaltyRounds = 0;
     markDirty(spec.hash);
   }
+}
+
+/**
+ * Y4 (Adnan saha bulgusu, 2026-11-29): başarılı girişin kilide etkisi. Eskiden geniş (IP) kova da
+ * sıfırlanıyordu: hesabı olan biri "4 yanlış + kendi doğru girişi" döngüsüyle başka hesabın parolasını
+ * ya da PIN uzayını SINIRSIZ tarıyordu.
+ * - `"account"` (parola girişi `u:`, parola değiştirme `cp:`, web TOTP `wt:`): dar kova sıfırlanır;
+ *   geniş kovadan YALNIZ bu kimliğin kendi hataları (dar sayaç kadar) düşülür, geniş bloğu kaldırılmaz.
+ * - `"device"` (PIN, kart): başarı önceki hataların sahibini kanıtlamaz → her kovada yalnız bu
+ *   denemenin rezervasyonu geri alınır.
+ * Eşiği BU başarılı deneme kurduysa o kilit geri alınır; başkasının kurduğu kilit kalır.
+ */
+export function settleLoginSuccess(key: string | LockoutKeySpec[], identityKind: "account" | "device"): void {
+  const specs = toSpecs(key);
+  // Bu denemenin sıra no'su dar kovadan okunur (dar kova kimliğe özeldir).
+  let mySeq: number | undefined;
+  for (const spec of specs) {
+    if (!spec.wide) mySeq = failCounts.get(spec.hash)?.lastSeq ?? mySeq;
+  }
+  if (identityKind === "device") {
+    for (const spec of specs) {
+      const e = failCounts.get(spec.hash);
+      if (!e) continue;
+      if (lockedBy(e, mySeq)) undoOwnLock(e, 1);
+      else if (e.fails > 0) e.fails -= 1;
+      markDirty(spec.hash);
+    }
+    return;
+  }
+  let credit = 1; // en az bu denemenin kendi rezervasyonu
+  for (const spec of specs) {
+    if (spec.wide) continue;
+    const e = failCounts.get(spec.hash);
+    if (!e) continue;
+    credit = Math.max(credit, lockedBy(e, mySeq) ? (e.lockedAtFails ?? 1) : e.fails);
+    e.fails = 0;
+    e.blockedUntil = 0;
+    e.lockSeq = undefined;
+    if (spec.resetPenaltyOnSuccess) e.penaltyRounds = 0;
+    markDirty(spec.hash);
+  }
+  for (const spec of specs) {
+    if (!spec.wide) continue;
+    const e = failCounts.get(spec.hash);
+    if (!e) continue;
+    if (lockedBy(e, mySeq)) undoOwnLock(e, credit);
+    else e.fails = Math.max(0, e.fails - credit);
+    markDirty(spec.hash);
+  }
+}
+
+/** Bu denemenin kurduğu kilidi geri al: sayaç kilit öncesine döner, `credit` düşülür. */
+function undoOwnLock(e: FailEntry, credit: number): void {
+  e.blockedUntil = 0;
+  e.penaltyRounds = Math.max(0, e.penaltyRounds - 1);
+  e.fails = Math.max(0, (e.lockedAtFails ?? 0) - credit);
+  e.lockSeq = undefined;
+}
+
+/** Kilidi `seq` rezervasyonu mu kurdu ve ondan sonra kovaya dokunan olmadı mı? */
+function lockedBy(e: FailEntry, seq: number | undefined): boolean {
+  return seq !== undefined && e.blockedUntil > 0 && e.lockSeq === seq && e.lastSeq === seq;
 }
 
 /**

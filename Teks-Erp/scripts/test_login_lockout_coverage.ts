@@ -11,7 +11,7 @@
 //
 // Bu bekçi ÜÇ şeyi kilitler:
 //   1. KAPSAMA — `login`, `loginCard`, `loginQuickPin`ın ÜÇÜ de rezervasyon +
-//      başarıda reset + kimlik-dışı hatada release çağırıyor.
+//      başarıda settleLoginSuccess (Y4) + kimlik-dışı hatada release çağırıyor.
 //   2. SIRA (load-bearing) — rezervasyon `AuthService.*` çağrısından ÖNCE gelmeli.
 //      Ters sırada kilitli anahtar da bcrypt harcar, yani (b) hiç kapanmaz.
 //   3. DAVRANIŞ — `reserveLoginAttempt` gerçekten eşikte bloklar ve `resetLoginLockout`
@@ -69,7 +69,7 @@ async function main(): Promise<void> {
     scanned++;
     const reserveAt = body.indexOf("reserveLoginAttempt(");
     check(`${name}: reserveLoginAttempt çağırıyor`, reserveAt !== -1);
-    check(`${name}: başarıda resetLoginLockout çağırıyor`, body.includes("resetLoginLockout("));
+    check(`${name}: başarıda settleLoginSuccess çağırıyor (Y4)`, body.includes("settleLoginSuccess("));
     check(
       `${name}: kimlik-dışı hatada releaseLoginAttempt çağırıyor`,
       body.includes("releaseLoginAttempt("),
@@ -114,7 +114,7 @@ async function main(): Promise<void> {
     );
     resetLoginLockout(key);
     const after = await reserveLoginAttempt(key);
-    check("resetLoginLockout bloğu kaldırıyor (başarılı giriş sonrası)", !after.blocked);
+    check("resetLoginLockout bloğu kaldırıyor (bekçi tam temizliği)", !after.blocked);
     releaseLoginAttempt(key);
   }
 

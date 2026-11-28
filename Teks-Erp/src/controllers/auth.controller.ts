@@ -39,7 +39,7 @@ import {
   resolveLoginLockoutKeys,
   pinDeviceLockoutKeys,
   reserveLoginAttempt,
-  resetLoginLockout,
+  settleLoginSuccess,
   releaseLoginAttempt,
   type LockoutKeySpec,
 } from "../middlewares/login-lockout";
@@ -340,9 +340,9 @@ export class AuthController {
     // devam eder, yani DoS ayağı hiç kapanmaz.
     //
     // ⚠️ ANAHTAR ORTAMA GÖRE İKİ BİÇİMDE (bkz. login-lockout.ts başlığı):
-    //  • Fabrika (TRUST_PROXY yok) → TEK anahtar = req.ip, yani BUGÜNKÜ davranış.
-    //    Kullanıcı adı bilerek katılmaz: soket IP'si zaten cihaz başınadır ve
-    //    kullanıcı adını eklemek password-spraying'e kapı açardı.
+    //  • Fabrika (TRUST_PROXY yok) → geniş kova = req.ip (×1, eşik bugünkü gibi;
+    //    kullanıcı adı değiştirmek spraying'e kapı açmaz) + dar `ip|kullanıcı` kovası
+    //    (Y4: başarılı giriş geniş kovadan yalnız kendi hatalarını düşer, settleLoginSuccess).
     //  • Ters vekil arkasında → İKİ kova: dar (`ip|kullanıcı`, ×1) hesabı korur,
     //    geniş (`ip`, ×5) spraying'i yakalar. Orada tek-IP kilidi ANLAMSIZDIR:
     //    tüm ziyaretçiler kenar IP'sinden gelir ve şifresini yanlış giren ilk
@@ -396,7 +396,7 @@ export class AuthController {
 
     try {
       const result = await AuthService.login(body.username, body.password, ctx);
-      resetLoginLockout(lockoutKey);
+      settleLoginSuccess(lockoutKey, "account");
       recordAccountSuccess(req, body.username);
 
       // SystemLog'a AUTH event (Sistem Kayıtları sayfası bunu okur).
@@ -500,7 +500,7 @@ export class AuthController {
     };
     try {
       const result = await AuthService.loginWithCard(body.cardCode, ctx);
-      resetLoginLockout(lockoutKey);
+      settleLoginSuccess(lockoutKey, "device");
       void AuditService.logEvent({
         category: "AUTH",
         action: "LOGIN_SUCCESS",
@@ -589,7 +589,7 @@ export class AuthController {
     };
     try {
       const result = await AuthService.loginWithQuickPin(body.pin, ctx);
-      resetLoginLockout(lockoutKey);
+      settleLoginSuccess(lockoutKey, "device");
       void AuditService.logEvent({
         category: "AUTH",
         action: "LOGIN_SUCCESS",
@@ -951,7 +951,7 @@ export class AuthController {
     }
     try {
       await AuthService.changeOwnPassword(userId, body.currentPassword, body.newPassword);
-      resetLoginLockout(lockKeys);
+      settleLoginSuccess(lockKeys, "account");
       // Değişim bütün oturumları kapatır; web çerezi de ölür.
       if (isWebPanelMode()) clearSessionCookie(res);
       res.status(200).json({
@@ -1043,7 +1043,7 @@ export class AuthController {
     }
     try {
       const data = await WebTotpService.setOwnOptOut(userId, body);
-      resetLoginLockout(lockKeys);
+      settleLoginSuccess(lockKeys, "account");
       res.status(200).json({ success: true, data });
     } catch (error) {
       const code = error instanceof AppError ? error.details?.code : undefined;

@@ -306,7 +306,9 @@ async function section4(): Promise<void> {
   const pwDev = resolveLoginLockoutKeys(fakeReq({ ip, device: proven(1) }), "u:ali", proxy);
   check("§4c parola yolu kanıtlı cihazda da geniş kovada kalır (spraying)", pwDev.length === 2);
   const lan = resolveLoginLockoutKeys(fakeReq({ ip, device: proven(1) }), "pin:tab1", {});
-  check("§4d ⭐ LAN (vekilsiz): tek anahtar = IP — bugünkü davranış", lan.length === 1 && lan[0]!.key === ip && lan[0]!.budgetMultiplier === 1);
+  // Y4: LAN'da geniş kova = IP ×1 (bugünkü eşik) + yalnız başarı mahsubu için dar kova.
+  const lanWide = lan.find((k) => k.wide);
+  check("§4d ⭐ LAN (vekilsiz): geniş kova = IP ×1 (bugünkü eşik) + dar kova", lan.length === 2 && lanWide?.key === ip && lanWide.budgetMultiplier === 1);
   const fac = resolveLoginLockoutKeys(fakeReq({ ip }), "u:ali", { ...proxy, RATE_LIMIT_FACTORY_IPS: ip, RATE_LIMIT_FACTORY_MULTIPLIER: "4" });
   check("§4e fabrika IP'si geniş kova bütçesi × çarpan (5×4)", fac[1]?.budgetMultiplier === 20, String(fac[1]?.budgetMultiplier));
 
