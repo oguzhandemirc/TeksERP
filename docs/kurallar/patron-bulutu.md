@@ -142,6 +142,7 @@
 - `KURULUM_KAYNAGI=kayit` (varsayılan, `scripts/tesis.ts kurulum-kaydet`) · `=satici` (iç API + `installations` önbelleği, `KURULUM_ONBELLEK_DK`; satıcı 404'ü kaydı pasife çeker; zil yalnız bu kipte).
 - **Sıra imza → hak → DB [ÇEKİRDEK]:** yeni kurulum yalnız imza + hak doğrulanınca yazılır; sorgu `KURULUM_SORGU_BUTCE_DK` sınırlı; kayıtsız/yabancı anahtar AYNI 401 `KURULUM_BILINMIYOR`; parolasız sır (`patron-tesis-db.key` · `patron-totp.key`) açıksa açılış DURUR.
 - Bulut hakkı ayrıca hizmet ACIK ister; hesap yazmaları açık abonelik ister.
+- **[ÇEKİRDEK]** `--bitis`i yalnız `parseCloudUntilArg` ayrıştırsın: `yok` → `SURESIZ_BITIS` (9999-12-31); NULL bitiş satıcı kipinde "hak dondu"dur, CLI yazmaz · bekçi: `test_hizmet_sonu` §1j–o, `test_esitleme_idempotency` §5l2 <sub>(arşiv:2026-11-29)</sub>
 
 ### Hizmet aşaması (Ek-6/A §4 — tek kaynak `src/services/service-lifecycle.ts`)
 
@@ -157,6 +158,7 @@
 - `cari-kilit` (`notification-cari-lock.ts`): anahtar `cari-kilit:<kilitId>`/`…:acildi`, sebep/kişi gitmez, budanmaz. `is-emri.sevkeHazir`: fabrikada `computeReadyWorks`, tel `durum` + hazır top/metre, değişimde `sync_marks` KIRLI.
 - `ozet-masraf` (`getExpenseSummary`, kategori METNİ + TL, `bulut:kasa:oku`) · `karlilik-ozet` (`computeProfitability`, sıralama fabrikada, `bulut:maliyet:oku`); uygulama yalnız etiketler.
 - Fason/emanet anlıklarını yalnız fabrika tek kaynaklarından kur: `emanet-bakiye` (`getConsignedWorkSummary` + `consignedMaterialByOwner`, emanet kapalıyken üretme) · `fason-acik` (F10 `getSubcontractorCockpit` özeti; termin çözücüsünü yeniden kurma) · `hizmet-geliri` (onaylı satış faturasının hizmet satırı, TL fabrikada); `ozet.stok.emanet` karnenin emanet toplamıdır; bunları OLGU değil ANLIK kur (OLGU fabrika migration'ı ister) ve sırayla dağıt: önce bulut, sonra fabrika, sonra uygulama (eski bulut bilinmeyen anlığı `PROJEKSIYON_BILINMIYOR` ile reddeder) <sub>(arşiv:2026-11-08 PB1)</sub>.
+- **[ÇEKİRDEK]** Bildirim ayarı (kendi/tesis varsayılanı) yazılınca AYNI tx'te `recheckDeferred` ertelenmiş satırları (`BEKLIYOR` ∧ deneme 0 ∧ vadesi ileride) şimdiye çeksin; kararı gönderici yeni ayarla versin · bekçi: `test_bildirim_kurallari` §2e–f, §7a <sub>(arşiv:2026-11-29)</sub>
 
 ## Uygulama (`patron/uygulama`)
 
