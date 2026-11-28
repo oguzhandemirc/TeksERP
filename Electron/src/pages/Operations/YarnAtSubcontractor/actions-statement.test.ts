@@ -34,7 +34,8 @@ describe("fasoncu ekstresi spec'i", () => {
     expect(spec.tables[0]!.totalRow).toMatchObject({ kg: 15 });
     expect(spec.tables[0]!.rows[0]).toMatchObject({ orders: "FDV0001 (devreden)" });
     expect(JSON.stringify(spec)).not.toContain("Müşteri Tekstil");
-    expect(JSON.stringify(spec)).not.toContain("29");
+    // Değerin biçimlerini ara; çıplak "29" ayın 29'unda alt başlıktaki tarihe takılıyordu.
+    for (const v of ["29.00", "29,00", "2.9000", "2,90"]) expect(JSON.stringify(spec)).not.toContain(v);
   });
   it("opt-in: değer sütunları + para birimi başına toplam + fiyatsız satır notu", () => {
     const spec = buildSubcontractorStatement(rows, { includeOwner: true, includeValue: true })!;
