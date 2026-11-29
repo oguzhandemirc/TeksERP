@@ -47,7 +47,8 @@ import { LICENSE_FILES, loadLicenseStoreSync } from "../src/lib/license/store";
 import { setLicenseTraceRow, TraceRowSchema, type TraceRow } from "../src/lib/license/trace-row";
 import { classifyForeignTrace } from "../src/lib/license/activation-trace";
 import { signStateRecord } from "../src/lib/license/saat";
-import { flushLicenseTraceWrites } from "../src/lib/license/accumulation";
+import { __setAccumulationClockForTests, flushLicenseTraceWrites } from "../src/lib/license/accumulation";
+import { __setLadderClockForTests } from "../src/lib/license/ladder-counters";
 import {
   __resetLicenseRuntimeForTests,
   configureLicenseRuntimeForTests,
@@ -188,18 +189,28 @@ async function etkinlesmemisKurulum(token: string): Promise<void> {
 }
 
 // ── §4 ──────────────────────────────────────────────────────────────────────────────────────────────────────
-/** Saat tahmini (`estimateMs`) gerçek saatten okunur, iki hesap arasında ilerler — kilitle ilgisizdir. */
-const durumIzi = (s: LicenseSnapshot["state"]): string => JSON.stringify({ ...s, saat: { ...s.saat, estimateMs: 0 } });
+const durumIzi = (s: LicenseSnapshot["state"]): string => JSON.stringify(s);
 
-/** Aynı etkin kurulum, aynı an: kilit kapalı ve açık iki hesapta lisans DURUMU bayt-eşit mi. */
+/**
+ * Aynı etkin kurulum, aynı an: kilit kapalı ve açık iki hesapta lisans DURUMU bayt-eşit mi. "Aynı an" duvar VE monotonik
+ * saattir: yalnız duvar sabitlenirse hrtime iki hesap arasında akar, tahmin duvarı geçince `trustedMs` ayrışırdı (CI kırmızısı).
+ */
 function durumBaytEsit(s: Parameters<typeof lisansKipKur>[0]): { esit: boolean; kilit: string } {
   lisansKipKur(s);
   const an = Date.now();
-  setActivationLockForTests(false);
-  const kapali = durumIzi(getLicenseSnapshot(an).state);
-  setActivationLockForTests(true);
-  const snap = getLicenseSnapshot(an);
-  return { esit: durumIzi(snap.state) === kapali, kilit: `${snap.etkinlestirmeKilidi.sinif}/${snap.etkinlestirmeKilidi.neden}` };
+  const hr = process.hrtime.bigint();
+  __setAccumulationClockForTests(() => hr);
+  __setLadderClockForTests(() => hr);
+  try {
+    setActivationLockForTests(false);
+    const kapali = durumIzi(getLicenseSnapshot(an).state);
+    setActivationLockForTests(true);
+    const snap = getLicenseSnapshot(an);
+    return { esit: durumIzi(snap.state) === kapali, kilit: `${snap.etkinlestirmeKilidi.sinif}/${snap.etkinlestirmeKilidi.neden}` };
+  } finally {
+    __setAccumulationClockForTests(null);
+    __setLadderClockForTests(null);
+  }
 }
 
 function etkinDurumOlcusu(): Array<{ ad: string; esit: boolean; kilit: string }> {
