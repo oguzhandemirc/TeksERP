@@ -6,7 +6,8 @@ import { apiClient } from '../services/api';
 import { useAuthStore } from '../store/authStore';
 import { rootNavigationRef } from '../navigation/navigationRef';
 
-export const CLIENT_ERROR_ENDPOINT = '/api/hata-raporlari/istemci';
+/** apiClient tabanı zaten `/api` ile biter — yol göreli (bekçi `api-prefix.guard.test.ts`). */
+export const CLIENT_ERROR_ENDPOINT = '/hata-raporlari/istemci';
 /** Tablet başına dakikada en çok bu kadar bildirim (backend de kullanıcı başına sınırlar). */
 export const CLIENT_REPORTS_PER_MINUTE = 10;
 const STACK_MAX = 16_000;

@@ -7,14 +7,15 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthStore } from '../store/authStore';
 import { useDeviceStore } from '../store/deviceStore';
-import { getCurrentBaseUrl, hasServerAddress, useBaseUrlStore } from '../store/baseUrlStore';
+import { hasServerAddress, useBaseUrlStore } from '../store/baseUrlStore';
 import { useDeviceSettingsStore } from '../store/deviceSettingsStore';
 import { useSessionStore } from '../store/sessionStore';
 import { setUnauthorizedHandler, setWorkSessionRequiredHandler } from '../services/api';
 import { nudgeOutbox, clearUserScopedQueries } from '../offline/sessionSwitch';
 import { deviceService } from '../services/device.service';
 import { shouldShowPairingGate } from './pairingGate';
-import { getOrCreateDeviceId } from '../utils/deviceId';
+import { announceDevice, startDeviceAnnounce } from '../services/deviceAnnounce';
+import { queryClient } from '../offline/queryClient';
 import { usePermissions } from '../hooks/usePermission';
 import LoginScreen from '../screens/Auth/LoginScreen';
 import ServerSetupScreen from '../screens/Auth/ServerSetupScreen';
@@ -106,9 +107,6 @@ export default function RootNavigator() {
   });
 
   useEffect(() => {
-    let disposed = false;
-    let announceRetry: ReturnType<typeof setTimeout> | null = null;
-
     // Tablet kendini bildirir (bilinmiyorsa PENDING kaydı açılır → admin onaylar).
     // SAHA BUG'ı (test #1): tek atışlık announce açılış yarışlarında sessizce
     // düşüyordu — (a) initBaseUrl beklenmeden ateşleniyordu (istek yanlış/varsayılan
@@ -120,47 +118,27 @@ export default function RootNavigator() {
     // Ardışık hata sayısına göre 5sn→60sn üstel geri çekilme: ölü sunucuda
     // sabit 5sn'lik denemeler askıda soket biriktirip yükü büyütmesin.
     // Başarıda ve uygulama öne gelince sayaç sıfırlanır (hızlı toparlanma).
-    let announceFailures = 0;
-    const announce = async () => {
-      if (disposed) return;
-      // Adres yoksa denenmez; adres kaydedilince aşağıdaki abonelik yeniden başlatır.
-      if (!hasServerAddress(getCurrentBaseUrl())) return;
-      try {
-        const deviceId = await getOrCreateDeviceId();
-        await deviceService.announce({ deviceId });
-        announceFailures = 0;
-      } catch {
-        announceFailures += 1;
-        const delay = Math.min(5000 * 2 ** Math.min(announceFailures - 1, 4), 60_000);
-        if (!disposed) announceRetry = setTimeout(() => void announce(), delay);
-      }
-    };
-
+    // Döngü TEK KAYNAK `services/deviceAnnounce.ts`; adres DEĞİŞİNCE de (yalnız boş→dolu değil) dürtülür
+    // ve eski sunucunun cihaz cevapları bayatlatılır (Adnan saha vakası 2026-11-16: DEVICE_REQUIRED).
     void initDevice();
     void initDeviceSettings();
     loadStoredAuth();
     // Basım raporları (Yazdırma geçmişi): diskten yükle; çevrimiçi kenarında ve girişte boşalt.
     installPrintReportFlush();
-    void initBaseUrl().then(() => void announce());
-    // İlk açılışta adres sonradan girilir: boş → dolu geçişinde hemen bildir (adresi olan kurulumda hiç tetiklenmez).
-    const unsubBaseUrl = useBaseUrlStore.subscribe((state, prev) => {
-      if (!prev.isLoaded || hasServerAddress(prev.baseUrl) || !hasServerAddress(state.baseUrl)) return;
-      if (announceRetry) {
-        clearTimeout(announceRetry);
-        announceRetry = null;
-      }
-      announceFailures = 0;
-      void announce();
+    const announceLoop = startDeviceAnnounce({
+      ready: initBaseUrl(),
+      baseUrl: useBaseUrlStore,
+      send: async () => {
+        await announceDevice();
+        // Yeni sunucuda PENDING kaydı açılmış olabilir: seyrek poll'u beklemeden atama durumunu tazele.
+        void queryClient.invalidateQueries({ queryKey: ['device', 'status'] });
+      },
+      onBaseUrlChange: () => void queryClient.invalidateQueries({ queryKey: ['device'] }),
     });
 
     const appStateSub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
-        if (announceRetry) {
-          clearTimeout(announceRetry);
-          announceRetry = null;
-        }
-        announceFailures = 0; // öne geliş = taze başlangıç, backoff sıfırlanır
-        void announce();
+        announceLoop.kick(); // öne geliş = taze başlangıç, backoff sıfırlanır
       } else {
         // Arka planda Android RFCOMM soketini koparabilir ama HC-06 köprüsü bunu
         // her zaman görmez → `isDeviceConnected` "bağlı" der, yazma ÖLÜ sokete
@@ -188,10 +166,8 @@ export default function RootNavigator() {
     });
 
     return () => {
-      disposed = true;
-      if (announceRetry) clearTimeout(announceRetry);
+      announceLoop.dispose();
       appStateSub.remove();
-      unsubBaseUrl();
     };
   }, []);
 

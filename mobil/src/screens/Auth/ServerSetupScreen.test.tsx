@@ -53,7 +53,10 @@ describe('§2 RootNavigator — adres yoksa ilk ekran ServerSetup, hiçbir istek
   it('cihaz sorguları ve duyuru adres kapısının arkasında', () => {
     expect(src).toMatch(/queryFn: deviceService\.getAssignmentRequired,\s*enabled: hasServer,/);
     expect(src).toMatch(/enabled: hasServer && assignmentRequired,/);
-    expect(src).toMatch(/if \(!hasServerAddress\(getCurrentBaseUrl\(\)\)\) return;/);
+    // Duyuru döngüsü tek kaynak `services/deviceAnnounce.ts`: adres yoksa deneme yapmaz (canSend).
+    expect(src).toMatch(/startDeviceAnnounce\(\{/);
+    const announceSrc = readFileSync(join(__dirname, '../../services/deviceAnnounce.ts'), 'utf8');
+    expect(announceSrc).toMatch(/createAnnounceLoop\(opts\.send, \(\) => hasServerAddress\(opts\.baseUrl\.getState\(\)\.baseUrl\)\)/);
   });
 });
 
