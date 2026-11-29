@@ -135,6 +135,7 @@ import { collectCutReadings, kgAutoActive, measureVisibility } from './cutReadin
 import { parseCutInput, rulerTotalM } from './meterTrail';
 import { findGradeByRole, gradeColor } from '../../../utils/qualityRole';
 import { resolveShortCutConfig } from './resolveShortCutConfig';
+import { PLANNED_QTY_LABEL, plannedQtyOf, totalPlannedQty } from './orderLineDisplayQty';
 import TamburSendToDyeModal from './TamburSendToDyeModal';
 import LabelTargetSheet, { type LabelTargetContext } from '../../../components/LabelTargetSheet';
 import { LabelPreviewSheet } from '../../../components/labels/LabelPreviewSheet';
@@ -6265,6 +6266,7 @@ function OrdersDetailModal({
     () => orders.reduce((n, o) => n + o.lines.length, 0),
     [orders],
   );
+  const plannedTotal = useMemo(() => totalPlannedQty(orders), [orders]);
 
   return (
     <AppModal visible={visible} onDismiss={onDismiss}>
@@ -6286,6 +6288,7 @@ function OrdersDetailModal({
             <Text style={ordersModalStyles.title}>{`${TERIM.terbiyeIsEmri.tekil} Siparişleri`}</Text>
             <Text style={ordersModalStyles.subtitle}>
               {orders.length} sipariş · {lineCount} kalem
+              {plannedTotal != null ? ` · ${PLANNED_QTY_LABEL} ${plannedTotal.toFixed(1)} m` : ''}
             </Text>
           </View>
           <IconButton
@@ -6342,6 +6345,7 @@ function OrdersDetailModal({
                   // Loose modelde top→sipariş satırı bağı yok; per-line karşılanma
                   // türetilemez (backend F133). Sipariş metrajını göster.
                   const ordered = Math.max(0, line.orderedQty || 0);
+                  const planned = plannedQtyOf(line);
                   const hasMeta =
                     line.width != null ||
                     line.requiredProperties.length > 0 ||
@@ -6413,6 +6417,13 @@ function OrdersDetailModal({
                         )}
                       </View>
 
+                      {/* Planlanan pay (plan; karşılama sevkte) — yeşil pill, sipariş metresinin yanında */}
+                      {planned != null && (
+                        <View style={ordersModalStyles.plannedPill}>
+                          <Text style={ordersModalStyles.plannedLabel}>{PLANNED_QTY_LABEL}</Text>
+                          <Text style={ordersModalStyles.plannedValue}>{planned.toFixed(1)} m</Text>
+                        </View>
+                      )}
                       {/* Sağ: sipariş metrajı — kompakt lacivert pill */}
                       <View style={ordersModalStyles.remainingPill}>
                         <Text style={ordersModalStyles.remainingValue}>
@@ -6631,6 +6642,16 @@ const ordersModalStyles = StyleSheet.create({
   },
   remainingValue: { fontSize: 15, fontWeight: '800', color: '#fff' },
   remainingUnit: { fontSize: 10, fontWeight: '700', color: ORDERS_ACCENT_ON },
+  plannedPill: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radius.sm,
+    backgroundColor: colors.successContainer,
+  },
+  plannedLabel: { fontSize: 12, fontWeight: '700', color: colors.successDark },
+  plannedValue: { fontSize: 15, fontWeight: '800', color: colors.successDark },
 });
 
 // Hata noktaları modal — kırmızı aksan (uyarı ailesi).

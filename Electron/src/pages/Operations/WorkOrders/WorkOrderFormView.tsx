@@ -57,6 +57,7 @@ import { useFormDocScan, type FormDocScan } from "./oie/useFormDocScan";
 import { FormDocCard } from "./oie/FormDocCard";
 import type { FasonStepPlan } from "./FasonPlanningDialog";
 import type { CustomRouteStep } from "./RouteDesignerDialog";
+import { CreateAllocationSection, useCreateAllocation } from "./CreateAllocationSection";
 import { useLinkedLinesAutoFill } from "./useLinkedLinesAutoFill";
 import {
   workOrderFormDefaults,
@@ -71,7 +72,7 @@ import {
   routeStepsToCreatePayload,
   type RouteStepTargetPlan,
 } from "./workOrderPrefill";
-import type { WorkOrder } from "./types";
+import type { OrderLinkAllocationInput, WorkOrder } from "./types";
 import { LastBatchBadge } from "./LastBatchBadge";
 import { TERIM } from "@/lib/terim";
 import { WorkOrderType } from "@/types/enums";
@@ -79,6 +80,8 @@ import { WorkOrderKindSection } from "./WorkOrderKindSection";
 import { MaterialProvidedByField } from "./MaterialProvidedByField";
 import { materialFieldVisible } from "./materialProvidedByVisibility";
 import { formatQty } from "@/lib/format";
+
+const NO_LINES: readonly PickedOrderLine[] = [];
 
 /**
  * react-hook-form hata ağacından tüm mesajları toplar (toast özeti için). Her
@@ -116,7 +119,7 @@ interface Props {
   };
   onSubmit: (
     values: WorkOrderFormValues,
-    meta: { fasonPlans: FasonStepPlan[]; customSteps: CustomRouteStep[]; kursunTargetPropertyId?: string | null; doc?: FormDocScan },
+    meta: { fasonPlans: FasonStepPlan[]; customSteps: CustomRouteStep[]; kursunTargetPropertyId?: string | null; doc?: FormDocScan; allocations?: OrderLinkAllocationInput[] },
   ) => Promise<void>;
   isSubmitting?: boolean;
   /** İptal / vazgeç — sayfayı kapatıp listeye (veya detaya) döner. */
@@ -469,6 +472,8 @@ export function WorkOrderFormView({
 
   // "Sevk edilen > yeni hedef" uyarısı için canlı izleme.
   const watchedQuantity = form.watch("targetQuantity");
+  // Yeni iş emrinde siparişlere planlanan pay; tavan hedef metre (Düzenle'de bölüm yok).
+  const createAlloc = useCreateAllocation(isEdit ? NO_LINES : pickedLines, targetQuantityEnabled ? watchedQuantity : null);
   const dispatchedQty = workOrder?.dispatchedTotalQty ?? 0;
   const quantityShortfall =
     locks?.materialCommitted &&
@@ -536,6 +541,8 @@ export function WorkOrderFormView({
               form.setError("customerId", { type: "manual", message: "Müşteri seçilmeli." });
               manualErrors.push("Fason (müşteri malı) için müşteri seçilmeli.");
             }
+            if (createAlloc.invalid) manualErrors.push("Planlanan pay metresi geçersiz — virgül ondalıktır, binlik ayracı kullanmayın.");
+            else if (createAlloc.preview.over) manualErrors.push("Siparişlere planlanan pay toplamı hedef metreyi aşıyor.");
             if (manualErrors.length > 0) {
               toast.error(`${TERIM.terbiyeIsEmri.cumleBasi.yalin} oluşturulamadı — eksik/hatalı alanlar var`, {
                 description: manualErrors.join(" · "),
@@ -543,11 +550,21 @@ export function WorkOrderFormView({
               });
               return;
             }
-            await onSubmit(
-              // Tambur yoksa kat tipi anlamsız — payload'a sızmasın.
-              { ...v, foldType: hasTambur ? v.foldType : "" },
-              { fasonPlans: [], customSteps: stepsToCustom(routeSteps), kursunTargetPropertyId: kursunCatalog.propertyId, ...(docScan.noteId ? { doc: docScan } : {}) },
-            );
+            try {
+              await onSubmit(
+                // Tambur yoksa kat tipi anlamsız — payload'a sızmasın.
+                { ...v, foldType: hasTambur ? v.foldType : "" },
+                {
+                  fasonPlans: [], customSteps: stepsToCustom(routeSteps), kursunTargetPropertyId: kursunCatalog.propertyId,
+                  ...(docScan.noteId ? { doc: docScan } : {}),
+                  ...(isEdit ? {} : { allocations: createAlloc.allocations }),
+                },
+              );
+            } catch (err) {
+              // Tavan/birim reddi bölümün altında da yazılır; genel toast'ı apiClient bastı.
+              createAlloc.onSubmitError(err);
+              throw err;
+            }
           },
           (errors) => {
             // Zod doğrulama hataları: satır içi gösterim duruyor, üstüne özet toast.
@@ -657,6 +674,7 @@ export function WorkOrderFormView({
 
           {/* Orta panel — form içeriği */}
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto bg-muted/20 px-6 py-4">
+            {!isEdit && pickedLines.length > 0 && <CreateAllocationSection lines={pickedLines} state={createAlloc} />}
             {/* Sipariş bağlantısı — YALNIZ edit modunda bölüm. Create'te başlıktaki
                 "Sipariş Bağla" butonu + picker'dan bağlanır (bölüm kaldırıldı). */}
             <WorkOrderKindSection

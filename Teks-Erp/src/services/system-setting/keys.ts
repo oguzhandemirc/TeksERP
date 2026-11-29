@@ -131,6 +131,8 @@ export const SETTING_KEYS = {
   COST_WASTE_METHOD: "maliyet.fireYontemi",
   /** SY-M1: siparişten üretim önerisi — `KAPALI` (varsayılan; düğme/uç yok) · `ONIZLEME` · `ONAYDA_TASLAK` (onayda önizleme açılır; sessiz yaratma yok). */
   ORDER_PRODUCTION_PROPOSAL: "siparis.uretimOnerisi",
+  /** Teslim toleransı (%) — yalnız "planlanan pay" durum görünümü (tam/eksik/fazla); varsayılan 0. */
+  ORDER_DELIVERY_TOLERANCE_PCT: "siparis.deliveryTolerancePct",
   /** D4-G2b: kârlılıkta makine süresi — `OTURUM` (varsayılan; iş oturumu, IDLE `lastActivityAt`ta kesilir) · `VARDIYA` · `NORM`. */
   COST_PROFIT_MACHINE_TIME: "maliyet.karlilik.makineSuresi",
   /** D4-G2b: genel gider havuzunun işlere dağıtım anahtarı — `YOK` (varsayılan; dağıtılmaz) · `METRE` · `GELIR` · `MAKINE_SAATI`. */

@@ -2,6 +2,7 @@ import type { MaterialProvider, RollStage, RollStatus, StepStatus, WorkOrderStat
 import type { TravelerCardConfig } from "@/services/featureFlagService";
 import type { WorkOrderLocation } from "./location";
 import type { WorkOrderMeterSummary } from "./meter-cell";
+import type { AllocationState } from "@/lib/allocation-state";
 
 /** findById response'unda her adım için anlık rulo özeti. List view'de boş gelir. */
 export interface StepRollSummary {
@@ -244,8 +245,10 @@ export interface WorkOrder {
       createdAt: string;
     }>;
   };
-  /** Sadece findById — sipariş paylaştırma özeti (sunucu hesaplar). Eski backend göndermez. */
+  /** findById + liste (`withAllocation=true`, aynı tanım) — sipariş paylaştırma özeti (sunucu hesaplar). Eski backend göndermez. */
   allocation?: OrderAllocationSummary;
+  /** Liste — planlanan pay ↔ tavan durumu, SUNUCU hesaplar (teslim toleransı dahil). */
+  allocationState?: AllocationState;
   /**
    * Sadece findById response'unda — iş emrinin EN SON kapanış künyesi (kapanış anında
    * donan üretim çıktısı). Hiç kapanmadıysa null. Canlı `producedRolls` ile yan yana.

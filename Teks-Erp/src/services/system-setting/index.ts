@@ -215,6 +215,7 @@ export {
   readShippingAllocWidthToleranceCm, readShippingReadyRule, readShippingReadyTolerancePct, readShippingReadyNotifyUnits,
   readShippingReadyScanMinutes, readShippingAllowOverAllocation,
 } from "./shipping";
+export { readOrderDeliveryTolerancePct, ORDER_DELIVERY_TOLERANCE_MAX_PCT, DEFAULT_ORDER_DELIVERY_TOLERANCE_PCT } from "./order-settings";
 export {
   readCustomerBranchesEnabled, readTamburShortCutA1Enabled, readTamburListByStationEnabled, readMachineStopTrackingEnabled,
   readMachineStopOpenWarningEnabled, readTamburShortCutA1ThresholdM, readFasonShrinkWarnEnabled, readFasonReceiptApplyTargetVariant,
