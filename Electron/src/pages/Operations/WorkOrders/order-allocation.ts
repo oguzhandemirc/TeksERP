@@ -89,6 +89,28 @@ export function buildAllocations(links: Links, qty: Readonly<Record<string, stri
   return out;
 }
 
+/**
+ * YENİ iş emrinde tavan: henüz top yok → hedef metre (sunucu kuralının aynısı; kayıtta sunucu
+ * yeniden ölçer). Hedef boş/0 → tavan yok.
+ */
+export function createBasisSummary(targetQuantity: number | string | null | undefined): OrderAllocationSummary {
+  const n = targetQuantity == null || targetQuantity === "" ? 0 : Number(targetQuantity);
+  return Number.isFinite(n) && n > 0
+    ? { basis: n, basisKind: "TARGET", allocated: 0, remaining: n }
+    : { basis: null, basisKind: "NONE", allocated: 0, remaining: null };
+}
+
+/** "Tamamı" kısayolunun metni: siparişin AÇIĞI; açık yoksa/ölçülmüyorsa boş (kısayol gizli). */
+export function fullQtyText(openQty: number | null | undefined): string {
+  return openQty == null ? "" : qtyToInputText(openQty);
+}
+
+/** Paylaştırma isteğinin sunucu reddi mi (`details.code`; `body.code` YOK) — formda bölümün altında yazılır. */
+export function isAllocationRejection(err: unknown): boolean {
+  const code = (err as ApiErrorShape | null)?.response?.data?.details?.code;
+  return code === ALLOCATION_OVER_BASIS || code === "ALLOCATION_UNIT_NOT_MEASURED";
+}
+
 /** "Paylaştır" düğmesi: açık bağ var · iptal/devredilmiş değil · `workorder:write`. */
 export function canShowAllocate(
   wo: Pick<WorkOrder, "status" | "orderLinks"> | null | undefined,

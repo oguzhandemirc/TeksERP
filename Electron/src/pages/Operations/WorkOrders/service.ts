@@ -23,7 +23,7 @@ export const workOrderService = {
   /** Panel listesi: satır başına beyan ↔ ölçülen özeti ister (opt-in; eski backend alanı yok sayar). */
   listCursorWithMeter: (params: CursorParams) =>
     apiClient
-      .get<CursorPaginatedResponse<WorkOrder>>(`/api/work-orders${buildCursorQueryString(params)}&withMeterSummary=true`)
+      .get<CursorPaginatedResponse<WorkOrder>>(`/api/work-orders${buildCursorQueryString(params)}&withMeterSummary=true&withAllocation=true`)
       .then((r) => r.data),
 
   /**

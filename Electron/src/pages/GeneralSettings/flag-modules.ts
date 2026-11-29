@@ -252,6 +252,7 @@ export const FLAG_MODULE: Readonly<Record<FlagRowKey | SystemSettingKey, FlagOwn
   costWasteMethod: "cekirdek",
   // SY-M1: iş emri kısmı üretim modülüyle de çalışır (dokuma kapalıysa yalnız iş emri) → sahibi üretim.
   orderProductionProposal: "productionEnabled",
+  orderDeliveryTolerancePct: "cekirdek",
   costProfitMachineTime: "financeEnabled",
   costProfitOverheadKey: "financeEnabled",
   // K1 dilim 2: "kumaş" kapsamı yalnız dokuma açıkken anlamlı → satır dokuma kapalı kurulumda gizlenir.

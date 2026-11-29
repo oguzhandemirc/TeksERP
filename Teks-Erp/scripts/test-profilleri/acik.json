@@ -38,6 +38,7 @@
     "financeExpenseCategorySuggestions": "ON",
     "financeExpenseAllocationField": "OPTIONAL",
     "financeExpenseAllocationClosedWorkOrder": "DENY",
+    "orderDeliveryTolerancePct": 3,
     "orderProductionProposal": "ONIZLEME",
     "financeCariHoldReleaseBySamePerson": "DENY",
     "financeCariHoldEmanetShipment": "PROCESSED_HELD",

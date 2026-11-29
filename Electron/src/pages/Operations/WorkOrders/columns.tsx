@@ -8,6 +8,7 @@ import { formatQty, safeFormat } from "@/lib/format";
 import { formatCalendarDay } from "@/lib/factory-time";
 import type { WorkOrder } from "./types";
 import { customerCellView } from "./customer-cell";
+import { woAllocationColumn } from "./allocation-column";
 import { LocationCell } from "./LocationCell";
 import { locationText } from "./location";
 import { TERIM } from "@/lib/terim";
@@ -237,6 +238,7 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
       );
     },
   },
+  woAllocationColumn,
   {
     accessorKey: "targetQuantity",
     header: () => <SortableHeader field="targetQuantity" label="Hedef" />,
