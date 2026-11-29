@@ -89,6 +89,7 @@ import { KarnePage } from "@/pages/Reports/Dokuma/KarnePage";
 import { LeventBitisTahminiPage } from "@/pages/Reports/Dokuma/LeventBitisTahminiPage";
 import { DenyeSapmaPage } from "@/pages/Reports/Dokuma/DenyeSapmaPage";
 import { DevereciKarnesiPage } from "@/pages/Reports/Dokuma/DevereciKarnesiPage";
+import { MakineKarnesiPage } from "@/pages/Reports/Dokuma/MakineKarnesiPage";
 import { CashBookPage } from "@/pages/Reports/Finance/CashBookPage";
 import { VatSummaryPage } from "@/pages/Reports/Finance/VatSummaryPage";
 import { FxDiffPage } from "@/pages/Reports/Finance/FxDiffPage";
@@ -1862,6 +1863,14 @@ export const contentRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute requirePermission="report:production">
         <DevereciKarnesiPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "reports/dokuma/makine-karnesi",
+    element: (
+      <ProtectedRoute requirePermission="report:production">
+        <MakineKarnesiPage />
       </ProtectedRoute>
     ),
   },

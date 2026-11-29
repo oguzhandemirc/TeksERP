@@ -59,6 +59,26 @@ function FixedPointsField({ form }: { form: UseFormReturn<DefectTypeFormValues> 
   );
 }
 
+const ESTIMATE_OPTIONS: readonly PickerOption[] = [
+  { id: "", label: "Tahmin yok", subLabel: "Boyu kaydedilmemiş hata Makine Karnesi'nde puansız sayılır" },
+  ...[1, 2, 3, 4].map((n) => ({ id: String(n), label: `${n} puan`, subLabel: "Yalnız Makine Karnesi tahmini; muayene puanını etkilemez" })),
+];
+
+/** Makine Karnesi: saha hatasında boy yoksa rapor bu tahmini puanı kullanır ve "tahmin" diye yazar. */
+function EstimatedPointsField({ form }: { form: UseFormReturn<DefectTypeFormValues> }) {
+  return (
+    <FormField label="Tahmini puan (Makine Karnesi)" error={form.formState.errors.estimatedPoints} hint="Boyu girilmeyen saha hatası için 4 puan tahmini; raporda 'kusur türü varsayılanı' olarak işaretlenir.">
+      <Controller
+        control={form.control}
+        name="estimatedPoints"
+        render={({ field }) => (
+          <OptionPickerField value={field.value ?? ""} onChange={(v) => field.onChange(v)} options={ESTIMATE_OPTIONS} title="Tahmini puan seç" placeholder="Tahmin yok" />
+        )}
+      />
+    </FormField>
+  );
+}
+
 interface Props {
   /** Kalite Güvence açık mı — kapalıyken 4 puan alanı hiç çizilmez (bugünkü form). */
   fourPoint?: boolean;
@@ -83,6 +103,7 @@ export function DefectTypeFormDialog({ fourPoint = false, open, onOpenChange, in
         // Örnek al varsayılanı devralmaz: tek-varsayılan tx'i eski varsayılanı düşürürdü (kaynağa dokunmamak).
         isDefault: initial ? src.isDefault : false,
         fixedPoints: (src.fixedPoints == null ? "" : String(src.fixedPoints)) as DefectTypeFormValues["fixedPoints"],
+        estimatedPoints: (src.estimatedPoints == null ? "" : String(src.estimatedPoints)) as DefectTypeFormValues["estimatedPoints"],
       }
     : defectTypeFormDefaults;
 
@@ -134,6 +155,7 @@ export function DefectTypeFormDialog({ fourPoint = false, open, onOpenChange, in
           </FormField>
           <DefectGroupField form={form} />
           {fourPoint && <FixedPointsField form={form} />}
+          <EstimatedPointsField form={form} />
           <FormField label="Açıklama" htmlFor="description" error={form.formState.errors.description}>
             <Input id="description" {...form.register("description")} />
           </FormField>

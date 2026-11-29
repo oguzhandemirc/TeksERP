@@ -21,7 +21,8 @@ import { requireDevereEnabled, requireDokumaEnabled } from "../../middlewares/mo
 import { SHIFT_STAT_PAGE_MAX } from "../../services/machine-shift-stat.service";
 import { durusParetoReport, efficiencyReport, shiftScorecardReport, type WithSuzgec } from "../../services/reports/dokuma.report.service";
 import { capReportLists, reportEnvelope, resolveDateRange, splitOptions } from "../../services/reports/_shared";
-import { filterEcho, musteriEkseni } from "../../services/reports/_filters";
+import { filterEcho, makineKarnesiEkseni, musteriEkseni } from "../../services/reports/_filters";
+import { makineKarnesiReport } from "../../services/reports/makine-karnesi.report.service";
 import { getProductionChain, CHAIN_STATUSES } from "../../services/reports/production-chain.report.service";
 import { alarmResponseReport } from "../../services/reports/alarm-response.report.service";
 import { hasAlarmEscalation } from "../../services/helpers/loom-alarm-recipient.helper";
@@ -332,6 +333,41 @@ router.get("/devereci-karnesi", requireDevereEnabled, requireReportOpen("dokuma/
     const q = devereciKarnesiQuerySchema.parse(req.query);
     const { data, dusenSatir, range } = await devereciKarnesiReport(q);
     res.status(200).json(reportEnvelope(data, range, null, { suzgec: filterEcho(q, ["subcontractorId"], dusenSatir) }));
+  } catch (e) {
+    next(e);
+  }
+});
+
+/** Makine Karnesi: dönem zorunlu (doff anının fabrika günü); tezgâh/kumaş/vardiya/dokumacı listeleri + levent/lot. */
+export const makineKarnesiQuerySchema = z.object({ from: YMD, to: YMD, ...makineKarnesiEkseni, ...leventEkseni }).strict();
+const MAKINE_KARNESI_SUZGEC = ["machineId", "itemId", "vardiya", "dokumaciId", "warpBeamId", "lotNo"] as const;
+
+/**
+ * @openapi
+ * /api/reports/dokuma/makine-karnesi:
+ *   get:
+ *     tags: [Reports]
+ *     summary: Makine Karnesi — tezgâh başına metre, top, kusur, toplam 4 puan, 100 m² başına puan, 1. kalite oranı; kumaş/vardiya/dokumacı kırılımı; puan kaynağı beyanı (muayene ölçümü · saha kaydı · tür varsayılanı tahmini · puansız)
+ *     security: [{ bearerAuth: [] }]
+ *     parameters:
+ *       - { in: query, name: from, required: true, schema: { type: string, format: date }, description: "Doff anının fabrika günü" }
+ *       - { in: query, name: to, required: true, schema: { type: string, format: date } }
+ *       - { in: query, name: machineId, schema: { type: string }, description: "Tezgâh kimliği (CSV ya da tekrarlı, ≤50)" }
+ *       - { in: query, name: itemId, schema: { type: string }, description: "Kumaş kimliği (CSV ya da tekrarlı, ≤50)" }
+ *       - { in: query, name: vardiya, schema: { type: string }, description: "Vardiya kodu (ShiftDefinition.code; CSV)" }
+ *       - { in: query, name: dokumaciId, schema: { type: string }, description: "Doff'u kaydeden kullanıcı (CSV)" }
+ *       - { in: query, name: warpBeamId, schema: { type: string, format: uuid } }
+ *       - { in: query, name: lotNo, schema: { type: string } }
+ *     responses:
+ *       200: { description: "Rapor zarfı — data.satirlar · data.ozet · data.kirilimlar · data.meta (atanmamis, secenekler); süzgeçliyse kökte suzgec" }
+ *       400: { description: Geçersiz gün/aralık (INVALID_RANGE) ya da tanınmayan parametre }
+ *       403: { description: Dokuma modülü kapalı (MODULE_DISABLED), rapor kapalı ya da yetki yok }
+ */
+router.get("/makine-karnesi", requireReportOpen("dokuma/makine-karnesi"), guard, async (req, res, next) => {
+  try {
+    const q = makineKarnesiQuerySchema.parse(req.query);
+    const { data, dusenSatir, range } = await makineKarnesiReport(q);
+    res.status(200).json(reportEnvelope(data, range, null, { suzgec: filterEcho(q, MAKINE_KARNESI_SUZGEC, dusenSatir) }));
   } catch (e) {
     next(e);
   }

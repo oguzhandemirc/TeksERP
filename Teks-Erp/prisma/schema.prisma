@@ -7001,6 +7001,9 @@ model DefectType {
   /// K4P: boyuttan bağımsız sabit puan (1–4, CHECK `defect_types_fixed_points_ck`);
   /// NULL = puan boyut sınıfından gelir.
   fixedPoints Int?            @db.SmallInt
+  /// Makine Karnesi: boyu kaydedilmemiş saha hatasının TAHMİNİ puanı (1–4, CHECK
+  /// `defect_types_estimated_points_ck`); yalnız rapor okur, muayene puanını etkilemez. NULL = tahmin yok.
+  estimatedPoints Int?        @db.SmallInt
   /// Tablet muayene düğme sırası (K4P).
   sortOrder   Int             @default(0)
   createdAt   DateTime        @default(now()) @db.Timestamptz

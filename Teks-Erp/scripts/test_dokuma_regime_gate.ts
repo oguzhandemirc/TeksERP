@@ -174,6 +174,9 @@ const IZINLI_ISTEMCI_DOSYALARI: ReadonlyArray<{ dosya: string; ekranKey: string;
   // Devereci Karnesi (devere-levent S2): v2 rapor ucu `/api/reports/dokuma/devereci-karnesi`; okuma `report:production`.
   { dosya: "Electron/src/pages/Reports/Dokuma/devereciKarnesi.ts", ekranKey: "reports/dokuma", izinler: ["report:production"], karo: "reports",
     altKaro: { dosya: "Electron/src/pages/Reports/Dokuma/tile-config.ts", to: "/reports/dokuma/devereci-karnesi" } },
+  // Makine Karnesi: v2 rapor ucu `/api/reports/dokuma/makine-karnesi`; okuma `report:production`.
+  { dosya: "Electron/src/pages/Reports/Dokuma/makineKarnesi.ts", ekranKey: "reports/dokuma", izinler: ["report:production"], karo: "reports",
+    altKaro: { dosya: "Electron/src/pages/Reports/Dokuma/tile-config.ts", to: "/reports/dokuma/makine-karnesi" } },
 ];
 
 /**

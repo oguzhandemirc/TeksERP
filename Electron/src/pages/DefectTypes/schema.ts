@@ -27,6 +27,8 @@ export const defectTypeFormSchema = z.object({
   isDefault: z.boolean(),
   // K4P: "" = boyut sınıfından; 1–4 sabit puan (backend `normalizeDefectTypeFourPointBody` ile aynı küme).
   fixedPoints: z.enum(["", "1", "2", "3", "4"]),
+  // Makine Karnesi tahmini puanı: "" = tahmin yok (backend aynı 1–4 kümesini doğrular).
+  estimatedPoints: z.enum(["", "1", "2", "3", "4"]),
 });
 
 export type DefectTypeFormValues = z.infer<typeof defectTypeFormSchema>;
@@ -39,6 +41,7 @@ export const defectTypeFormDefaults: DefectTypeFormValues = {
   isActive: true,
   isDefault: false,
   fixedPoints: "",
+  estimatedPoints: "",
 };
 
 /** Hata tipi yazma gövdesi — Hata Tipleri ekranı ve seçicideki kayıt formu (Yeni · Örnek al) aynısını kullanır. */
@@ -58,4 +61,6 @@ export const buildPayload = (
   isDefault: v.isDefault,
   // K4P: yalnız modül açıkken gider — kapalıyken gönderilen `null` mevcut sabit puanı silerdi.
   ...(fourPoint ? { fixedPoints: v.fixedPoints === "" ? null : Number(v.fixedPoints) } : {}),
+  // Alan formda hep görünür (Makine Karnesi), değer her kayıtta gider.
+  estimatedPoints: v.estimatedPoints === "" ? null : Number(v.estimatedPoints),
 });

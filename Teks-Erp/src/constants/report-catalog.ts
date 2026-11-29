@@ -268,6 +268,11 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     sinif: "basit", izin: "report:production", modul: "dokumaEnabled", varsayilanGun: 90, tarih: "aralik-gun",
     panelYolu: "reports/dokuma/devereci-karnesi", uc: "/api/reports/dokuma/devereci-karnesi", kapiTasiyici: [{ dosya: "src/routes/reports/dokuma.report.routes.ts", yol: "/devereci-karnesi" }], yuzey: "yaprak",
     nesil: "v2", kategoriV2: "dokuma", persona: ["dokuma", "patron"], varyantBoyutlari: ["fasoncu"], hazir: true, yeniRapor: true },
+  // Makine Karnesi: tezgâh başına 4 puan (KK1 doff bağından; muayene ölçümü ya da saha kaydı + tür tahmini); kendi sayfası.
+  { key: "dokuma/makine-karnesi", baslik: "Makine Karnesi", soru: "Hangi tezgâh kaç metre dokudu, 100 m² başına kaç kusur puanı verdi ve birinci kalite oranı ne?",
+    sinif: "basit", izin: "report:production", modul: "dokumaEnabled", varsayilanGun: 30, tarih: "aralik-gun",
+    panelYolu: "reports/dokuma/makine-karnesi", uc: "/api/reports/dokuma/makine-karnesi", kapiTasiyici: [{ dosya: "src/routes/reports/dokuma.report.routes.ts", yol: "/makine-karnesi" }], yuzey: "yaprak",
+    nesil: "v2", kategoriV2: "dokuma", persona: ["dokuma", "kalite", "patron"], varyantBoyutlari: ["tezgah", "urun", "vardiya", "levent"], hazir: true, yeniRapor: true },
   { key: "finance/alacaklar", baslik: "Kimden ne alacağız?", soru: "Vadesi geçmiş alacak ne kadar ve önümüzdeki günlerde hangi çeklerin vadesi geliyor?",
     sinif: "basit", izin: "report:finance", modul: "financeEnabled", varsayilanGun: null, tarih: "kesit",
     panelYolu: "reports/finance/alacaklar", uc: "/api/reports/finance/alacaklar", kapiTasiyici: [{ dosya: "src/routes/reports/temel-dokuma-finans.routes.ts", yol: "/finance/alacaklar" }], yuzey: "yaprak",
