@@ -22,6 +22,7 @@ import { loadFoldTypeCatalog } from "../helpers/fold-type";
 import { round1 } from "./_breakdown";
 import { loadShelfRollExtras } from "../helpers/shelf-roll-extras.helper";
 import { factoryYmd } from "../../constants/time";
+import { foldSearchText } from "../../utils/search-fold";
 
 export interface StockKalemHamRow {
   key: string;
@@ -177,4 +178,55 @@ export async function getStockKalemRolls(split?: ShelfSplit): Promise<StockKalem
     };
   };
   return { ham: raw.map(row(hamKalemKey)).sort(rollOrder), bitmis: finished.map(row(bitmisKalemKey)).sort(rollOrder) };
+}
+
+// ── Panel "Kalem ve top" sekmesinin FİLTRESİ (2026-11-29) ────────────────────────
+// Süzme SUNUCUDA; toplamlar (`totals`) süzgeçten etkilenmez (kutularla aynı rakam kalır), `dusenSatir` kesileni söyler.
+
+export type KalemBolum = "ham" | "bitmis";
+export interface KalemFiltre {
+  /** Serbest metin: her kelime geçmeli (Türkçe katlamalı). Kalemde ad · en · renk · kat; topta ayrıca top no · parti · depo. */
+  filtre?: string;
+  bolum?: KalemBolum;
+  /** Kalem satırının `key`i — yalnız o kalemin topları. */
+  kalem?: string;
+}
+
+const isBitmisRow = (r: StockKalemHamRow | StockKalemBitmisRow): r is StockKalemBitmisRow => "width" in r;
+
+/** Kalemin tek satırlık adı (ürün · en · renk · kat); panel aynı biçimi basar, filtre bu metinde arar. */
+export function kalemLabel(r: StockKalemHamRow | StockKalemBitmisRow): string {
+  if (!isBitmisRow(r)) return r.itemName;
+  return [r.itemName, r.width === null ? null : `${r.width} cm`, r.colorName, r.foldName].filter((p): p is string => Boolean(p)).join(" · ");
+}
+
+function wordsOf(q: string | undefined): string[] {
+  return q ? foldSearchText(q).split(/\s+/).filter(Boolean) : [];
+}
+const matches = (words: string[], parts: Array<string | null>): boolean => {
+  if (words.length === 0) return true;
+  const hay = foldSearchText(parts.filter((p): p is string => Boolean(p)).join(" "));
+  return words.every((w) => hay.includes(w));
+};
+
+/** Kalem satırlarını filtreler; `dusenSatir` = iki bölümde kesilen satır sayısı. */
+export function filterStockKalem(k: StockKalem, f: KalemFiltre): { data: StockKalem; dusenSatir: number } {
+  const words = wordsOf(f.filtre);
+  const ham = k.ham.filter((r) => matches(words, [kalemLabel(r)]));
+  const bitmis = k.bitmis.filter((r) => matches(words, [kalemLabel(r)]));
+  return { data: { ...k, ham, bitmis }, dusenSatir: k.ham.length - ham.length + (k.bitmis.length - bitmis.length) };
+}
+
+/** Topları bölüm · kalem · metinle filtreler (kalem adı satırla aynı `kalemLabel`); verilmeyen bölüm boş dizi döner. */
+export function filterStockKalemRolls(rolls: StockKalemRolls, k: StockKalem, f: KalemFiltre): { data: StockKalemRolls; dusenSatir: number } {
+  const labels = new Map<string, string>();
+  for (const r of [...k.ham, ...k.bitmis]) labels.set(r.key, kalemLabel(r));
+  const words = wordsOf(f.filtre);
+  const keep = (b: KalemBolum) => (r: StockKalemRoll): boolean =>
+    (f.bolum === undefined || f.bolum === b) &&
+    (f.kalem === undefined || r.kalemKey === f.kalem) &&
+    matches(words, [r.barcode, labels.get(r.kalemKey) ?? null, r.batchNumber, r.warehouseName]);
+  const ham = rolls.ham.filter(keep("ham"));
+  const bitmis = rolls.bitmis.filter(keep("bitmis"));
+  return { data: { ham, bitmis }, dusenSatir: rolls.ham.length - ham.length + (rolls.bitmis.length - bitmis.length) };
 }

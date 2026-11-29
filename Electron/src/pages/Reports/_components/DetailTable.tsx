@@ -22,6 +22,8 @@ interface Props<T> {
   maxHeight?: number;
   /** Altta sabit toplam satırı — kolon başına bir hücre (sıra `columns` ile aynı). */
   totalRow?: ReactNode[];
+  /** Satıra tıklanınca (verilmezse satır tıklanmaz, DOM aynı kalır). */
+  onRowClick?: (row: T) => void;
 }
 
 /**
@@ -37,6 +39,7 @@ export function DetailTable<T>({
   emptyLabel = "Bu aralıkta veri yok",
   maxHeight = 480,
   totalRow,
+  onRowClick,
 }: Props<T>) {
   const table = useReactTable({
     data,
@@ -81,7 +84,7 @@ export function DetailTable<T>({
               </TableRow>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id}>
+                <TableRow key={row.id} {...(onRowClick ? { className: "cursor-pointer hover:bg-muted/50", onClick: () => onRowClick(row.original) } : {})}>
                   {row.getVisibleCells().map((c) => (
                     <TableCell key={c.id} className="text-xs">
                       {flexRender(c.column.columnDef.cell, c.getContext())}

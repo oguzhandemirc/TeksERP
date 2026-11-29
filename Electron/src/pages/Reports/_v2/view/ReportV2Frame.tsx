@@ -5,7 +5,9 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageBody } from "@/components/layout/PageShell";
 import type { ReportCatalogEntry } from "@/lib/report-catalog";
 import { cn } from "@/lib/utils";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ReportExportBar } from "../../_components/ReportExportBar";
+import type { ReportExportSpec } from "../../_components/reportExport";
 import { buildExportSpec } from "../export-spec";
 import { ParamChips } from "../ParamChips";
 import { ReportBody } from "../ReportBody";
@@ -37,6 +39,16 @@ interface Props {
   personNamed?: boolean;
   /** Sorgu bilerek atılmadıysa (modül kapalı) gövdenin yerine çizilen açıklama. */
   blockedNote?: ReactNode;
+  /** Raporun ek sekmesi (ör. Depo → "Kalem ve top"); seçiliyken gövde ve dışa aktarım sekmenindir. */
+  extraTab?: ReportExtraTab;
+}
+
+export interface ReportExtraTab {
+  label: string;
+  active: boolean;
+  onActiveChange: (active: boolean) => void;
+  content: ReactNode;
+  buildSpec: () => ReportExportSpec | null;
 }
 
 /**
@@ -44,8 +56,10 @@ interface Props {
  * kaydırıcının içinde soluk alt başlıktır (sabit bant değil; ⓘ ipucunda da durur); yalnız ince süzgeç
  * bandı yapışkandır. Gövde tam genişlik — dar ortalanmış sütun yok.
  */
-export function ReportV2Frame({ entry, query, parent, leadingActions, saveMenu, questionExtra, rowLink, personNamed, blockedNote }: Props) {
+export function ReportV2Frame({ entry, query, parent, leadingActions, saveMenu, questionExtra, rowLink, personNamed, blockedNote, extraTab }: Props) {
   const data = query.data;
+  const extra = extraTab?.active ? extraTab : null;
+  const onExtra = extra !== null;
   const failure = query.isError ? failureOf(query.error) : null;
   const question = data?.soru ?? entry.soru;
   return (
@@ -72,7 +86,11 @@ export function ReportV2Frame({ entry, query, parent, leadingActions, saveMenu, 
               <RefreshCw className={cn("h-4 w-4", query.isFetching && "animate-spin")} />
             </Button>
             {saveMenu}
-            <ReportExportBar buildSpec={() => (data ? buildExportSpec(data) : null)} disabled={!data} compact />
+            {extra ? (
+              <ReportExportBar buildSpec={extra.buildSpec} compact />
+            ) : (
+              <ReportExportBar buildSpec={() => (data ? buildExportSpec(data) : null)} disabled={!data} compact />
+            )}
           </div>
         }
       />
@@ -82,10 +100,20 @@ export function ReportV2Frame({ entry, query, parent, leadingActions, saveMenu, 
             {question}
           </p>
           {questionExtra}
+          {extraTab ? (
+            <Tabs value={onExtra ? "ek" : "ozet"} onValueChange={(v) => extraTab.onActiveChange(v === "ek")} className="mt-2">
+              <TabsList aria-label="Rapor sekmesi">
+                <TabsTrigger value="ozet">Özet</TabsTrigger>
+                <TabsTrigger value="ek">{extraTab.label}</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : null}
         </div>
-        <ParamChips entry={entry} params={data?.parametreler ?? []} personNamed={personNamed === true || data?.kisiAdi === true} />
+        {onExtra ? null : <ParamChips entry={entry} params={data?.parametreler ?? []} personNamed={personNamed === true || data?.kisiAdi === true} />}
         <div className="p-4">
-          {blockedNote != null ? (
+          {extra ? (
+            extra.content
+          ) : blockedNote != null ? (
             <p className="rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">{blockedNote}</p>
           ) : failure ? (
             <ReportFailureState failure={failure} error={query.error} onRetry={() => void query.refetch()} />
