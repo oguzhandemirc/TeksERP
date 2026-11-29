@@ -14,6 +14,7 @@
 import { assertCariNotHeldTx } from "./helpers/cari-hold.helper";
 import { assertCustomerRiskLimitTx, customerRiskLimitIntakeWarningTx, riskLimitIntakeWarningText } from "./helpers/risk-exposure.helper";
 import prisma from "../lib/prisma";
+import { attachOrderAllocationColumns } from "./helpers/order-allocation-columns.helper";
 import { setWorkOrderTypeTx } from "./helpers/workorder-event.helper";
 import type { ItemUnit } from "@prisma/client";
 import { AuditService } from "./audit.service";
@@ -172,11 +173,13 @@ export class OrderService extends BaseService {
   override async findAll(req: Request): ReturnType<BaseService["findAll"]> {
     const productionOn = await this.gateOrderWhereFilters(req);
     const res = await super.findAll(req);
+    // "Planlanan pay" sütunu: sayfa satırlarına eklenir, where/cursor/özet değişmez.
+    const rows = await attachOrderAllocationColumns(res.data as Array<{ id: string }>);
     if (!productionOn) {
-      return { ...res, data: (res.data as object[]).map((o) => ({ ...o, nerede: null })) };
+      return { ...res, data: rows.map((o) => ({ ...o, nerede: null })) };
     }
     type Row = Parameters<typeof withOrderWhere>[0][number];
-    return { ...res, data: await withOrderWhere(res.data as Row[]) };
+    return { ...res, data: await withOrderWhere(rows as unknown as Row[]) };
   }
 
   /**

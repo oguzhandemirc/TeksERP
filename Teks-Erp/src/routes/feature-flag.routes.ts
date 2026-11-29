@@ -601,6 +601,13 @@ export const updateSchema = z.strictObject({
     .max(20, { message: "Sevke hazırlık toleransı 0 ile 20 arasında olmalı (%)" })
     .nullable()
     .optional(),
+  // Sipariş teslim toleransı — yalnız planlanan pay durum görünümü. null = varsayılana (0) dön; 0 GEÇERLİ.
+  orderDeliveryTolerancePct: z
+    .number({ message: "Teslim toleransı sayı olmalı" })
+    .min(0, { message: "Teslim toleransı 0 ile 20 arasında olmalı (%)" })
+    .max(20, { message: "Teslim toleransı 0 ile 20 arasında olmalı (%)" })
+    .nullable()
+    .optional(),
   shippingReadyNotifyUnits: z
     .array(z.enum(["IE", "GB", "PARTI"], { message: "Sevke hazır bildirim birimi IE, GB ya da PARTI olmalı" }))
     .max(3, { message: "Sevke hazır bildirim birimleri en çok 3 olabilir" })

@@ -37,6 +37,7 @@ import {
 } from "@prisma/client";
 import { resolveProducedOutputWhere } from "../helpers/produced-output.helper";
 import { computeWoInput } from "../helpers/coverage.helper";
+import { attachWorkOrderAllocationColumns } from "../helpers/order-allocation-columns.helper";
 import { readWorkOrderLocationFilters, withWorkOrderLocation } from "../helpers/workorder-location.helper";
 import {
   loadWorkOrderPlaceOptions,
@@ -228,10 +229,13 @@ export async function findAll(this: WorkOrderServiceThis,
     const withOrderDetail = req.query.withOrderDetail === "true";
     // Metre özeti OPT-IN (panel listesi ister); parametresiz yanıt bayt-aynı (tablet, eski panel).
     const withMeterSummary = req.query.withMeterSummary === "true";
+    // "Planlanan pay" sütunu da OPT-IN (`withAllocation=true`, panel listesi): detayla aynı özet.
+    const withAllocation = req.query.withAllocation === "true";
     const attachMeter = async <T extends { id: string }>(rows: T[]): Promise<Array<T & { meterSummary?: unknown }>> => {
-      if (!withMeterSummary) return rows;
-      const sums = await workOrderMeterSummaries(rows.map((r) => r.id));
-      return rows.map((r) => ({ ...r, meterSummary: sums.get(r.id) ?? null }));
+      const base = withAllocation ? await attachWorkOrderAllocationColumns(rows) : rows;
+      if (!withMeterSummary) return base;
+      const sums = await workOrderMeterSummaries(base.map((r) => r.id));
+      return base.map((r) => ({ ...r, meterSummary: sums.get(r.id) ?? null }));
     };
 
     const select = {

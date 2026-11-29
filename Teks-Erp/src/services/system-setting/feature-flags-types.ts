@@ -126,6 +126,8 @@ export interface FeatureFlags {
   costWasteMethod: CostWasteMethod;
   /** SY-M1: siparişten üretim önerisi (varsayılan `KAPALI`). */
   orderProductionProposal: OrderProductionProposalMode;
+  /** Teslim toleransı (%), 0–20, varsayılan 0 — yalnız planlanan pay durum görünümü. */
+  orderDeliveryTolerancePct: number;
   /** D4-G2b: kârlılık makine süresi kaynağı (varsayılan `OTURUM`). */
   costProfitMachineTime: ProfitMachineTimeMode;
   /** D4-G2b: genel gider dağıtım anahtarı (varsayılan `YOK`). */

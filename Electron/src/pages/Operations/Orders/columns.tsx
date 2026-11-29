@@ -23,6 +23,8 @@ import {
 import { TERIM } from "@/lib/terim";
 import { orderShipText, orderWhereExportText } from "./order-where-text";
 import { ShipCell, WhereCell } from "./OrderWhereCells";
+import { cn } from "@/lib/utils";
+import { ALLOCATION_STATE_CLASS, ALLOCATION_STATE_LABEL, allocationCellParts, allocationExportText } from "@/lib/allocation-state";
 
 function LineLabelsCell({
   lines,
@@ -146,6 +148,27 @@ function MetreCell({ order }: { order: Order }) {
   );
 }
 
+/** "Planlanan pay" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
+export const ALLOCATED_COLUMN_ID = "allocated";
+export const ORDER_DEFAULT_VISIBILITY = { [ALLOCATED_COLUMN_ID]: false } as const;
+const ORDER_ALLOCATION_TITLE = "İş emirlerinden bu siparişe planlanan pay / sipariş metresi (m). Plandır; sevk değildir.";
+
+/** Ölçülemeyen (MT kalemsiz) ya da eski sunucu → null ("—"). */
+export function orderAllocationParts(o: Pick<Order, "allocatedMeters" | "measuredMeters" | "allocationState">) {
+  if (o.measuredMeters == null) return null;
+  return allocationCellParts(o.allocatedMeters, o.measuredMeters, o.allocationState);
+}
+
+function AllocationCell({ order }: { order: Order }) {
+  const p = orderAllocationParts(order);
+  if (!p) return <span className="text-muted-foreground text-xs">—</span>;
+  return (
+    <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_STATE_CLASS[p.state])} title={`${ORDER_ALLOCATION_TITLE} — ${ALLOCATION_STATE_LABEL[p.state]}`}>
+      {p.text}
+    </span>
+  );
+}
+
 /** Termin hücresi — düz tarih (fabrika günü); kalan/geçen gün rozeti yok (kullanıcı kararı 2026-11-12). */
 function DeadlineCell({ order }: { order: Order }) {
   if (!order.deadline) return <span className="text-muted-foreground text-xs">—</span>;
@@ -248,6 +271,14 @@ export const orderColumns: ColumnDef<Order>[] = [
     header: () => <SortableHeader field="shippedQty" label="Metre" />,
     meta: { label: "Metre", exportValue: (o: Order) => orderMetreText(o) },
     cell: ({ row }) => <MetreCell order={row.original} />,
+  },
+  {
+    // Planlanan pay / sipariş metresi + durum — ikisi de sunucudan; varsayılan KAPALI, sıralama/süzme yok.
+    id: ALLOCATED_COLUMN_ID,
+    header: () => <span title={ORDER_ALLOCATION_TITLE}>Planlanan pay</span>,
+    enableSorting: false,
+    meta: { label: "Planlanan pay", exportValue: (o: Order) => allocationExportText(orderAllocationParts(o)) },
+    cell: ({ row }) => <AllocationCell order={row.original} />,
   },
   {
     // "Nerede?" — A4 "Genel durum"un yerine geçer; cümle `order-where-text.ts`te tek yerde kurulur.

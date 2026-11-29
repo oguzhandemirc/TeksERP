@@ -342,6 +342,8 @@ export interface FeatureFlags {
   costWasteMethod: "BOLME" | "CARPMA";
   /** SY-M1: siparişten üretim önerisi (backend aynası; varsayılan `KAPALI`). */
   orderProductionProposal: "KAPALI" | "ONIZLEME" | "ONAYDA_TASLAK";
+  /** Teslim toleransı (%), 0–20, varsayılan 0 — yalnız "planlanan pay" durum görünümü (backend hesaplar). */
+  orderDeliveryTolerancePct: number;
   /** D4-G2b: kârlılıkta makine süresi kaynağı (backend aynası; varsayılan `OTURUM`). */
   costProfitMachineTime: "OTURUM" | "VARDIYA" | "NORM";
   /** D4-G2b: genel gider dağıtım anahtarı (backend aynası; varsayılan `YOK` = dağıtılmaz). */
