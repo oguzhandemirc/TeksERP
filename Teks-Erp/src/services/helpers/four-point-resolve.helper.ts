@@ -11,6 +11,13 @@ export interface ResolvedWidth {
   widthSource: InspectionWidthSource;
 }
 
+/** Elle değer yokken en sırası (saf): ürün kartı → KK1 ölçümü → bilinmiyor. Muayene ve Makine Karnesi aynı sırayı okur. */
+export function pickStoredWidth(itemWidthCm: Prisma.Decimal | null | undefined, rollWidth: Prisma.Decimal | null | undefined): ResolvedWidth {
+  if (itemWidthCm && itemWidthCm.gt(0)) return { widthCm: round2(itemWidthCm), widthSource: "ITEM_CARD" };
+  if (rollWidth && rollWidth.gt(0)) return { widthCm: round2(rollWidth), widthSource: "ROLL_MEASURED" };
+  return { widthCm: null, widthSource: "UNKNOWN" };
+}
+
 /**
  * Sıra: elle girilen (panel düzeltmesi) → ürün kartı `Item.widthCm` → KK1'de ölçülen
  * `Roll.width` → bilinmiyor. Ürün kartı ölçümden önce gelir (patron ilkesi; veto V3).
@@ -21,9 +28,7 @@ export async function resolveInspectionWidth(
 ): Promise<ResolvedWidth> {
   if (input.manualWidthCm != null) return { widthCm: round2(new Prisma.Decimal(input.manualWidthCm)), widthSource: "MANUAL" };
   const item = await tx.item.findUnique({ where: { id: input.itemId }, select: { widthCm: true } });
-  if (item?.widthCm && item.widthCm.gt(0)) return { widthCm: round2(item.widthCm), widthSource: "ITEM_CARD" };
-  if (input.rollWidth && input.rollWidth.gt(0)) return { widthCm: round2(input.rollWidth), widthSource: "ROLL_MEASURED" };
-  return { widthCm: null, widthSource: "UNKNOWN" };
+  return pickStoredWidth(item?.widthCm, input.rollWidth);
 }
 
 export const RULE_SET_SELECT = {

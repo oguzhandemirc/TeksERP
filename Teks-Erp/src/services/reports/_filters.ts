@@ -48,6 +48,8 @@ const stationKindList = rawList
   .refine((l) => l.every((x) => (Object.values(StationKind) as string[]).includes(x)), { message: "Geçersiz istasyon türü" })
   .transform((l) => l as StationKind[]);
 export const machineStopAxis = { machineId: idList, stationKind: stationKindList, reasonCode: codeList };
+/** Makine Karnesi: tezgâh · kumaş · vardiya KODU (`ShiftDefinition.code`, `shiftOfSql` çıktısı) · dokumacı (doff'u kaydeden). */
+export const makineKarnesiEkseni = { machineId: idList, itemId: idList, vardiya: codeList, dokumaciId: idList };
 /** Sipariş iptal sebebi (`ORDER_CANCEL` katalog kodu, `Order.cancelReasonCode`). */
 export const iptalEkseni = { reasonCode: codeList };
 

@@ -14,6 +14,8 @@ export interface DefectType {
   isDefault: boolean;
   /** K4P sabit puan (1–4); null = boyut sınıfından. Yalnız Kalite Güvence açıkken görünür/yazılır. */
   fixedPoints?: number | null;
+  /** Makine Karnesi tahmini puanı (1–4); null = tahmin yok. Muayene puanını etkilemez. */
+  estimatedPoints?: number | null;
   /** K4P tablet muayene düğme sırası (küçük önce). */
   sortOrder?: number;
   createdAt: string;
