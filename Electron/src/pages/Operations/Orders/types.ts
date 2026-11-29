@@ -1,6 +1,7 @@
 import type { OrderStatus, WorkOrderStatus } from "@/types/enums";
 import type { ItemUnitCode } from "@/lib/item-unit";
 import type { ColorNameScope } from "@/services/labelService";
+import type { AllocationState } from "@/lib/allocation-state";
 
 export interface OrderLineColor {
   id: string;
@@ -131,6 +132,12 @@ export interface Order {
    * `null`; eski backend alanı göndermez (undefined). Cümleyi panel kurar (`order-where-text.ts`).
    */
   nerede?: OrderWhere | null;
+  /** Liste yanıtında — iş emirlerinden siparişe PLANLANAN pay (m; iptal İE hariç, aktif MT kalem). Eski sunucuda yok. */
+  allocatedMeters?: number;
+  /** Liste yanıtında — aktif MT kalem metresi; MT kalem yoksa null. */
+  measuredMeters?: number | null;
+  /** Planlanan pay durumu — SUNUCU hesaplar (teslim toleransı dahil). */
+  allocationState?: AllocationState;
   createdAt: string;
   updatedAt: string;
 }

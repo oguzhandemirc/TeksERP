@@ -4,6 +4,9 @@ import {
   allocationErrorText,
   buildAllocations,
   canShowAllocate,
+  createBasisSummary,
+  fullQtyText,
+  isAllocationRejection,
   parseAllocationInput,
   previewAllocation,
   qtyFromServer,
@@ -107,16 +110,53 @@ describe("canShowAllocate", () => {
   });
 });
 
-describe("Düzenle/açılış yükü eski paylaştırma alanını GÖNDERMEZ", () => {
-  it("buildPayload çıktısında orderLineAllocations / allocatedQty yok", () => {
+describe("buildPayload — planlanan pay alanı yalnız metre girilince", () => {
+  const values = { orderLineIds: ["ol1", "ol2"], targetItemId: "i1", targetColorId: null, targetPropertyIds: [] } as never;
+
+  it("metre yok (Düzenle ya da boş pay) → orderLineAllocations / allocatedQty YOK (bugünkü gövde)", () => {
+    for (const allocations of [undefined, [], [{ orderLineId: "ol1", allocatedQty: 0 }]]) {
+      const payload = buildPayload(values, { fasonPlans: [], customSteps: [], allocations }, true);
+      const json = JSON.stringify(payload);
+      expect(payload).toHaveProperty("orderLineIds", ["ol1", "ol2"]);
+      expect(json).not.toContain("orderLineAllocations");
+      expect(json).not.toContain("allocatedQty");
+    }
+  });
+
+  it("metre girilen varsa → bağlı HER satır listelenir, allocatedQty yalnız girilende", () => {
+    const payload = buildPayload(values, { fasonPlans: [], customSteps: [], allocations: [{ orderLineId: "ol2", allocatedQty: 300 }] }, true);
+    expect(payload.orderLineAllocations).toEqual([{ orderLineId: "ol1" }, { orderLineId: "ol2", allocatedQty: 300 }]);
+  });
+
+  it("NEGATİF: bağlı olmayan satırın payı gövdeye sızmaz", () => {
     const payload = buildPayload(
-      { orderLineIds: ["ol1", "ol2"], targetItemId: "i1", targetColorId: null, targetPropertyIds: [] } as never,
-      { fasonPlans: [], customSteps: [] },
+      values,
+      { fasonPlans: [], customSteps: [], allocations: [{ orderLineId: "ol1", allocatedQty: 100 }, { orderLineId: "yabanci", allocatedQty: 50 }] },
       true,
     );
-    const json = JSON.stringify(payload);
-    expect(payload).toHaveProperty("orderLineIds", ["ol1", "ol2"]);
-    expect(json).not.toContain("orderLineAllocations");
-    expect(json).not.toContain("allocatedQty");
+    expect(payload.orderLineAllocations).toEqual([{ orderLineId: "ol1", allocatedQty: 100 }, { orderLineId: "ol2" }]);
+    expect(JSON.stringify(payload)).not.toContain("yabanci");
+  });
+});
+
+describe("yeni iş emri yardımcıları", () => {
+  it("createBasisSummary: hedef > 0 → TARGET tavan; boş/0/bozuk → tavan yok", () => {
+    expect(createBasisSummary(1000)).toEqual({ basis: 1000, basisKind: "TARGET", allocated: 0, remaining: 1000 });
+    expect(createBasisSummary("500")).toMatchObject({ basis: 500, basisKind: "TARGET" });
+    for (const t of [null, undefined, "", 0, "abc"]) expect(createBasisSummary(t)).toMatchObject({ basis: null, basisKind: "NONE" });
+  });
+
+  it("fullQtyText: açık metre → giriş metni; ölçülmüyor → boş", () => {
+    expect(fullQtyText(250.5)).toBe("250,5");
+    expect(fullQtyText(null)).toBe("");
+  });
+
+  it("isAllocationRejection: yalnız details.code paylaştırma kodu", () => {
+    const err = (details: unknown, extra: object = {}) => ({ response: { data: { details, ...extra } } });
+    expect(isAllocationRejection(err({ code: "ALLOCATION_OVER_BASIS" }))).toBe(true);
+    expect(isAllocationRejection(err({ code: "ALLOCATION_UNIT_NOT_MEASURED" }))).toBe(true);
+    expect(isAllocationRejection(err({ code: "OTHER" }))).toBe(false);
+    expect(isAllocationRejection(err(undefined, { code: "ALLOCATION_OVER_BASIS" }))).toBe(false);
+    expect(isAllocationRejection(null)).toBe(false);
   });
 });
