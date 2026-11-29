@@ -12,6 +12,7 @@
 
 import { Prisma, RollVarianceKind } from "@prisma/client";
 import { VARIANCE_SOURCES } from "../../constants/variance-reasons";
+import { qtyText } from "../helpers/qty-text.helper";
 
 export interface OvercutSet {
   ids: string[];
@@ -60,5 +61,5 @@ export function dropReversedOverage<T extends { rollVarianceId: string | null }>
 
 /** Önizleme açıklamasına eklenen aşım notu (boşsa ""). */
 export function overcutNote(overcut: OvercutSet): string {
-  return overcut.sum.greaterThan(0) ? ` Kesimin ${Number(overcut.sum)} m aşım kaydı da geri alınır.` : "";
+  return overcut.sum.greaterThan(0) ? ` Kesimin ${qtyText(overcut.sum)} m aşım kaydı da geri alınır.` : "";
 }
