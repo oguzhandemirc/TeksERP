@@ -58,6 +58,8 @@ function check(label: string, ok: boolean, extra = ""): void {
 
 const tambur = new TamburService();
 const undo = new TamburUndoService();
+// Fixture kalite kodu tek yerde (test_quality_code_literal tavanı).
+const FIXTURE_GRADE = "1.KALITE";
 
 /** §11 fixture'ı (üretim akışı) — finally'de temizlenir. */
 let s11StepId = "";
@@ -101,7 +103,7 @@ async function main(): Promise<void> {
         status: RollStatus.WAREHOUSE,
         initialQty: initial,
         currentQty: initial,
-        qualityGrade: "1.KALITE",
+        qualityGrade: FIXTURE_GRADE,
         entrySource: "MANUAL_ENTRY",
       },
       select: { id: true },
@@ -111,7 +113,7 @@ async function main(): Promise<void> {
     for (const len of cuts) {
       const res = await tambur.cutWarehouseRoll(
         parent.id,
-        { cutLength: len, qualityGrade: "1.KALITE" },
+        { cutLength: len, qualityGrade: FIXTURE_GRADE },
         undefined,
       );
       const childId = (res.data as { childRoll: { id: string } }).childRoll.id;
@@ -720,7 +722,7 @@ async function main(): Promise<void> {
         initialQty: 100,
         currentQty: 100,
         status: RollStatus.IN_PRODUCTION,
-        qualityGrade: "1.KALITE",
+        qualityGrade: FIXTURE_GRADE,
         entrySource: RollEntrySource.SUBCONTRACTOR_RETURN,
         currentStepId: s11Step.id,
       },
@@ -800,7 +802,7 @@ async function main(): Promise<void> {
         initialQty: 477,
         currentQty: 477,
         status: RollStatus.IN_PRODUCTION,
-        qualityGrade: "1.KALITE",
+        qualityGrade: FIXTURE_GRADE,
         entrySource: RollEntrySource.SUBCONTRACTOR_RETURN,
         currentStepId: s11Step.id,
       },
