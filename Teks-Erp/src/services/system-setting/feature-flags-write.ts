@@ -54,6 +54,7 @@ import { readPartyCodeAuto } from "./production";
 import { readItemPhaseOutNewOrder, readShippingOrderRequirement, readShippingReadyNotifyUnits, resetReadyBaselineOnIncomingDocOpen } from "./shipping";
 import { DEFAULT_FASON_SHRINK_TOLERANCE_PCT, FASON_EXPECTED_RETURN_DAYS_MAX } from "./tambur-fason";
 import { normalizeTravelerCardConfig } from "./traveler-card";
+import { DEFAULT_ORDER_DELIVERY_TOLERANCE_PCT, ORDER_DELIVERY_TOLERANCE_MAX_PCT } from "./order-settings";
 import type { SystemSettingService } from "../system-setting.service";
 import { qtyText } from "../helpers/qty-text.helper";
 
@@ -229,7 +230,7 @@ export async function setFeatureFlags(
     // 400'e düşürür ya da API sözleşmesine olmayan bir null sokar.
     input: Omit<
       Partial<FeatureFlags>,
-      "fasonShrinkTolerancePct" | "dokumaWeavingWastePct" | "devereWarpFixedWasteM" | "devereDefaultLeadDays" | "devereStaleFullBeamDays" | "devereStaleOutBodyDays" | "devereFasonWasteTolerancePct" | "devereDenierSuggestMinBeams" | "devereDenierSuggestThresholdPct" | "duplicatesFuzzyThresholdPct" | "shippingAllocWidthToleranceCm" | "shippingReadyTolerancePct" | "tamburPlanGateWidthToleranceCm" | "financeInvoiceQtyTolerancePct" | "financeInvoicePriceTolerancePct" | "financeWithholdingNumerator" | "financeWithholdingDenominator" | "financePurchaseWithholdingNumerator" | "financePurchaseWithholdingDenominator" | "shippingSackSeqStart" | "tezgahEscalationGraceMinutes" | "tezgahAlarmRenotifyMinutes" | "tezgahMaxOpenStopHours" | "tezgahCollectorSilenceMinutes" | "license"
+      "fasonShrinkTolerancePct" | "dokumaWeavingWastePct" | "devereWarpFixedWasteM" | "devereDefaultLeadDays" | "devereStaleFullBeamDays" | "devereStaleOutBodyDays" | "devereFasonWasteTolerancePct" | "devereDenierSuggestMinBeams" | "devereDenierSuggestThresholdPct" | "duplicatesFuzzyThresholdPct" | "shippingAllocWidthToleranceCm" | "shippingReadyTolerancePct" | "orderDeliveryTolerancePct" | "tamburPlanGateWidthToleranceCm" | "financeInvoiceQtyTolerancePct" | "financeInvoicePriceTolerancePct" | "financeWithholdingNumerator" | "financeWithholdingDenominator" | "financePurchaseWithholdingNumerator" | "financePurchaseWithholdingDenominator" | "shippingSackSeqStart" | "tezgahEscalationGraceMinutes" | "tezgahAlarmRenotifyMinutes" | "tezgahMaxOpenStopHours" | "tezgahCollectorSilenceMinutes" | "license"
     > & {
       /** null = fabrika varsayılanına dön (1). */
       shippingSackSeqStart?: number | null;
@@ -269,6 +270,8 @@ export async function setFeatureFlags(
       shippingAllocWidthToleranceCm?: number | null;
       /** null = fabrika varsayılanına dön (%2); `0` geçerli. */
       shippingReadyTolerancePct?: number | null;
+      /** null = varsayılana (0) dön; `0` geçerli. */
+      orderDeliveryTolerancePct?: number | null;
       fasonShrinkTolerancePct?: number | null;
       duplicatesFuzzyThresholdPct?: number | null;
       /** null = fabrika varsayılanına dön (10 cm); `0` geçerli. */
@@ -582,6 +585,18 @@ export async function setFeatureFlags(
         throw AppError.badRequest(`orderProductionProposal şunlardan biri olmalı: ${ORDER_PRODUCTION_PROPOSAL_MODES.join(", ")}`);
       }
       await this.set(SETTING_KEYS.ORDER_PRODUCTION_PROPOSAL, v, "Siparişten üretim önerisi — kapalı · önizleme · onayda taslak", userId);
+    }
+    if (Object.prototype.hasOwnProperty.call(input, "orderDeliveryTolerancePct")) {
+      const v = input.orderDeliveryTolerancePct;
+      if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > ORDER_DELIVERY_TOLERANCE_MAX_PCT)) {
+        throw AppError.badRequest(`Teslim toleransı 0 ile ${ORDER_DELIVERY_TOLERANCE_MAX_PCT} arasında olmalı (%)`);
+      }
+      await this.set(
+        SETTING_KEYS.ORDER_DELIVERY_TOLERANCE_PCT,
+        v === null ? DEFAULT_ORDER_DELIVERY_TOLERANCE_PCT : v,
+        "Sipariş teslim toleransı (%) — planlanan pay durumunda tam sayılan bant",
+        userId
+      );
     }
     if (Object.prototype.hasOwnProperty.call(input, "costProfitMachineTime")) {
       const v = input.costProfitMachineTime;

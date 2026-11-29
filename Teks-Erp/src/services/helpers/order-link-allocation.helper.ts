@@ -21,7 +21,13 @@ import { z } from "zod";
 import type prisma from "../../lib/prisma";
 import { AppError } from "../../utils/app-error";
 import { ORDER_ALLOCATION_EVENT_FIELD } from "../../constants/workorder-event-labels";
-import { computeWoInput } from "./coverage.helper";
+import {
+  readAllocationBases,
+  sumAllocatedByWorkOrder,
+  toAllocationSummary,
+  type AllocationBasis,
+  type AllocationSummary,
+} from "./order-allocation-summary.helper";
 import { ACTIVE_ORDER_LINK, ORDER_LINK_FROZEN_STATUSES } from "./order-link.helper";
 import { isMeasuredLine } from "./order-line-scope.helper";
 import { qtyText } from "./qty-text.helper";
@@ -47,17 +53,7 @@ export const allocatedQtyField = z
   .nonnegative("Metre negatif olamaz")
   .max(999_999_999, "Metre çok büyük");
 
-/** INPUT = giren ham metre · TARGET = hedef metre (top yok) · NONE = tavan yok. */
-export type AllocationBasisKind = "INPUT" | "TARGET" | "NONE";
-
-export interface AllocationSummary {
-  basis: number | null;
-  basisKind: AllocationBasisKind;
-  /** Σ açık bağ `allocatedQty`. */
-  allocated: number;
-  /** basis − allocated (tavan yoksa null). Tavan sonradan düştüyse negatif olabilir. */
-  remaining: number | null;
-}
+export type { AllocationBasisKind, AllocationSummary } from "./order-allocation-summary.helper";
 
 export interface AllocationEntry {
   orderLineId: string;
@@ -74,48 +70,21 @@ export interface AllocationChange {
 const D = (v: Prisma.Decimal.Value): Prisma.Decimal => new Prisma.Decimal(v);
 const m = (d: Prisma.Decimal.Value): string => `${qtyText(d)} m`;
 
-/** Paylaştırma tavanı — tek tanım. */
-export async function readAllocationBasis(
-  db: Db,
-  workOrderId: string,
-): Promise<{ basis: Prisma.Decimal | null; basisKind: AllocationBasisKind }> {
-  const input = (await computeWoInput(db, [workOrderId])).get(workOrderId);
-  if (input && input.count > 0) return { basis: D(input.meters), basisKind: "INPUT" };
-  const wo = await db.workOrder.findUnique({ where: { id: workOrderId }, select: { targetQuantity: true } });
-  if (wo?.targetQuantity != null && D(wo.targetQuantity).gt(0)) {
-    return { basis: D(wo.targetQuantity), basisKind: "TARGET" };
-  }
-  return { basis: null, basisKind: "NONE" };
+/** Paylaştırma tavanı — tek iş emri (yazım yolu); küme tanımı `order-allocation-summary.helper`. */
+export async function readAllocationBasis(db: Db, workOrderId: string): Promise<AllocationBasis> {
+  return (await readAllocationBases(db, [workOrderId])).get(workOrderId) ?? { basis: null, basisKind: "NONE" };
 }
 
 async function sumAllocated(db: Db, workOrderId: string): Promise<Prisma.Decimal> {
-  const agg = await db.workOrderToOrderLine.aggregate({
-    where: { workOrderId, ...ACTIVE_ORDER_LINK },
-    _sum: { allocatedQty: true },
-  });
-  return D(agg._sum.allocatedQty ?? 0);
+  return (await sumAllocatedByWorkOrder(db, [workOrderId])).get(workOrderId) ?? D(0);
 }
 
-function toSummary(
-  basis: Prisma.Decimal | null,
-  basisKind: AllocationBasisKind,
-  allocated: Prisma.Decimal,
-): AllocationSummary {
-  return {
-    basis: basis ? Number(basis) : null,
-    basisKind,
-    allocated: Number(allocated),
-    remaining: basis ? Number(basis.minus(allocated)) : null,
-  };
-}
-
-/** Okuma yüzü (detay) — sunucu hesaplar, istemci toplamaz. */
+/** Okuma yüzü (detay) — liste `summarizeAllocations`ın tek elemanlısı; iki yüzey aynı sayıyı söyler. */
 export async function summarizeAllocation(db: Db, workOrderId: string): Promise<AllocationSummary> {
-  const { basis, basisKind } = await readAllocationBasis(db, workOrderId);
-  return toSummary(basis, basisKind, await sumAllocated(db, workOrderId));
+  return toAllocationSummary(await readAllocationBasis(db, workOrderId), await sumAllocated(db, workOrderId));
 }
 
-/** Tavan aşımı → 400; tx içinde çağrılır, fırlatınca yazım geri alınır. */
+/** Tavan aşımı → 400; tx içinde çağrılır, fırlatınca yazım geri alınır. Teslim toleransı burada OKUNMAZ. */
 export async function assertAllocationWithinBasisTx(tx: Tx, workOrderId: string): Promise<AllocationSummary> {
   const { basis, basisKind } = await readAllocationBasis(tx, workOrderId);
   const allocated = await sumAllocated(tx, workOrderId);
@@ -133,7 +102,7 @@ export async function assertAllocationWithinBasisTx(tx: Tx, workOrderId: string)
       },
     );
   }
-  return toSummary(basis, basisKind, allocated);
+  return toAllocationSummary({ basis, basisKind }, allocated);
 }
 
 export interface AllocatableLink {

@@ -1274,6 +1274,8 @@ export interface TamburContextOrderLine {
   cutNote?: string | null;
   /** Eşit-parça kesim önerisi (m). NULL = serbest kesim. */
   pieceLengthM?: number | null;
+  /** Bu iş emrinden satıra planlanan pay (m); null = pay yok. Eski backend alanı göndermez. */
+  plannedQty?: number | null;
   /** Müşterinin sipariş satırında istediği özellikler (OrderLineRequiredProperty). */
   requiredProperties: { id: string; name: string }[];
 }

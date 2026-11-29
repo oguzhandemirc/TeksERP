@@ -26,7 +26,7 @@ import { readFasonNoteMobileEntry, readKartelaMeasurementEnabled, readKk1Duplica
 import { readAbsoluteSessionCapDays, readAutoLogoutOnExpiry, readIdleTimeoutMinutes, readMobileIdleLockEnabled, readMobileIdleLockMinutes, readMobileLockOnBackground, readMobileOfflineLockDefer, readRememberLastUser, readSameTypeSessionPolicy, readSessionDurationMinutes, readWorkSessionIdleTimeoutMinutes } from "./session";
 import { readItemPhaseOutLineQty, readItemPhaseOutNewOrder, readItemPhaseOutNewPlan, readShipmentConfirmationEnabled, readShipmentHandheldCreateEnabled, readShipmentLooseLoadEnabled, readShipmentManualSackCountEnabled, readShipmentUndoSameDayOnly, readShippingAllocWidthToleranceCm, readShippingAllocWidthToleranceEnabled, readShippingAllowOverAllocation, readShippingDocCekiNameMode, readShippingDocItemNameMode, readShippingDocProductColorSplit, readShippingInvoiceMode, readShippingManualWeightRestrictedEnabled, readShippingOrderCoverage, readShippingOrderRequirement, readShippingShadeMixPolicy, readShippingReadyNotifyUnits, readShippingReadyRule, readShippingReadyScanMinutes, readShippingReadyTolerancePct, readShippingWeighRequiredEnabled } from "./shipping";
 import { readCustomerBranchesEnabled, readDemoModeEnabled, readDuplicatesFuzzyEnabled, readDuplicatesFuzzyThresholdPct, readFasonReceiptApplyTargetVariant, readFasonExpectedReturnDays, readFasonShrinkTolerancePct, readFasonShrinkWarnEnabled, readMachineStopOpenWarningEnabled, readMachineStopTrackingEnabled, readTamburCalibrationCheck, readTamburChildWidthSource, readTamburLabelPrintTiming, readTamburListByStationEnabled, readTamburMeasureSourceRequired, readTamburOverQuantityEnabled, readTamburPlanGateWidthCheck, readTamburPlanGateWidthToleranceCm, readTamburShortCutA1Enabled, readTamburShortCutA1ThresholdM, readTamburSimulatedMeterEnabled, readTamburUndoFullSameDayOnly } from "./tambur-fason";
-import { readTravelerCardConfig } from "./traveler-card";
+import { readTravelerCardConfig } from "./traveler-card"; import { readOrderDeliveryTolerancePct } from "./order-settings";
 
 // =============================================================================
 // Feature-flag agregat cache
@@ -135,7 +135,7 @@ export async function getFeatureFlags(): Promise<ApiResponse<FeatureFlags>> {
       costProfitConsumablePriceSource: await readCostProfitConsumablePriceSource(cacheClient),
       costWeavingStandardMethod: await readCostWeavingStandardMethod(cacheClient),
       costWasteMethod: await readCostWasteMethod(cacheClient),
-      orderProductionProposal: await readOrderProductionProposal(cacheClient),
+      orderProductionProposal: await readOrderProductionProposal(cacheClient), orderDeliveryTolerancePct: await readOrderDeliveryTolerancePct(cacheClient),
       costProfitMachineTime: await readCostProfitMachineTime(cacheClient),
       costProfitOverheadKey: await readCostProfitOverheadKey(cacheClient), costProfitDefaultScope: await readCostProfitDefaultScope(cacheClient),
       costProfitCategoryClasses: await readCostProfitCategoryClasses(cacheClient),

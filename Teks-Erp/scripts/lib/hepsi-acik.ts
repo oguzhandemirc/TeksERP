@@ -83,6 +83,7 @@ export const HEPSI_ACIK: Readonly<Record<string, AcikGirdisi>> = {
   costProfitConsumablePriceSource: V("yalnız kârlılık okumasının kaynağı; hiçbir kapıyı açıp kapamaz"),
   costWeavingStandardMethod: V("yalnız standart maliyetin dokuma satır yöntemi; hiçbir kapıyı açıp kapamaz"),
   costWasteMethod: V("yalnız maliyette firenin bölme/çarpma uygulanışı; hiçbir kapıyı açıp kapamaz"),
+  orderDeliveryTolerancePct: A(3), // planlanan pay durumunda ±%3 bandı devreye sokar (yalnız görünüm)
   orderProductionProposal: A("ONIZLEME"), // önizleme + uygula uçlarını açar; ONAYDA_TASLAK yalnız panelde kendiliğinden açar
   costProfitMachineTime: V("yalnız kârlılık okumasının kaynağı; hiçbir kapıyı açıp kapamaz"),
   costProfitOverheadKey: V("yalnız kârlılık okumasının dağıtım anahtarı; hiçbir kapıyı açıp kapamaz"),
