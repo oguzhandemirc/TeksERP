@@ -352,7 +352,7 @@ function govdeSozlesmesi(): void {
   for (const kind of ["create", "replace"] as const) {
     const bad: string[] = [];
     for (const q of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1_000_000_000]) bad.push(run(kind, q));
-    check(`§13 ${kind}: negatif / NaN / sonsuz / 1e9 metre → controller şeması `allocatedQty` alanında reddeder`, bad.every((r) => r === "zod"), bad.join(","));
+    check(`§13 ${kind}: negatif / NaN / sonsuz / 1e9 metre → controller şeması allocatedQty alanında reddeder`, bad.every((r) => r === "zod"), bad.join(","));
     const good: string[] = [];
     for (const q of [0, 12.5, 999_999_999]) good.push(run(kind, q));
     check(`§13 ${kind}: 0 / 12,5 / 999.999.999 → geçer`, good.every((r) => r === "ok"), good.join(","));
