@@ -126,8 +126,8 @@ function kalemTable(k: StockKalem, bolum: KalemBolum, filtered: boolean): Report
     name: BOLUM_ADI[bolum],
     columns: [
       ...lead,
-      { header: "Top", key: "count", width: 9, numFmt: "#,##0", align: "right" },
-      { header: "Metre", key: "qty", width: 14, numFmt: "#,##0.0", align: "right" },
+      { header: "Top", key: "count", width: 9, numFmt: "0", align: "right" },
+      { header: "Metre", key: "qty", width: 14, numFmt: "0.0", align: "right" },
     ],
     rows: rows.map((r) =>
       isBitmis(r)
@@ -145,11 +145,11 @@ function rollTable(rolls: StockKalemRoll[], bolum: KalemBolum, labelOf: (key: st
     columns: [
       { header: "Top no", key: "barcode", width: 16 },
       { header: "Kalem", key: "kalem", width: 40 },
-      { header: "Metre", key: "qty", width: 12, numFmt: "#,##0.0", align: "right" },
-      ...(withKg ? [{ header: "Kg", key: "kg", width: 11, numFmt: "#,##0.0", align: "right" as const }] : []),
+      { header: "Metre", key: "qty", width: 12, numFmt: "0.0", align: "right" },
+      ...(withKg ? [{ header: "Kg", key: "kg", width: 11, numFmt: "0.0", align: "right" as const }] : []),
       { header: "Parti", key: "batch", width: 12 },
       { header: "Depo", key: "warehouse", width: 18 },
-      { header: "Yaş (gün)", key: "days", width: 10, numFmt: "#,##0", align: "right" },
+      { header: "Yaş (gün)", key: "days", width: 10, numFmt: "0", align: "right" },
     ],
     rows: rolls.map((r) => ({
       barcode: r.barcode ?? "—",
