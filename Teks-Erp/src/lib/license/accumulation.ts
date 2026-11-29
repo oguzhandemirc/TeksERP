@@ -25,6 +25,8 @@ export interface Accumulation {
   readonly creditMs: number;
 }
 let accumulation: Accumulation | null = null;
+/** Monotonik saat kaynağı; bekçi "aynı an" iki hesap için dondurur (duvar sabitken hrtime akarsa tahmin duvarı geçer). */
+let hrNow: () => bigint = () => process.hrtime.bigint();
 
 function verified(jws: string | null, keyX: string): StateRecord | null {
   if (!jws) return null;
@@ -66,7 +68,7 @@ export function currentAccumulation(): Accumulation | null {
     return accumulation;
   }
   const creditMs = newest?.duvarTutarli === true ? Math.max(0, Date.now() - isoToMs(newest.yazildi)) : 0;
-  accumulation = { fileJws, traceJws, keyX, file, trace, newestJws, baseHrNs: process.hrtime.bigint(), creditMs };
+  accumulation = { fileJws, traceJws, keyX, file, trace, newestJws, baseHrNs: hrNow(), creditMs };
   return accumulation;
 }
 
@@ -138,7 +140,7 @@ export function lastKnownCeiling(view: RecordView): readonly string[] | null {
 /** Bu kopyanın kiraya ait monotonik birikimi (hrtime ile ilerler). */
 export function elapsedOf(a: Accumulation, record: StateRecord | null): number {
   if (!record) return 0;
-  return accumulatedRuntime({ storedMs: record.birikenMs, loadHrNs: a.baseHrNs, nowHrNs: process.hrtime.bigint() });
+  return accumulatedRuntime({ storedMs: record.birikenMs, loadHrNs: a.baseHrNs, nowHrNs: hrNow() });
 }
 
 /** Kapalı süre kredisi: kayıttaki birikmiş kredi + bu yüklemede duvarla gözlenen. */
@@ -193,7 +195,7 @@ export function writeRecord(input: StateRecord): string {
     file: record,
     trace: prev?.trace ?? null,
     newestJws: jws,
-    baseHrNs: process.hrtime.bigint(),
+    baseHrNs: hrNow(),
     creditMs: 0,
   };
   const writer = traceWriter;
@@ -211,6 +213,11 @@ export function writeRecord(input: StateRecord): string {
 export function acknowledgeTraceWrite(row: TraceRow | null): void {
   if (row) setLicenseTraceRow(row);
   else markLicenseTraceUnknown();
+}
+
+/** Test-only: hrtime kaynağını değiştirir (`null` = gerçek saat). */
+export function __setAccumulationClockForTests(fn: (() => bigint) | null): void {
+  hrNow = fn ?? (() => process.hrtime.bigint());
 }
 
 /** Test-only. */
