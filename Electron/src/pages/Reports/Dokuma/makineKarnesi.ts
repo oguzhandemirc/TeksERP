@@ -72,7 +72,7 @@ export interface KarneColumn<R> extends ReportColumn {
 }
 const INT = "0";
 const DEC1 = "0.0";
-const DEC2 = "0.00";
+const DEC2 = "#,##0.00";
 
 function olcuColumns<R extends KarneOlcu>(): KarneColumn<R>[] {
   return [
