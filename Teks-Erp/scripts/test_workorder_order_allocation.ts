@@ -29,8 +29,7 @@
 // =============================================================================
 import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { ZodError } from "zod";
-import { WorkOrderController } from "../src/controllers/workorder.controller";
+import { createSchema, replaceWorkOrderSchema } from "../src/controllers/workorder.controller";
 import prisma, { pool } from "../src/lib/prisma";
 import { AppError } from "../src/utils/app-error";
 import { WorkOrderService } from "../src/services/workorder.service";
@@ -247,7 +246,7 @@ async function main(): Promise<void> {
 
   await yaratmadaPaylastirma(actor);
   await duzenlemedePaylastirma(actor);
-  await govdeSozlesmesi(actor);
+  govdeSozlesmesi();
 }
 
 // ── §11 YARATMADA paylaştırma (2026-11-29, Adnan 11-20 düzeltmesinin aynası) ──
@@ -264,6 +263,14 @@ async function siparisliWo(actor: string, extra: Partial<CreateBody> & { clientT
   return { id, res: res as typeof res & { idempotentReplay?: boolean; warnings?: string[] } };
 }
 
+// Yanıt tipi `WorkOrder` bağları bildirmez; zorlama yerine çalışma zamanında daraltılır.
+function yanitBaglari(data: unknown): { orderLineId: unknown; allocatedQty: unknown }[] {
+  if (typeof data !== "object" || data === null || !("orderLinks" in data)) return [];
+  const links: unknown = data.orderLinks;
+  if (!Array.isArray(links)) return [];
+  return links.filter((l): l is { orderLineId: unknown; allocatedQty: unknown } => typeof l === "object" && l !== null && "orderLineId" in l);
+}
+
 async function yaratmadaPaylastirma(actor: string): Promise<void> {
   section("§11 Yaratmada paylaştırma");
   const [A, B] = await mkOrder([{ quantity: 600 }, { quantity: 250 }]);
@@ -274,7 +281,7 @@ async function yaratmadaPaylastirma(actor: string): Promise<void> {
   const a11 = await allocOf(c1.id);
   check("§11b özet: tavan hedef 500 (TARGET), paylaştırılan 300", a11.basisKind === "TARGET" && a11.basis === 500 && a11.allocated === 300, JSON.stringify(a11));
   check("§11c defterde 1 FIELD_CHANGED orderAllocation satırı", (await allocEvents(c1.id)) === 1);
-  const respLink = (c1.res.data as unknown as { orderLinks: { orderLineId: string; allocatedQty: unknown }[] }).orderLinks.find((l) => l.orderLineId === A);
+  const respLink = yanitBaglari(c1.res.data).find((l) => l.orderLineId === A);
   check("§11d yanıttaki bağ güncel miktarı taşır (300)", Number(respLink?.allocatedQty) === 300, String(respLink?.allocatedQty));
   const c1r = await siparisliWo(actor, body);
   check("§11e aynı clientToken replay → aynı iş emri, defter ikinci kez yazılmaz",
@@ -332,31 +339,22 @@ async function duzenlemedePaylastirma(actor: string): Promise<void> {
 }
 
 // ── §13 Gövde sözleşmesi: create ve replace `allocatedQty`yi Sipariş Bağla ile AYNI Zod kuralıyla süzer ──
-async function govdeSozlesmesi(actor: string): Promise<void> {
+function govdeSozlesmesi(): void {
   section("§13 Gövde sözleşmesi (Zod)");
-  const ctl = new WorkOrderController();
-  let reached = 0;
-  (ctl as unknown as { service: unknown }).service = {
-    create: async () => { reached++; return {}; },
-    replace: async () => { reached++; return {}; },
-  };
-  const run = async (kind: "create" | "replace", qty: number): Promise<string> => {
-    let err: unknown = undefined;
+  // Controller'ın parse ettiği şemaların KENDİSİ (özel `service` alanına zorlamayla erişmeden).
+  const schemas = { create: createSchema, replace: replaceWorkOrderSchema };
+  const run = (kind: "create" | "replace", qty: number): string => {
     const body = { type: "ORDER_PRODUCTION", targetItemId: ITEM, steps: [{ stationId: ST_TAMBUR }], orderLineAllocations: [{ orderLineId: randomUUID(), allocatedQty: qty }] };
-    const req = { body, params: { id: randomUUID() }, user: { userId: actor } } as unknown as Request;
-    const res = { status: () => res, json: () => res } as unknown as Response;
-    const before = reached;
-    await ctl[kind](req, res, ((e: unknown) => { err = e; }) as NextFunction);
-    if (err instanceof ZodError) return "zod";
-    if (err) return String(err);
-    return reached === before + 1 ? "ok" : "servis çağrılmadı";
+    const r = schemas[kind].safeParse(body);
+    if (r.success) return "ok";
+    return r.error.issues.some((i) => i.path.includes("allocatedQty")) ? "zod" : JSON.stringify(r.error.issues);
   };
   for (const kind of ["create", "replace"] as const) {
     const bad: string[] = [];
-    for (const q of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1_000_000_000]) bad.push(await run(kind, q));
-    check(`§13 ${kind}: negatif / NaN / sonsuz / 1e9 metre → Zod reddi, servise inmez`, bad.every((r) => r === "zod"), bad.join(","));
+    for (const q of [-1, Number.NaN, Number.POSITIVE_INFINITY, 1_000_000_000]) bad.push(run(kind, q));
+    check(`§13 ${kind}: negatif / NaN / sonsuz / 1e9 metre → controller şeması `allocatedQty` alanında reddeder`, bad.every((r) => r === "zod"), bad.join(","));
     const good: string[] = [];
-    for (const q of [0, 12.5, 999_999_999]) good.push(await run(kind, q));
+    for (const q of [0, 12.5, 999_999_999]) good.push(run(kind, q));
     check(`§13 ${kind}: 0 / 12,5 / 999.999.999 → geçer`, good.every((r) => r === "ok"), good.join(","));
   }
 }

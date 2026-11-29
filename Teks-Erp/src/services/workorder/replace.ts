@@ -426,9 +426,9 @@ export async function replace(
     if (colorChanging) await assertTargetColorChange(prisma, existing, resolvedTargetColorId);
 
     // ── Transaction: smart merge (steps id-bazlı diff) ───────────────────────
-    let replaceAllocResult: AllocationResult | null = null;
-    const updated = await prisma.$transaction(async (tx) => {
-      replaceAllocResult = null;
+    // Paylaştırma sonucu tx'in DÖNÜŞÜYLE taşınır (dış değişkene yazmak yeniden denemede bayat kalır).
+    const { wo: updated, allocResult: replaceAllocDone } = await prisma.$transaction(async (tx) => {
+      let allocResult: AllocationResult | null = null;
       // İLK ifade: 8030 SHARED → kart FOR SHARE (WO satır claim'inden önce, kilit sırası).
       if (resolvedTargetItemId) await assertItemUsableTx(tx, resolvedTargetItemId, replaceItemUsage, replaceUsageOpts);
       // ATOMİK CLAIM: tx başında (yıkıcı drop-and-recreate'ten ÖNCE) WO satırını
@@ -826,7 +826,7 @@ export async function replace(
       // Tek boğaz (tavan 400, MT dışı 400, defter); ret tüm Düzenle'yi geri alır. WO satırı claim'le kilitli.
       if (replaceAllocEntries.length > 0) {
         const done = await applyOrderLinkAllocationsTx(tx, id, replaceAllocEntries, { ...eventCtx, trigger: ORDER_ALLOCATION_TRIGGER });
-        replaceAllocResult = done;
+        allocResult = done;
         const to = new Map(done.changes.map((c) => [c.orderLineId, c.to]));
         for (const l of wo.orderLinks) {
           const v = to.get(l.orderLineId);
@@ -834,9 +834,8 @@ export async function replace(
         }
       }
 
-      return wo;
+      return { wo, allocResult };
     });
-    const replaceAllocDone = replaceAllocResult as AllocationResult | null;
 
     await AuditService.log({
       userId,

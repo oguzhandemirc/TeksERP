@@ -579,7 +579,7 @@ export async function prepareCreate(this: WorkOrderServiceThis, data: WorkOrderC
     assertManualNumberAllowed("workOrder", manualWorkOrderNumber);
 
     // `allocationOutcome`: insertPreparedTx'in paylaştırma sonucu (audit + uyarı için finishCreate okur).
-    const allocationOutcome = null as AllocationResult | null;
+    const allocationOutcome = noAllocationOutcome();
     return { data, type, customerId, finalSteps, allocations, resolvedTargetItemId, woItemUsage, resolvedTargetColorId, routeWarnings, targetPropertyIds, targetValues, manualWorkOrderNumber, defaultTargetItem, allocationOutcome };
   }
 
@@ -678,6 +678,11 @@ export async function insertPreparedTx(this: WorkOrderServiceThis, tx: Prisma.Tr
     prep.allocationOutcome = await allocateOnCreateTx(tx, wo, allocations, userId);
     return wo;
   }
+
+// Dönüş tipi alanı `AllocationResult | null` genişliğinde bildirir (tip zorlamasız başlangıç değeri).
+function noAllocationOutcome(): AllocationResult | null {
+  return null;
+}
 
 /**
  * Yaratmada paylaştırma: "Sipariş Bağla" ile AYNI boğaz (tavan, MT dışı 400, defter);

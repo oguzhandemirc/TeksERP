@@ -9,7 +9,7 @@ import { z } from "zod";
 import { verifyToken } from "../middlewares/auth.middleware";
 import { requireAnyPermission, requirePermission } from "../middlewares/rbac.middleware";
 import { setOrderLinkAllocations } from "../services/workorder-allocation.service";
-import { allocatedQtyField } from "../controllers/workorder.controller";
+import { allocatedQtyField } from "../services/helpers/order-link-allocation.helper";
 import { WORK_ORDER_NOTE_MAX, getWorkOrderNote, setWorkOrderNote } from "../services/workorder-note.service";
 
 export const workOrderPlanningRouter = Router({ mergeParams: true });
