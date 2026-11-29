@@ -890,7 +890,7 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         // Backend `ORDER_DELIVERY_TOLERANCE_MAX_PCT` (20) ve varsayılan 0 ile birebir.
         key: "orderDeliveryTolerancePct",
         title: "Teslim toleransı (%)",
-        desc: "Sipariş ve iş emri listesindeki “Planlanan pay” sütununda, siparişe planlanan metre bu yüzde kadar eksik ya da fazla olsa da “tam” gösterilir (tekstilde ±%3–5 yaygındır). Yalnız görünümdür: paylaştırma sınırını, sevkiyatı ve siparişin kapanmasını değiştirmez. Varsayılan 0: yalnız tam eşitlik “tam” sayılır.",
+        get desc() { return `Sipariş ve ${TERIM.terbiyeIsEmri.tekilKucuk} listesindeki “Planlanan pay” sütununda, siparişe planlanan metre bu yüzde kadar eksik ya da fazla olsa da “tam” gösterilir (tekstilde ±%3–5 yaygındır). Yalnız görünümdür: paylaştırma sınırını, sevkiyatı ve siparişin kapanmasını değiştirmez. Varsayılan 0: yalnız tam eşitlik “tam” sayılır.`; },
         min: 0,
         max: 20,
         fallback: 0,

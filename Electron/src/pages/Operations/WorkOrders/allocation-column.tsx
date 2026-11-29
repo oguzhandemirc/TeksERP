@@ -7,11 +7,14 @@ import {
   allocationExportText,
   type AllocationCellParts,
 } from "@/lib/allocation-state";
+import { TERIM } from "@/lib/terim";
 import type { WorkOrder } from "./types";
 
 /** "Planlanan pay" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
 export const ALLOCATION_COLUMN_ID = "allocation";
-const WO_ALLOCATION_TITLE = "Siparişlere planlanan pay / iş emri metresi (giren, top yoksa hedef) (m). Plandır; sevk değildir.";
+// Fonksiyon: TERIM.terbiyeIsEmri okuma anında rejimden çözülür (modül sabiti donar).
+const woAllocationTitle = () =>
+  `Siparişlere planlanan pay / ${TERIM.terbiyeIsEmri.tekilKucuk} metresi (giren, top yoksa hedef) (m). Plandır; sevk değildir.`;
 
 /**
  * "970 / 1000" — iki sayı ve durum SUNUCUDAN (liste `allocation` = detaydaki özet, `allocationState`).
@@ -26,14 +29,14 @@ export function woAllocationParts(wo: Pick<WorkOrder, "type" | "allocation" | "a
 
 export const woAllocationColumn: ColumnDef<WorkOrder> = {
   id: ALLOCATION_COLUMN_ID,
-  header: () => <span title={WO_ALLOCATION_TITLE}>Planlanan pay</span>,
+  header: () => <span title={woAllocationTitle()}>Planlanan pay</span>,
   enableSorting: false,
   meta: { label: "Planlanan pay", exportValue: (wo: WorkOrder) => allocationExportText(woAllocationParts(wo)) },
   cell: ({ row }) => {
     const p = woAllocationParts(row.original);
     if (!p) return <span className="text-muted-foreground">—</span>;
     return (
-      <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_STATE_CLASS[p.state])} title={`${WO_ALLOCATION_TITLE} — ${ALLOCATION_STATE_LABEL[p.state]}`}>
+      <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_STATE_CLASS[p.state])} title={`${woAllocationTitle()} —${ALLOCATION_STATE_LABEL[p.state]}`}>
         {p.text}
       </span>
     );

@@ -151,7 +151,9 @@ function MetreCell({ order }: { order: Order }) {
 /** "Planlanan pay" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
 export const ALLOCATED_COLUMN_ID = "allocated";
 export const ORDER_DEFAULT_VISIBILITY = { [ALLOCATED_COLUMN_ID]: false } as const;
-const ORDER_ALLOCATION_TITLE = "İş emirlerinden bu siparişe planlanan pay / sipariş metresi (m). Plandır; sevk değildir.";
+// Fonksiyon: TERIM.terbiyeIsEmri okuma anında rejimden çözülür (modül sabiti donar).
+const orderAllocationTitle = () =>
+  `${TERIM.terbiyeIsEmri.cumleBasiCogul.ayrilma} bu siparişe planlanan pay / sipariş metresi (m). Plandır; sevk değildir.`;
 
 /** Ölçülemeyen (MT kalemsiz) ya da eski sunucu → null ("—"). */
 export function orderAllocationParts(o: Pick<Order, "allocatedMeters" | "measuredMeters" | "allocationState">) {
@@ -163,7 +165,7 @@ function AllocationCell({ order }: { order: Order }) {
   const p = orderAllocationParts(order);
   if (!p) return <span className="text-muted-foreground text-xs">—</span>;
   return (
-    <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_STATE_CLASS[p.state])} title={`${ORDER_ALLOCATION_TITLE} — ${ALLOCATION_STATE_LABEL[p.state]}`}>
+    <span className={cn("whitespace-nowrap tabular-nums text-xs", ALLOCATION_STATE_CLASS[p.state])} title={`${orderAllocationTitle()} —${ALLOCATION_STATE_LABEL[p.state]}`}>
       {p.text}
     </span>
   );
@@ -275,7 +277,7 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     // Planlanan pay / sipariş metresi + durum — ikisi de sunucudan; varsayılan KAPALI, sıralama/süzme yok.
     id: ALLOCATED_COLUMN_ID,
-    header: () => <span title={ORDER_ALLOCATION_TITLE}>Planlanan pay</span>,
+    header: () => <span title={orderAllocationTitle()}>Planlanan pay</span>,
     enableSorting: false,
     meta: { label: "Planlanan pay", exportValue: (o: Order) => allocationExportText(orderAllocationParts(o)) },
     cell: ({ row }) => <AllocationCell order={row.original} />,

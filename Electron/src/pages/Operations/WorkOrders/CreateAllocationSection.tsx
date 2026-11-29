@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link2 } from "lucide-react";
 import { FormSection } from "@/components/forms/FormSection";
 import { Callout } from "@/components/ui/callout";
+import { TERIM } from "@/lib/terim";
 import { AllocationInput, AllocationSummaryBar } from "./AllocationParts";
 import {
   allocationErrorText,
@@ -67,20 +68,21 @@ export function CreateAllocationSection({ lines, state }: { lines: readonly Pick
   return (
     <FormSection
       title="Siparişlere planlanan pay"
-      description="Her siparişin ne kadarını bu iş emrinden karşılamayı planladığınızı yazın ya da Tamamı'na basın. Boş bırakırsanız sipariş yine bağlanır, metre ayrılmaz; sonradan detaydaki Paylaştır ile de değişir."
+      description={`Her siparişin ne kadarını bu ${TERIM.terbiyeIsEmri.cekimKucuk.ayrilma} karşılamayı planladığınızı yazın ya da Tamamı'na basın. Boş bırakırsanız sipariş yine bağlanır, metre ayrılmaz; sonradan detaydaki Paylaştır ile de değişir.`}
       icon={Link2}
       tone="blue"
       optional
     >
       <div className="space-y-2">
-        <div className="max-h-[40vh] overflow-auto rounded-md border">
+        {/* FormSection zaten kart: tablo içte ikinci kart çizmez (liste standardı) — kenardan kenara, ince ayraç. */}
+        <div className="max-h-[40vh] overflow-auto border-y">
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-muted text-xs">
               <tr>
                 <th className="p-2 text-left font-medium">Sipariş / Müşteri</th>
                 <th className="p-2 text-left font-medium">Kumaş / Renk</th>
                 <th className="p-2 text-right font-medium">Sipariş metresi</th>
-                <th className="p-2 text-right font-medium text-primary" title="Bu iş emrinin metresinden bu siparişe ayrılan (plan). Boş = pay yok.">
+                <th className="p-2 text-right font-medium text-primary" title={`Bu ${TERIM.terbiyeIsEmri.cekimKucuk.ilgi} metresinden bu siparişe ayrılan (plan). Boş = pay yok.`}>
                   Planlanan pay (m)
                 </th>
               </tr>
