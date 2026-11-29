@@ -54,7 +54,13 @@ export function applyRunningCap(defects: readonly ScoredDefect[], cap: RunningCa
 /** Tam hassasiyetli puan/100 m²; en ya da boy bilinmiyorsa null (derece önerilmez). */
 export function scorePer100M2(totalPoints: number, widthCm: Dec | null | undefined, lengthM: Dec | null | undefined): Dec | null {
   if (widthCm == null || lengthM == null || widthCm.lte(0) || lengthM.lte(0)) return null;
-  return D(totalPoints).mul(10000).div(widthCm.mul(lengthM));
+  return scorePer100M2OfArea(totalPoints, widthCm.mul(lengthM));
+}
+
+/** Toplu skor (Makine Karnesi Σ/Σ): Σ(en_cm × boy_m) alanı üstünden aynı formül; alan yoksa null. */
+export function scorePer100M2OfArea(totalPoints: number, widthCmTimesLengthM: Dec): Dec | null {
+  if (widthCmTimesLengthM.lte(0)) return null;
+  return D(totalPoints).mul(10000).div(widthCmTimesLengthM);
 }
 
 /** 100 m² skorunu kural setinin birimine çevirir (yuvarlamasız). */

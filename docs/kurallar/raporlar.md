@@ -88,6 +88,7 @@
 - **[ÇEKİRDEK]** Hata grubu kümesi (`DefectType.defectGroup`, duruş sebebi → grup) yalnız `Teks-Erp/src/constants/hata-gruplari.ts`te; DB CHECK koyma, panel aynası bayt-eşit, yeni duruş kodunun grubu aynı commit'te.
 - **[ÇEKİRDEK]** `production/makine-duruslari` `MachineStopEvent` span defterinden: kapsam `machineStopScopeWhere(machineStopRegime())`, geri alınan hariç, açık duruş "sürüyor", süre fabrika günü sınırında `constants/time` ile bölünür.
 - **[ÇEKİRDEK]** `finance/masraf-ozeti` sayısı yalnız `expense-summary.helper`dan; ekran/Excel/PDF/patron aynı zarf, bulut toplama yapmaz.
+- **[ÇEKİRDEK]** Makine Karnesi'nde tezgâh bağını yalnız `Roll.doffEventId → DoffEvent.machineId`ten oku; top puanını muayene ölçümünden (RAW > FINAL), yoksa saha hatasından (kayıtlı → boyut/sabit puan → `DefectType.estimatedPoints` tahmini) al — tek kaynak `helpers/makine-karnesi.helper`.
 
 ### Yasaklar
 

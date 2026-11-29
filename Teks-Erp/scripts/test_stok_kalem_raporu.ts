@@ -10,6 +10,9 @@
 //   §4 Kat adı katalogdan; katalogda olmayan kod aynen; katsız top `null`.
 //   §5 İKİNCİ TANIM YOK: servis statü/giriş kaynağı literali yazmaz, ortak
 //      yüklemleri (`isRawCell`/`isFinishedCell`/`loadShelfCellsByOwnership`) çağırır.
+//   §6 Kalem ve top sekmesi: kalemin top sayısı = topları; filtre (metin · bölüm · kalem)
+//      sunucuda keser, toplamları süzmez, `dusenSatir` kesileni sayar.
+//      Negatif sonda (2026-11-29): `matches` hep true → §6c/§6d/§6f kırmızı.
 // Negatif sonda (commit mesajında): servisteki `isRawCell` → statü==="STOCK"
 // süzgeci yapıldı → §1/§2 (yarı mamul sızdı) ve §5 kırmızı.
 // =============================================================================
@@ -17,7 +20,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import prisma, { pool } from "../src/lib/prisma";
 import { getStockScorecard } from "../src/services/reports/stock-scorecard.report.service";
-import { getStockKalem } from "../src/services/reports/stock-kalem.report.service";
+import { filterStockKalem, filterStockKalemRolls, getStockKalem, getStockKalemRolls, type StockKalemRoll } from "../src/services/reports/stock-kalem.report.service";
 import { loadFoldTypeCatalog } from "../src/services/helpers/fold-type";
 
 let pass = 0;
@@ -139,6 +142,27 @@ async function main(): Promise<void> {
   else console.log("⏭ §4a kat kataloğu boş — ad eşlemesi ölçülemedi (fallback ölçülüyor)");
   check("§4b katalogda olmayan kod aynen basılır", find(280, red, `${TAG}-KX`)?.foldName === `${TAG}-KX`);
   check("§4c katsız topun adı null", find(280, red, null)?.foldName === null);
+
+  // ── §6 Kalem ve top sekmesi: toplar + sunucu filtresi ─────────────────────
+  console.log("\n── §6 Toplar kalem satırıyla aynı; filtre sunucuda ──");
+  const rolls = await getStockKalemRolls();
+  const mine = (l: StockKalemRoll[]) => l.filter((r) => r.barcode?.startsWith(TAG));
+  check("§6a her kalem satırının top sayısı = o kalemin topları (ham + bitmiş, bizim fikstür)",
+    [...k.ham, ...k.bitmis].filter((r) => r.itemName.startsWith(TAG)).every((r) =>
+      [...rolls.ham, ...rolls.bitmis].filter((x) => x.kalemKey === r.key).length === r.count));
+  check("§6b fikstür topları: 3 ham + 7 bitmiş (yarı mamul ve sevkteki yok)", mine(rolls.ham).length === 3 && mine(rolls.bitmis).length === 7,
+    `${mine(rolls.ham).length} / ${mine(rolls.bitmis).length}`);
+  const fk = filterStockKalem(k, { filtre: `${TAG.toLowerCase()} a mavi` });
+  check("§6c kalem filtresi çok kelimeli + katlamalı: yalnız A/280/mavi satırı", fk.data.ham.length === 0 && fk.data.bitmis.length === 1 && fk.data.bitmis[0]?.qty === 45,
+    JSON.stringify(fk.data.bitmis.map((r) => r.qty)));
+  check("§6d filtre toplamları süzmez (kutularla aynı) ve dusenSatir kesileni sayar",
+    fk.data.totals === k.totals && fk.dusenSatir === k.ham.length + k.bitmis.length - 1, `${fk.dusenSatir}`);
+  const keyA = find(280, red, knownCode)?.key ?? "";
+  const fr = filterStockKalemRolls(rolls, k, { bolum: "bitmis", kalem: keyA });
+  check("§6e bölüm + kalem filtresi: yalnız o kalemin 2 topu, ham boş", fr.data.ham.length === 0 && fr.data.bitmis.length === 2 && fr.data.bitmis.every((r) => r.kalemKey === keyA));
+  const frb = filterStockKalemRolls(rolls, k, { filtre: `${TAG}-R2` });
+  check("§6f top no ile filtre (kalem adı + parti + depo metninde de arar)", frb.data.ham.length === 1 && frb.data.ham[0]?.barcode === `${TAG}-R2` && frb.data.bitmis.length === 0);
+  check("§6g filtresiz çağrı kümeyi kesmez (dusenSatir 0)", filterStockKalemRolls(rolls, k, {}).dusenSatir === 0);
 
   // ── §5 Tek kaynak (statik) ────────────────────────────────────────────────
   console.log("\n── §5 İkinci tanım yok ──");

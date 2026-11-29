@@ -44,6 +44,11 @@ describe("DefectTypes — 4 puan kolonları modül bayrağıyla", () => {
     expect(buildPayload(v, null, true).fixedPoints).toBe(3);
     expect(buildPayload({ ...v, fixedPoints: "" }, null, true).fixedPoints).toBeNull();
   });
+  it("payload: Makine Karnesi tahmini puanı modülden bağımsız gider; '' → null, '2' → 2", () => {
+    const v = { ...defectTypeFormDefaults, name: "Atkı kaçığı", estimatedPoints: "2" as const };
+    expect(buildPayload(v, null, false).estimatedPoints).toBe(2);
+    expect(buildPayload({ ...v, estimatedPoints: "" }, null, true).estimatedPoints).toBeNull();
+  });
 });
 
 describe("defectSort", () => {

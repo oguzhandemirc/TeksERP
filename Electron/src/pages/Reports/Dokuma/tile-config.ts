@@ -1,4 +1,4 @@
-import { Award, ListChecks, Hourglass, Scale } from "lucide-react";
+import { Award, Gauge, ListChecks, Hourglass, Scale } from "lucide-react";
 import type { HubTile } from "../_components/ReportHubGrid";
 
 /**
@@ -38,6 +38,15 @@ export const dokumaReportTiles: HubTile[] = [
     description: "Devereci başına zamanında dönüş, teslim süresi, fire, ret oranı, denye sapması ve çözgü kaynaklı kumaş hatası",
     icon: Award,
     to: "/reports/dokuma/devereci-karnesi",
+    permission: "report:production",
+  },
+  {
+    // Makine Karnesi: v2 uç `/api/reports/dokuma/makine-karnesi` (yalnız dokuma kapısı; izin kategoriyle aynı).
+    key: "makine-karnesi",
+    title: "Makine Karnesi",
+    description: "Tezgâh başına dokunan metre, kusur, 4 puan sistemiyle 100 m² başına puan ve birinci kalite oranı",
+    icon: Gauge,
+    to: "/reports/dokuma/makine-karnesi",
     permission: "report:production",
   },
 ];

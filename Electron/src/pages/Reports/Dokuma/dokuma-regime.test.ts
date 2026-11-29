@@ -29,7 +29,7 @@ describe("rejim (Raporlar hub'ı karosu)", () => {
   });
   it("alt raporlar üç segmentli adres taşır (modül kapısı şartı) ve kategori kayıtlı", () => {
     for (const t of reportCategoryTiles.dokuma ?? []) expect(t.to.split("/").filter(Boolean)).toHaveLength(3);
-    expect(reportCategoryTiles.dokuma?.length).toBe(4); // karne + levent bitiş tahmini + denye sapması (Devere F2) + devereci karnesi (S2)
+    expect(reportCategoryTiles.dokuma?.length).toBe(5); // karne + levent bitiş tahmini + denye sapması (Devere F2) + devereci karnesi (S2) + makine karnesi
   });
 });
 

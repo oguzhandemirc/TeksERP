@@ -202,6 +202,7 @@ router.post("/", verifyToken, requirePermission("quality:write"), (req, res, nex
  *               severity: { type: string, enum: [MINOR, MAJOR, CRITICAL] }
  *               defectGroup: { type: string, nullable: true, description: "küme constants/hata-gruplari.ts" }
  *               fixedPoints: { type: integer, nullable: true, minimum: 1, maximum: 4, description: "K4P sabit puan; null = boyuttan" }
+ *               estimatedPoints: { type: integer, nullable: true, minimum: 1, maximum: 4, description: "Makine Karnesi tahmini puanı (boyu kaydedilmemiş saha hatası); muayeneyi etkilemez" }
  *               sortOrder: { type: integer, description: "Tablet muayene düğme sırası" }
  *               isActive: { type: boolean }
  *     responses:

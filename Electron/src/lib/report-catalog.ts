@@ -92,7 +92,7 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
   // ── STOK & DEPO ───────────────────────────────────────────────────────────
   { key: "inventory/scorecard", baslik: "Stok & Ölü Stok", soru: "Depoda bugün ne kadar mal var ve ne kadarı ölü stok?",
     sinif: "basit", izin: "report:inventory", modul: "cekirdek:stok-giris", varsayilanGun: null, tarih: "yok",
-    panelYolu: "reports/inventory/scorecard", uc: ["/api/reports/inventory/scorecard", "/api/reports/inventory/scorecard/kalem"], kapiTasiyici: [{ dosya: "src/routes/reports/inventory.routes.ts", yol: "/scorecard" }, { dosya: "src/routes/reports/inventory.routes.ts", yol: "/scorecard/kalem" }], yuzey: "yaprak",
+    panelYolu: "reports/inventory/scorecard", uc: ["/api/reports/inventory/scorecard", "/api/reports/inventory/scorecard/kalem", "/api/reports/inventory/scorecard/kalem/toplar"], kapiTasiyici: [{ dosya: "src/routes/reports/inventory.routes.ts", yol: "/scorecard" }, { dosya: "src/routes/reports/inventory.routes.ts", yol: "/scorecard/kalem" }, { dosya: "src/routes/reports/inventory.routes.ts", yol: "/scorecard/kalem/toplar" }], yuzey: "yaprak",
     nesil: "v1", kategoriV2: null, persona: [], varyantBoyutlari: [], yeniHali: { tur: "birlesti", anahtar: "inventory/depo" }, emekli: true },
 
   // ── DOKUMA ────────────────────────────────────────────────────────────────
@@ -268,6 +268,11 @@ export const REPORT_CATALOG: readonly ReportCatalogEntry[] = [
     sinif: "basit", izin: "report:production", modul: "dokumaEnabled", varsayilanGun: 90, tarih: "aralik-gun",
     panelYolu: "reports/dokuma/devereci-karnesi", uc: "/api/reports/dokuma/devereci-karnesi", kapiTasiyici: [{ dosya: "src/routes/reports/dokuma.report.routes.ts", yol: "/devereci-karnesi" }], yuzey: "yaprak",
     nesil: "v2", kategoriV2: "dokuma", persona: ["dokuma", "patron"], varyantBoyutlari: ["fasoncu"], hazir: true, yeniRapor: true },
+  // Makine Karnesi: tezgâh başına 4 puan (KK1 doff bağından; muayene ölçümü ya da saha kaydı + tür tahmini); kendi sayfası.
+  { key: "dokuma/makine-karnesi", baslik: "Makine Karnesi", soru: "Hangi tezgâh kaç metre dokudu, 100 m² başına kaç kusur puanı verdi ve birinci kalite oranı ne?",
+    sinif: "basit", izin: "report:production", modul: "dokumaEnabled", varsayilanGun: 30, tarih: "aralik-gun",
+    panelYolu: "reports/dokuma/makine-karnesi", uc: "/api/reports/dokuma/makine-karnesi", kapiTasiyici: [{ dosya: "src/routes/reports/dokuma.report.routes.ts", yol: "/makine-karnesi" }], yuzey: "yaprak",
+    nesil: "v2", kategoriV2: "dokuma", persona: ["dokuma", "kalite", "patron"], varyantBoyutlari: ["tezgah", "urun", "vardiya", "levent"], hazir: true, yeniRapor: true },
   { key: "finance/alacaklar", baslik: "Kimden ne alacağız?", soru: "Vadesi geçmiş alacak ne kadar ve önümüzdeki günlerde hangi çeklerin vadesi geliyor?",
     sinif: "basit", izin: "report:finance", modul: "financeEnabled", varsayilanGun: null, tarih: "kesit",
     panelYolu: "reports/finance/alacaklar", uc: "/api/reports/finance/alacaklar", kapiTasiyici: [{ dosya: "src/routes/reports/temel-dokuma-finans.routes.ts", yol: "/finance/alacaklar" }], yuzey: "yaprak",

@@ -971,6 +971,8 @@ const CHECK_CONSTRAINTS: Array<{ table: string; name: string; notValid?: string;
   { table: "roll_errors", name: "roll_errors_points_ck" },
   { table: "roll_errors", name: "roll_errors_inspection_ck" },
   { table: "defect_types", name: "defect_types_fixed_points_ck" },
+  // Makine Karnesi (migration 20261129022542): tür varsayılanı tahmini puan 1–4.
+  { table: "defect_types", name: "defect_types_estimated_points_ck" },
   { table: "items", name: "items_width_cm_ck" },
   { table: "roll_inspections", name: "roll_inspections_counts_ck" },
   { table: "roll_inspections", name: "roll_inspections_length_ck" },
