@@ -53,6 +53,8 @@ export const READS_MODEL_MAP: Readonly<Record<string, string>> = {
   // D5 cuval-deposu: top kalite adı lookup kaynağı.
   // Model adı Prisma sabitinden: `quality*` anahtarına çıplak literal kalite-kodu bekçisini yanıltır.
   quality_grades: Prisma.ModelName.QualityGrade,
+  // cuval-deposu: çuvalın sevk partisi adı/kodu (yafta; rezervasyon değil).
+  packing_groups: "PackingGroup",
 };
 
 /** Katalogdan türeyen izlenen tablo kümesi (bekçi §7 bunu `READS_MODEL_MAP` ∪ köklerle kıyaslar). */

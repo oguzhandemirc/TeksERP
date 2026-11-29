@@ -6,6 +6,7 @@
 //   §2 `cuval-deposu` — havuz çuvalı hayaletsiz sayılır; PLANNED sevkiyattaki çuval SEVKE_ATANDI; sevk edilmiş çuval YOK;
 //      özet = Σ çuval = Σ cari kovası
 //   §3 `sevkiyat-icerigi` — özet = `getShipmentById` BRÜT özeti; iade topu kendi çuvalında `iade`; birim tavanı ≤ 100
+// ⭐ NEGATİF SONDA (2026-11-29): etiketFarkli sabit false + ambalajNo null → §2e §2f ❌; geri alındı → yeşil.
 // ⭐ NEGATİF SONDA (2026-11-20): `snapshot-sack-depot` kapsamı `resolveScopeOr(undefined, true)` (sevk edilmiş dahil)
 //    yapıldı → §2c ❌ (sevk edilmiş çuval anlıkta); geri alındı → yeşil.
 // ⚠️ DB'ye YAZAR → `hedefDbEngeli()` ilk adım.
@@ -49,7 +50,7 @@ async function main(): Promise<void> {
   console.log("=== PATRON STOK · ÇUVAL · SEVKİYAT İÇERİĞİ BEKÇİSİ ===\n");
   // İadeyi teslim alan: bekçinin kendi kullanıcısı (sert silinmez, sonda pasife alınır).
   const user = await prisma.user.create({ data: { username: `${TAG}-iade`.toLowerCase(), fullName: `${TAG} iade`, passwordHash: "x", isActive: true }, select: { id: true } });
-  const ids = { item: "", color: "", customer: "", rolls: [] as string[], sacks: [] as string[], shipments: [] as string[], ret: "" };
+  const ids = { item: "", color: "", customer: "", other: "", group: "", rolls: [] as string[], sacks: [] as string[], shipments: [] as string[], ret: "" };
   try {
     ids.item = (await prisma.item.create({ data: { code: `${TAG}-I`, name: `${TAG} Kumaş`, itemType: "FABRIC" }, select: { id: true } })).id;
     ids.color = (await prisma.color.create({ data: { code: `${TAG}-R`, name: `${TAG} Renk` }, select: { id: true } })).id;
@@ -77,8 +78,11 @@ async function main(): Promise<void> {
     const rawRoll = await roll("HAM", RollStatus.STOCK, 80);
     const fin1 = await roll("B1", RollStatus.WAREHOUSE, 50);
     const fin2 = await roll("B2", RollStatus.WAREHOUSE, 30.5);
-    const poolSack = await sack("SK-HAVUZ");
-    const sackedRoll = await roll("SKT", RollStatus.WAREHOUSE, 40, { sackId: poolSack });
+    // Havuz çuvalı sevk partisinde (ambalaj 3); içindeki topun etiketi BAŞKA müşteri (karışık çuval).
+    ids.other = (await prisma.customer.create({ data: { code: `${TAG}-C2`, name: `${TAG} Etiket Müşterisi` }, select: { id: true } })).id;
+    ids.group = (await prisma.packingGroup.create({ data: { customerId: ids.customer, name: `${TAG} P`, code: `PT${process.pid}`.slice(0, 16) }, select: { id: true } })).id;
+    const poolSack = await sack("SK-HAVUZ", { packingGroupId: ids.group, packageNo: 3 });
+    const sackedRoll = await roll("SKT", RollStatus.WAREHOUSE, 40, { sackId: poolSack, labelCustomerId: ids.other });
     await roll("HAYALET", RollStatus.AT_SUBCONTRACTOR, 25, { sackId: poolSack });
     const planned = await shipment("SV-P", ShipmentStatus.PLANNED);
     const plannedSack = await sack("SK-PLAN", { shipmentId: planned, seq: 1 });
@@ -129,6 +133,15 @@ async function main(): Promise<void> {
     const sumCari = a(cd.cariler).reduce((x, c) => x + n(c.cuval), 0);
     check("§2d özet = Σ çuval = Σ cari kovası", cd.kirpildi === false && n(oz.cuval) === cuvallar.length && n(oz.top) === sumTop && sumCari === cuvallar.length
       && n(oz.sevkeAtanan) === cuvallar.filter((c) => c.durum === "SEVKE_ATANDI").length, `${oz.cuval}/${cuvallar.length} top ${oz.top}/${sumTop}`);
+    check("§2e havuz çuvalı: yaş 0 gün, kumaş adı, sevk partisi adı/kodu/durumu + ambalaj no", poolRow?.yasGun === 0
+      && JSON.stringify(poolRow?.kumaslar) === JSON.stringify([`${TAG} Kumaş`]) && poolRow?.partiAdi === `${TAG} P`
+      && poolRow?.partiKodu === `PT${process.pid}`.slice(0, 16) && poolRow?.partiDurumu === "OPEN" && poolRow?.ambalajNo === 3 && planRow?.partiAdi === null,
+      JSON.stringify(poolRow && { yasGun: poolRow.yasGun, kumaslar: poolRow.kumaslar, partiAdi: poolRow.partiAdi, ambalajNo: poolRow.ambalajNo }));
+    const poolTop = a(poolRow?.toplar)[0];
+    const planTop = a(planRow?.toplar)[0];
+    check("§2f etiketi çuval carisinden farklı top işaretli ve sayılı; aynı/etiketsiz top işaretsiz",
+      poolTop?.etiketFarkli === true && poolTop?.etiketMusteri === `${TAG} Etiket Müşterisi` && poolRow?.etiketFarkliTop === 1
+      && planTop?.etiketFarkli === false && planRow?.etiketFarkliTop === 0, JSON.stringify({ poolTop: poolTop?.etiketFarkli, planTop: planTop?.etiketFarkli }));
 
     console.log("\n── §3 sevkiyat-icerigi ──");
     const p = RECORD_PROJECTIONS.find((x) => x.name === "sevkiyat-icerigi");
@@ -149,7 +162,9 @@ async function main(): Promise<void> {
     if (ids.shipments.length) await prisma.shipment.deleteMany({ where: { id: { in: ids.shipments } } });
     if (ids.color) await prisma.color.delete({ where: { id: ids.color } }).catch(() => {});
     if (ids.item) await prisma.item.delete({ where: { id: ids.item } }).catch(() => {});
+    if (ids.group) await prisma.packingGroup.delete({ where: { id: ids.group } }).catch(() => {});
     if (ids.customer) await prisma.customer.delete({ where: { id: ids.customer } }).catch(() => {});
+    if (ids.other) await prisma.customer.delete({ where: { id: ids.other } }).catch(() => {});
     await prisma.user.update({ where: { id: user.id }, data: { isActive: false } }).catch(() => {});
   }
   console.log(`\n=== Sonuç: ${pass} geçti, ${fail} başarısız ===`);

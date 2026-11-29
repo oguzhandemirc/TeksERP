@@ -25,11 +25,17 @@ const Sayilar = { cuval: Num, top: Num, metre: Num, kg: Num.nullable() };
 
 const Top = z.strictObject({
   id: Uuid, topNo: Str.nullable(), urun: Str, renk: Str.nullable(), en: Num.nullable(), kat: Str.nullable(), kalite: Str.nullable(), metre: Num,
+  // 2026-11-29: etiket müşterisi (sahiplik değil) ve çuval carisinden farklı mı — "karışık çuval" sorusu fabrikada cevaplanır.
+  etiketMusteri: Str.nullable(), etiketFarkli: z.boolean(),
 });
 const Cuval = z.strictObject({
   id: Uuid, cuvalNo: Str, tur: z.enum(["SACK", "CART", "BULK"]), etiket: Str.nullable(), cariKartId: Uuid.nullable(), cari: Str.nullable(),
   sube: Str.nullable(), durum: z.enum(["DEPODA", "SEVKE_ATANDI"]), sevkiyatId: Uuid.nullable(), sevkiyatNo: Str.nullable(),
   kg: Num.nullable(), top: Num, metre: Num, olusturulma: Str, toplar: z.array(Top),
+  // 2026-11-29: yaş fabrika takvim günü (anlık anında); kumaşlar çuvaldaki duran topların ürün adları (ilk görülme sırası);
+  // sevk partisi yaftası (`PackingGroup`, rezervasyon değil) + ambalaj no; etiketi çuval carisinden farklı top sayısı.
+  yasGun: Num, kumaslar: z.array(Str), partiAdi: Str.nullable(), partiKodu: Str.nullable(), partiDurumu: z.enum(["OPEN", "CLOSED"]).nullable(),
+  ambalajNo: Num.nullable(), etiketFarkliTop: Num,
 });
 
 export const SACK_DEPOT_SNAPSHOT_SCHEMA = z.strictObject({
@@ -42,6 +48,7 @@ export type SackDepotSnapshotData = z.input<typeof SACK_DEPOT_SNAPSHOT_SCHEMA>;
 type TopWire = z.input<typeof Top>;
 
 const dec = (v: Prisma.Decimal | null): number | null => (v === null ? null : Number(v));
+const DAY_MS = 86_400_000;
 
 /** Çuval/top/metre/kg toplayıcısı — metre ve kg Decimal toplanır (kayan nokta birikmez). */
 class Tally {
@@ -69,8 +76,9 @@ export async function buildSackDepotSnapshotData(): Promise<SackDepotSnapshotDat
     where: { OR: resolveScopeOr() },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: {
-      id: true, sackNo: true, unitKind: true, unitLabel: true, customerId: true, weightKg: true, createdAt: true, shipmentId: true,
+      id: true, sackNo: true, unitKind: true, unitLabel: true, customerId: true, weightKg: true, createdAt: true, shipmentId: true, packageNo: true,
       customer: { select: { name: true } }, branch: { select: { name: true } }, shipment: { select: { shipmentNo: true } },
+      packingGroup: { select: { name: true, code: true, status: true } },
     },
   });
   const totals = await loadSackContentTotals(sacks.map((s) => s.id));
@@ -80,22 +88,29 @@ export async function buildSackDepotSnapshotData(): Promise<SackDepotSnapshotDat
     where: { sackId: { in: shownIds }, ...PRESENT_ROLL_WHERE },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
-      id: true, sackId: true, barcode: true, currentQty: true, width: true, foldType: true, qualityGrade: true,
+      id: true, sackId: true, barcode: true, currentQty: true, width: true, foldType: true, qualityGrade: true, labelCustomerId: true,
       item: { select: { name: true } }, color: { select: { name: true } }, qualityGradeRef: { select: { name: true } },
+      labelCustomer: { select: { name: true } },
     },
   });
   const foldName = new Map((await loadFoldTypeCatalog()).values.map((v) => [v.code, v.name]));
+  const sackCustomer = new Map(shown.map((s) => [s.id, s.customerId]));
   const rollsBySack = new Map<string, TopWire[]>();
   for (const r of rolls) {
     if (!r.sackId) continue;
     const list = rollsBySack.get(r.sackId) ?? [];
+    const owner = sackCustomer.get(r.sackId) ?? null;
     list.push({
       id: r.id, topNo: r.barcode, urun: r.item.name, renk: r.color?.name ?? null, en: dec(r.width),
       kat: r.foldType === null ? null : (foldName.get(r.foldType) ?? r.foldType),
       kalite: r.qualityGradeRef?.name ?? r.qualityGrade ?? null, metre: Number(r.currentQty),
+      etiketMusteri: r.labelCustomer?.name ?? null,
+      // Müşterisiz çuvalda "farklı" yok: genel stok çuvalı her etiketi taşıyabilir.
+      etiketFarkli: owner !== null && r.labelCustomerId !== null && r.labelCustomerId !== owner,
     });
     rollsBySack.set(r.sackId, list);
   }
+  const today = factoryYmd();
 
   const all = new Tally();
   let assigned = 0;
@@ -118,11 +133,17 @@ export async function buildSackDepotSnapshotData(): Promise<SackDepotSnapshotDat
     cariler,
     cuvallar: shown.map((s) => {
       const t = totals.get(s.id);
+      const toplar = rollsBySack.get(s.id) ?? [];
+      const born = factoryYmd(s.createdAt);
       return {
         id: s.id, cuvalNo: s.sackNo, tur: s.unitKind, etiket: s.unitLabel, cariKartId: s.customerId, cari: s.customer?.name ?? null,
         sube: s.branch?.name ?? null, durum: s.shipmentId ? "SEVKE_ATANDI" as const : "DEPODA" as const,
         sevkiyatId: s.shipmentId, sevkiyatNo: s.shipment?.shipmentNo ?? null, kg: dec(s.weightKg),
-        top: t?.rollCount ?? 0, metre: Number(t?.totalQty ?? 0), olusturulma: factoryYmd(s.createdAt), toplar: rollsBySack.get(s.id) ?? [],
+        top: t?.rollCount ?? 0, metre: Number(t?.totalQty ?? 0), olusturulma: born, toplar,
+        yasGun: Math.max(0, Math.round((Date.parse(today) - Date.parse(born)) / DAY_MS)),
+        kumaslar: [...new Set(toplar.map((r) => r.urun))],
+        partiAdi: s.packingGroup?.name ?? null, partiKodu: s.packingGroup?.code ?? null, partiDurumu: s.packingGroup?.status ?? null,
+        ambalajNo: s.packageNo, etiketFarkliTop: toplar.filter((r) => r.etiketFarkli).length,
       };
     }),
     kirpildi: sacks.length > SACK_DEPOT_CAP,
