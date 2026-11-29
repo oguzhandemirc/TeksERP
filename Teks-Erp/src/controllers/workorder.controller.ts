@@ -17,6 +17,7 @@ import { AppError } from "../utils/app-error";
 import { WorkOrderTimelineService } from "../services/workorder-timeline.service";
 import { TIMELINE_GROUPS, type TimelineGroup } from "../constants/workorder-event-labels";
 import { readFilterList } from "../utils/query-parser";
+import { allocatedQtyField } from "../services/helpers/order-link-allocation.helper";
 import "../types/express-augment";
 
 export const targetValueItemSchema = z.object({
@@ -98,7 +99,7 @@ const workOrderCoreShape = {
   orderLineAllocations: z
     .array(z.object({
       orderLineId:  z.string().uuid(),
-      allocatedQty: z.number().nonnegative().optional(),
+      allocatedQty: allocatedQtyField.optional(),
     }))
     .optional(),
   orderLineIds: z.array(z.string().uuid()).optional().nullable(),
@@ -144,7 +145,8 @@ const ROUTE_REFINE_MSG = {
   path: ["steps"],
 };
 
-const createSchema = z.object(workOrderCoreShape).refine(hasRoute, ROUTE_REFINE_MSG);
+// Dışa açık: `test_workorder_order_allocation` §13 gövde sözleşmesini doğrudan şemadan ölçer.
+export const createSchema = z.object(workOrderCoreShape).refine(hasRoute, ROUTE_REFINE_MSG);
 
 /**
  * Mobil "Hızlı İş Emri": create alanları + okutulan stok top barkodları.
@@ -394,7 +396,7 @@ const updateWorkOrderSchema = z.object({
  * Full replace: createSchema ile aynı yapı. Tamamlanmış/iptal/devredilmiş iş
  * emrinde 409; başlamış iş emrinde fiziksel kilitler (en · kumaş · renk · kat) ayrıca 409.
  */
-const replaceWorkOrderSchema = z.object({
+export const replaceWorkOrderSchema = z.object({
   // Eski anahtar: iş emri numarası donar — yalnız mevcut numarayla AYNIYSA kabul, farklısı 409.
   batchNumber:       z.string().trim().min(1).max(64, "Parti kodu en fazla 64 karakter olabilir").optional().nullable(),
   type:              z.enum(WORK_ORDER_TYPES).optional(),
@@ -446,7 +448,7 @@ const replaceWorkOrderSchema = z.object({
   orderLineAllocations: z
     .array(z.object({
       orderLineId:  z.string().uuid(),
-      allocatedQty: z.number().nonnegative().optional(),
+      allocatedQty: allocatedQtyField.optional(),
     }))
     .optional(),
   orderLineIds: z.array(z.string().uuid()).optional().nullable(),

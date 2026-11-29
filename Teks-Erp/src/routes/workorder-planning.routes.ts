@@ -9,6 +9,7 @@ import { z } from "zod";
 import { verifyToken } from "../middlewares/auth.middleware";
 import { requireAnyPermission, requirePermission } from "../middlewares/rbac.middleware";
 import { setOrderLinkAllocations } from "../services/workorder-allocation.service";
+import { allocatedQtyField } from "../services/helpers/order-link-allocation.helper";
 import { WORK_ORDER_NOTE_MAX, getWorkOrderNote, setWorkOrderNote } from "../services/workorder-note.service";
 
 export const workOrderPlanningRouter = Router({ mergeParams: true });
@@ -19,11 +20,7 @@ const allocationsBody = z
       .array(
         z.object({
           orderLineId: z.string().uuid("Geçersiz sipariş satırı ID"),
-          allocatedQty: z
-            .number({ error: "Metre sayı olmalı" })
-            .finite("Metre sayı olmalı")
-            .nonnegative("Metre negatif olamaz")
-            .max(999_999_999, "Metre çok büyük"),
+          allocatedQty: allocatedQtyField,
         }),
       )
       .min(1, "En az bir sipariş satırı için metre girin")

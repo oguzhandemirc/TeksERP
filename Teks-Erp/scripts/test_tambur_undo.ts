@@ -21,7 +21,13 @@
 //   §6 DEPO KESİMİ ÇIKMAZI kapandı (9 kaynağın 6'sı bu durumdaydı)
 //   §7 Sapma defteri TERSLENİR (hayalet fire kalmaz)
 //   §11 ÜRETİM AKIŞINDA tekil geri alma da AŞIMI KORUR (canlı ↔ arşiv aynası)
-//       ⚠️ 2026-09-13 ÇEVRİLDİ (hüküm ②): Σ canlı OVERAGE = gerçek aşım, tek satır, sourceRollId adlı
+//       ⚠️ 2026-11-29 ÇEVRİLDİ: geri alma aşım keşfini de tersler (initialQty çekilmez)
+//   §12 1834 m yazım hatası (Adnan canlı olayı 2026-11-27) — SINGLE kalanı kesim öncesine döndürür
+//   §13 Arşiv dalları (SINGLE_RESTORE · kayıt düzeltmesi · ardından FULL) aşımı tersler
+//
+// NEGATİF SONDALAR (2026-11-29, elle bozulup koşuldu, geri alındı):
+//   S1 `netRestoreOf` aşımı düşmedi (net = uzunluk) → §11/§12/§13 12 satır kırmızı (önizleme=1834, kalan 1690,4).
+//   S2 `computeRestoredQty` aşımı düşmedi → §5 kırmızı (130/130); `test_stock_ledger_tambur_undo` §17 kırmızı.
 //
 // Fixture kendi verisini üretir (ortam verisine bağımlı DEĞİL), finally'de siler.
 // =============================================================================
@@ -52,6 +58,8 @@ function check(label: string, ok: boolean, extra = ""): void {
 
 const tambur = new TamburService();
 const undo = new TamburUndoService();
+// Fixture kalite kodu tek yerde (test_quality_code_literal tavanı).
+const FIXTURE_GRADE = "1.KALITE";
 
 /** §11 fixture'ı (üretim akışı) — finally'de temizlenir. */
 let s11StepId = "";
@@ -95,7 +103,7 @@ async function main(): Promise<void> {
         status: RollStatus.WAREHOUSE,
         initialQty: initial,
         currentQty: initial,
-        qualityGrade: "1.KALITE",
+        qualityGrade: FIXTURE_GRADE,
         entrySource: "MANUAL_ENTRY",
       },
       select: { id: true },
@@ -105,7 +113,7 @@ async function main(): Promise<void> {
     for (const len of cuts) {
       const res = await tambur.cutWarehouseRoll(
         parent.id,
-        { cutLength: len, qualityGrade: "1.KALITE" },
+        { cutLength: len, qualityGrade: FIXTURE_GRADE },
         undefined,
       );
       const childId = (res.data as { childRoll: { id: string } }).childRoll.id;
@@ -286,10 +294,12 @@ async function main(): Promise<void> {
       Number(s5After?.currentQty) <= Number(s5After?.initialQty),
       `cur=${s5After?.currentQty} init=${s5After?.initialQty}`,
     );
+    // ⚠️ ÇEVRİLDİ 2026-11-29: FULL kesimlerin TAM tersidir — aşım keşfi de terslenir,
+    // kaynak kayıtlı girişine (100) döner; eski beklenti 130 (keşif canlı) idi.
     check(
-      "geri konan metraj çıkan toplamla tutarlı (130 m)",
-      Number(s5After?.currentQty) === 130,
-      `cur=${s5After?.currentQty}`,
+      "⭐ geri konan metraj kesim ÖNCESİ girişe eşit (100 m — aşım payı terslendi)",
+      Number(s5After?.currentQty) === 100 && Number(s5After?.initialQty) === 100,
+      `cur=${s5After?.currentQty} init=${s5After?.initialQty}`,
     );
     check(
       "kapanış-öncesi kayıt TÜKETİLDİ (bayat değer kalmadı)",
@@ -386,9 +396,9 @@ async function main(): Promise<void> {
       (v) => v.source === "TAMBUR_OVERCUT" && v.kind === RollVarianceKind.OVERAGE,
     );
     check(
-      "kesim AŞIMI terslenmedi (kesimler gerçekten yapıldı)",
-      cutOverage != null && cutOverage.reversedAt === null,
-      "kapanışın terslenmesi kesim ölçümünü geçersiz kılmaz",
+      "⭐ kesim AŞIMI da terslendi (silinmedi) — FULL kesimleri geçersiz kılar, keşfi de",
+      cutOverage != null && cutOverage.reversedAt !== null,
+      cutOverage ? (cutOverage.reversedAt ? "reversedAt dolu" : "canlı kaldı") : "satır yok",
     );
 
     // ── §8 ÖNİZLEME = UYGULAMA (2026-08-09 kod incelemesi) ──────────────────
@@ -712,7 +722,7 @@ async function main(): Promise<void> {
         initialQty: 100,
         currentQty: 100,
         status: RollStatus.IN_PRODUCTION,
-        qualityGrade: "1.KALITE",
+        qualityGrade: FIXTURE_GRADE,
         entrySource: RollEntrySource.SUBCONTRACTOR_RETURN,
         currentStepId: s11Step.id,
       },
@@ -750,34 +760,165 @@ async function main(): Promise<void> {
       Number(s11After?.currentQty) <= Number(s11After?.initialQty),
       `cur=${s11After?.currentQty} init=${s11After?.initialQty}`,
     );
+    // ⚠️ ÇEVRİLDİ 2026-11-29 (hüküm ② a → b): geri alma kesimin TAM tersidir — aşımlı
+    // kesimin keşfi de terslenir, `initialQty` yukarı çekilmez. Eski ayak "100 → 120,
+    // keşif canlı" bekliyordu; o kural yazım hatasını kalıcı "fazla kumaş"a çeviriyordu.
     check(
-      "initialQty geri konan gerçeğe çekildi (100 → 120)",
-      Number(s11After?.initialQty) === 120,
-      `init=${s11After?.initialQty}`,
+      "⭐ initialQty YUKARI ÇEKİLMEDİ ve kaynak tam girişine döndü (100/100)",
+      Number(s11After?.initialQty) === 100 && Number(s11After?.currentQty) === 100,
+      `init=${s11After?.initialQty} cur=${s11After?.currentQty}`,
     );
-    // ⚠️ ÇEVRİLDİ 2026-09-13 (hüküm ② a, KEŞİF TERMİNAL): eski ayak "TAMBUR_UNDO_RESTORE
-    // tek satır 20" bekliyor ve DEĞİŞMEZİN TERSİNİ kilitliyordu — aşım kesim anında
-    // ebeveyne TAMBUR_OVERCUT 20 olarak zaten yazılmıştı; geri almanın bump'ı aynı 20
-    // için İKİNCİ bir canlı OVERAGE doğuruyordu (Σ 40, gerçek aşım 20; 1c ölçtü).
-    // Yeni değişmez: Σ canlı OVERAGE(ebeveyn) = GERÇEK aşım; bump sapması yalnız
-    // KEŞİFLE KARŞILANMAYAN kısım için yazılır (burada 0); keşfin kaynağı olan
-    // çocuk `sourceRollId` ile adlanır. Kod ② ile yeşil (çevrim önce, kod sonra).
     const s11Overages = await prisma.rollVariance.findMany({
       where: { rollId: s11Parent.id, kind: RollVarianceKind.OVERAGE, reversedAt: null },
-      select: { qty: true, source: true, sourceRollId: true },
+      select: { qty: true, source: true },
     });
-    const s11Sum = s11Overages.reduce((t, v) => t + Number(v.qty), 0);
     check(
-      "⭐ Σ canlı OVERAGE(ebeveyn) = GERÇEK aşım (20) — tek satır, kaynak TAMBUR_OVERCUT (bump keşifle karşılandı, ikinci satır YOK)",
-      s11Sum === 20 &&
-        s11Overages.length === 1 &&
-        s11Overages[0]?.source === "TAMBUR_OVERCUT",
+      "⭐ canlı OVERAGE(ebeveyn) KALMADI — bump sapması da yazılmadı",
+      s11Overages.length === 0,
       s11Overages.map((v) => `${v.source}:${v.qty}`).join(",") || "satır yok",
     );
+    const s11OvercutRows = await prisma.rollVariance.findMany({
+      where: { rollId: s11Parent.id, source: "TAMBUR_OVERCUT" },
+      select: { reversedAt: true, sourceRollId: true },
+    });
     check(
-      "⭐ keşfin kaynağı ADIYLA: TAMBUR_OVERCUT sapması sourceRollId = aşımı doğuran 3. çocuk",
-      s11Overages[0]?.sourceRollId === s11Kids[2],
-      `sourceRollId=${String(s11Overages[0]?.sourceRollId)} 3. çocuk=${s11Kids[2]}`,
+      "⭐ aşımlı kesimin TAMBUR_OVERCUT keşfi TERSLENDİ (silinmedi), sourceRollId = 3. çocuk",
+      s11OvercutRows.length === 1 &&
+        s11OvercutRows[0]?.reversedAt !== null &&
+        s11OvercutRows[0]?.sourceRollId === s11Kids[2],
+      s11OvercutRows.map((v) => `${v.sourceRollId === s11Kids[2] ? "3.çocuk" : "?"}:${v.reversedAt ? "ters" : "canlı"}`).join(",") || "satır yok",
+    );
+
+    // ── §12 ⭐ 1834 m YAZIM HATASI (Adnan canlı olayı 2026-11-27) ──
+    // Açık kumaş initial 477, kalan 143,7; operatör 183,4 yerine 1834 girdi → aşım dalı:
+    // currentQty 0, TAMBUR_OVERCUT 1690,3. Eski kod geri almada 1834 koyup initialQty'yi
+    // çekiyor, keşfi canlı bırakıyordu (1690 m hayalet). Doğrusu: kalan 143,7'ye döner.
+    console.log("\n── §12 ⭐ 1834 m: aşımlı kesimin tekil geri alması aşımı da tersler ──");
+    const s12Parent = await prisma.roll.create({
+      data: {
+        barcode: null,
+        itemId,
+        width: 150,
+        initialQty: 477,
+        currentQty: 477,
+        status: RollStatus.IN_PRODUCTION,
+        qualityGrade: FIXTURE_GRADE,
+        entrySource: RollEntrySource.SUBCONTRACTOR_RETURN,
+        currentStepId: s11Step.id,
+      },
+      select: { id: true },
+    });
+    rollIds.push(s12Parent.id);
+    const s12First = await tambur.cutOpenFabric(s12Parent.id, { lengthMeters: 333.3, status: "WAREHOUSE" });
+    rollIds.push((s12First.data as { childRoll: { id: string } }).childRoll.id);
+    const s12Typo = await tambur.cutOpenFabric(s12Parent.id, { lengthMeters: 1834, status: "WAREHOUSE" });
+    const s12TypoId = (s12Typo.data as { childRoll: { id: string } }).childRoll.id;
+    rollIds.push(s12TypoId);
+    const s12Cut = await prisma.roll.findUniqueOrThrow({
+      where: { id: s12Parent.id },
+      select: { initialQty: true, currentQty: true },
+    });
+    const s12Discovery = await prisma.rollVariance.findFirst({
+      where: { rollId: s12Parent.id, source: "TAMBUR_OVERCUT", sourceRollId: s12TypoId },
+      select: { id: true, qty: true },
+    });
+    check(
+      "zemin: aşımlı kesim kalanı 0'a çekti ve keşif 1690,3 yazıldı (olayın birebir kopyası)",
+      Number(s12Cut.currentQty) === 0 && Number(s12Cut.initialQty) === 477 && Number(s12Discovery?.qty) === 1690.3,
+      `cur=${s12Cut.currentQty} init=${s12Cut.initialQty} keşif=${s12Discovery?.qty}`,
+    );
+    const s12Pv = await pv(s12TypoId, { mode: "SINGLE" });
+    const s12PvSingle = s12Pv.options.find((o) => o.mode === "SINGLE");
+    check(
+      "⭐ önizleme kesim ÖNCESİ kalanı söylüyor (143,7 m — 1834 DEĞİL)",
+      s12PvSingle?.restoredQty === 143.7 && s12Pv.restoredQty === 143.7,
+      `önizleme=${s12PvSingle?.restoredQty}`,
+    );
+    const s12Res = (await undo.applyUndo(s12TypoId, undefined, { mode: "SINGLE" })).data as { restoredQty: number };
+    const s12After = await prisma.roll.findUniqueOrThrow({
+      where: { id: s12Parent.id },
+      select: { initialQty: true, currentQty: true, status: true },
+    });
+    check(
+      "⭐ ebeveyn kalanı kesim ÖNCESİNE döndü (143,7) — 1834 değil",
+      Number(s12After.currentQty) === 143.7 && s12After.status === RollStatus.IN_PRODUCTION,
+      `cur=${s12After.currentQty} status=${s12After.status}`,
+    );
+    check("⭐ initialQty YUKARI ÇEKİLMEDİ (477 kaldı)", Number(s12After.initialQty) === 477, `init=${s12After.initialQty}`);
+    check(
+      "⭐ önizleme = uygulama = DB (143,7)",
+      s12Res.restoredQty === 143.7 && s12PvSingle?.restoredQty === s12Res.restoredQty,
+      `uygulama=${s12Res.restoredQty}`,
+    );
+    const s12Vars = await prisma.rollVariance.findMany({
+      where: { rollId: s12Parent.id, kind: RollVarianceKind.OVERAGE },
+      select: { id: true, reversedAt: true, source: true },
+    });
+    check(
+      "⭐ o kesimin TAMBUR_OVERCUT keşfi reversedAt ile damgalandı (silinmedi), başka OVERAGE doğmadı",
+      s12Vars.length === 1 && s12Vars[0]?.id === s12Discovery?.id && s12Vars[0]?.reversedAt !== null,
+      s12Vars.map((v) => `${v.source}:${v.reversedAt ? "ters" : "canlı"}`).join(",") || "satır yok",
+    );
+    // Düzeltilmiş kesim yeniden yapılabilir ve aşım yoksa yeni keşif doğmaz.
+    const s12Fix = await tambur.cutOpenFabric(s12Parent.id, { lengthMeters: 143.6, status: "WAREHOUSE" });
+    rollIds.push((s12Fix.data as { childRoll: { id: string } }).childRoll.id);
+    const s12Re = await prisma.roll.findUniqueOrThrow({ where: { id: s12Parent.id }, select: { currentQty: true } });
+    check("doğru kesim (143,6) sonrası gerçek kalan 0,1 m", Number(s12Re.currentQty) === 0.1, `cur=${s12Re.currentQty}`);
+
+    // ── §13 ⭐ ARŞİV DALLARI: SINGLE_RESTORE ve SINGLE (kayıt düzeltmesi) aşımı tersler ──
+    console.log("\n── §13 ⭐ Arşivdeki kaynakta aşımlı parçanın geri alması ──");
+    // (a) SINGLE_RESTORE: 100 m → 60 kes (kalan 40) → 100 kes (aşım 60) → kapat → aşımlı parçayı canlandır.
+    const s13a = await buildCutSession("S13A", 100, [60, 100]);
+    await tambur.finalizeWarehouseCut(s13a.parentId, { remainingAction: "discard" }, undefined, null);
+    const s13aPv = await pv(s13a.childIds[1]!, { mode: "SINGLE_RESTORE" });
+    await undo.applyUndo(s13a.childIds[1]!, undefined, { mode: "SINGLE_RESTORE" });
+    const s13aParent = await prisma.roll.findUniqueOrThrow({
+      where: { id: s13a.parentId },
+      select: { currentQty: true, initialQty: true, status: true },
+    });
+    const s13aOver = await prisma.rollVariance.findMany({
+      where: { rollId: s13a.parentId, kind: RollVarianceKind.OVERAGE },
+      select: { reversedAt: true, sourceRollId: true },
+    });
+    check(
+      "⭐ SINGLE_RESTORE: kaynak kesim ÖNCESİ kalanla (40) dirildi, initialQty 100 kaldı",
+      Number(s13aParent.currentQty) === 40 && Number(s13aParent.initialQty) === 100 && s13aParent.status === RollStatus.WAREHOUSE,
+      `cur=${s13aParent.currentQty} init=${s13aParent.initialQty} status=${s13aParent.status}`,
+    );
+    const s13aPvQty = s13aPv.options.find((o) => o.mode === "SINGLE_RESTORE")?.restoredQty;
+    check("SINGLE_RESTORE önizlemesi aynı sayıyı söyledi (40)", s13aPvQty === 40, `önizleme=${s13aPvQty}`);
+    check(
+      "⭐ SINGLE_RESTORE: aşımlı parçanın keşfi terslendi, canlı OVERAGE kalmadı",
+      s13aOver.length === 1 && s13aOver[0]?.reversedAt !== null && s13aOver[0]?.sourceRollId === s13a.childIds[1],
+      s13aOver.map((v) => (v.reversedAt ? "ters" : "canlı")).join(",") || "satır yok",
+    );
+    // (b) SINGLE (arşiv, kayıt düzeltmesi): kayıt düzeltmesi yalnız kesim ÖNCESİ kalan kadar.
+    const s13b = await buildCutSession("S13B", 100, [60, 100]);
+    await tambur.finalizeWarehouseCut(s13b.parentId, { remainingAction: "discard" }, undefined, null);
+    await undo.applyUndo(s13b.childIds[1]!, undefined, { mode: "SINGLE" });
+    const s13bCorr = await prisma.rollVariance.findMany({
+      where: { rollId: s13b.childIds[1]!, source: "TAMBUR_UNDO_SINGLE" },
+      select: { qty: true },
+    });
+    const s13bOver = await prisma.rollVariance.findMany({
+      where: { rollId: s13b.parentId, kind: RollVarianceKind.OVERAGE },
+      select: { reversedAt: true },
+    });
+    check(
+      "⭐ arşiv-SINGLE: kayıt düzeltmesi 40 (100 değil) ve aşım keşfi terslendi",
+      s13bCorr.length === 1 && Number(s13bCorr[0]?.qty) === 40 && s13bOver.length === 1 && s13bOver[0]?.reversedAt !== null,
+      `düzeltme=${s13bCorr.map((v) => v.qty).join(",")} keşif=${s13bOver.map((v) => (v.reversedAt ? "ters" : "canlı")).join(",")}`,
+    );
+    // Arşiv-SINGLE sonrası FULL: kaynak 100 ile dirilir (60 canlı + 40 düzeltme), bump yok.
+    await undo.applyUndo(s13b.parentId, undefined, { mode: "FULL", reason: "test — §13b FULL", permissions: ADMIN });
+    const s13bParent = await prisma.roll.findUniqueOrThrow({
+      where: { id: s13b.parentId },
+      select: { currentQty: true, initialQty: true },
+    });
+    check(
+      "arşiv-SINGLE → FULL: kaynak 100/100 (aşım iki kez sayılmadı)",
+      Number(s13bParent.currentQty) === 100 && Number(s13bParent.initialQty) === 100,
+      `cur=${s13bParent.currentQty} init=${s13bParent.initialQty}`,
     );
   } finally {
     if (rollIds.length) {

@@ -17,6 +17,7 @@
 
 import { TERIM } from "../../constants/terim";
 import { Prisma, type ItemUnit } from "@prisma/client";
+import { z } from "zod";
 import type prisma from "../../lib/prisma";
 import { AppError } from "../../utils/app-error";
 import { ORDER_ALLOCATION_EVENT_FIELD } from "../../constants/workorder-event-labels";
@@ -36,6 +37,15 @@ export const ORDER_LINK_NOT_ACTIVE_CODE = "ORDER_LINK_NOT_ACTIVE";
 export const ORDER_LINK_CHANGED_CODE = "ORDER_LINK_CHANGED";
 export const ORDER_ALLOCATION_FIELD = ORDER_ALLOCATION_EVENT_FIELD;
 export const ORDER_ALLOCATION_TRIGGER = "ORDER_ALLOCATION";
+
+// Paylaştırma metresi — TEK Zod tanımı: create · replace (Düzenle) · Sipariş Bağla aynı kuralla
+// süzer. Kolon Decimal(12,3); üst sınır taşmayı 500 yerine 400 yapar. Controller'da DEĞİL:
+// planlama router'ı controller'ı import ederse finans servislerine geçişli bağlanır (rejim bekçisi).
+export const allocatedQtyField = z
+  .number({ error: "Metre sayı olmalı" })
+  .finite("Metre sayı olmalı")
+  .nonnegative("Metre negatif olamaz")
+  .max(999_999_999, "Metre çok büyük");
 
 /** INPUT = giren ham metre · TARGET = hedef metre (top yok) · NONE = tavan yok. */
 export type AllocationBasisKind = "INPUT" | "TARGET" | "NONE";

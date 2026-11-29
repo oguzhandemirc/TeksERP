@@ -1,5 +1,7 @@
 # Tambur geri alma — hüküm dosyası (2026-09-13)
 
+> **⚠️ ② (a) GEÇERSİZ → 2026-11-29:** (a) KEŞİF TERMİNAL yerine (b) DAMGA uygulanıyor — aşımlı kesimin her geri alması keşfi `reversedAt` ile damgalar, ebeveyne `uzunluk − keşif` döner, taşıma yok (gerekçe `docs/history/arsiv/2026-11.md` 2026-11-29 notu). Aşağıdaki ② metni tarihsel kayıttır.
+
 > **Durum:** **HÜKÜM VERİLDİ (1e, 2026-09-13) — §11.** Bu dosya her kalem için ÖLÇÜLMÜŞ şıkları, bedellerini ve çürütme sonuçlarını taşır; §0–§10 1c'nin ölçümü, §11 yöneticinin kararı ve iş dağılımı. Kod yazılmadı; sondalar geçici, commit dışı.
 > **Taban:** `origin/main` **`c1b973e2`** — içinde 01'in depo-kesimi geri alma düzeltmesi (`c2a10e88`), 6e'nin `initialQty` düzeltmesi (`edbd3ea0`, undo iki dalı `initialBump`; bekçi §12 üç ayak), 82'nin beyan yapısı (`31844dbc`, `CUT_SPLIT` → `BAGLI_TERS`, `TERS_KODU.ileri` küme), dokuma P3 (`44b34d23`). Bütün sondalar bu tabanda koşuldu; ilk tur (`a54e4d54` + 01 cherry-pick) yalnız ④'te fark verdi ve o fark §6'da yazılı.
 > **Kalemler:** ① `CUT_DISCARD` (ve kapanış `SCRAP` ikizi) · ② `OVERAGE` · ③ `DISPOSITION` (+ K=0 kapısının körlüğü) · ④ `initialQty` etkileşimi · ⑤ beyan yapısı (kalan iş). Çürütme turu (§9) her kalemde en az bir öncülü düzeltti; düzeltilmiş hâl aşağıdadır, ilk yazım silinmedi, "ÇÜRÜDÜ →" ile işaretli.
