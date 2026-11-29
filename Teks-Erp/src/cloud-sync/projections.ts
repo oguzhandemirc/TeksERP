@@ -130,7 +130,7 @@ const SNAPSHOTS: readonly SnapshotProjection[] = [
   {
     // Patron çuval deposu (2026-11-20): panel Çuvallar varsayılan kapsamı (havuz + PLANNED), içerik hayaletsiz.
     name: "cuval-deposu", kind: "ANLIK", source: "cloud-sync/snapshot-sack-depot: sack-search resolveScopeOr + sack-content-totals loadSackContentTotals/PRESENT_ROLL_WHERE",
-    cadence: "SAATLIK", permission: "bulut:sevkiyat:oku", reads: ["sacks", "rolls", "shipments", "customers", "customer_branches", "items", "colors", "quality_grades"],
+    cadence: "SAATLIK", permission: "bulut:sevkiyat:oku", reads: ["sacks", "rolls", "shipments", "customers", "customer_branches", "items", "colors", "quality_grades", "packing_groups"],
   },
   {
     name: "acik-siparis-karsilama", kind: "ANLIK", source: "reports/open-order-coverage.report.service getOpenOrderCoverage",
@@ -232,7 +232,7 @@ export const DELIBERATELY_EXCLUDED: Readonly<Record<string, string>> = {
   roll_status_events: "stok hareket defteri v1 dışı (hacim) — rapor isteğiyle", warehouse_movements: "aynı",
   roll_movements: "aynı", roll_operations: "üretim ayrıntısı", get work_order_events() { return `${TERIM.terbiyeIsEmri.tekilKucuk} hareket defteri v1 dışı`; },
   printed_documents: "belge içeriği", label_templates: "şablon", traveler_card_templates: "şablon",
-  batches: "v2 adayı (parti izleme raporu isteğe bağlı)", packing_groups: "v2 adayı (sevk partisi)",
+  batches: "v2 adayı (parti izleme raporu isteğe bağlı)", packing_groups: "kök projeksiyon değil; çuvalın parti adı/kodu yalnız cuval-deposu anlığına gömülü gider",
   purchase_orders: "v2 adayı (alış siparişi)", purchase_order_lines: "v2 adayı (alış siparişi)",
   goods_receipts: "v2 adayı (mal kabul)", sack_allocations: "sevk karşılama pivotu — sipariş sevkMiktari türetilmiş olarak gider",
   subcontractor_dispatches: "fason — v1'de özet 'fason' bölümü", subcontractor_dispatch_items: "fason — aynı",

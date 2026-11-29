@@ -285,7 +285,7 @@ export const LIST_SORT: Readonly<Record<string, Readonly<Record<string, ListSort
 
 // ---------------------------------------------------------------- görünüm tercihleri (veri tablosu, D7)
 /** `GET|POST /oturum/tercihler/:anahtar` — hesabın KENDİ görünüm tercihi; beyaz listeli anahtar, değer boyut sınırlı JSON. */
-export const VIEW_PREF_KEYS = ["tablo.siparis", "tablo.is-emri", "tablo.sevkiyat", "tablo.cari-kart"] as const;
+export const VIEW_PREF_KEYS = ["tablo.siparis", "tablo.is-emri", "tablo.sevkiyat", "tablo.cari-kart", "tablo.cuval-deposu", "tablo.cuval-toplari", "tablo.sevkiyat-cuvallari"] as const;
 export type ViewPrefKey = (typeof VIEW_PREF_KEYS)[number];
 /** Değerin JSON metni en çok bu kadar bayt (UTF-8); DB CHECK'i iki katıyla son seddir. */
 export const VIEW_PREF_MAX_BYTES = 4096;
@@ -573,6 +573,10 @@ export interface SackDepotRoll {
   readonly kat: string | null;
   readonly kalite: string | null;
   readonly metre: number;
+  /** Etiket müşterisi (sahiplik değil); eski fabrika göndermez. */
+  readonly etiketMusteri?: string | null;
+  /** Etiket çuval carisinden farklı (fabrika karar verir); eski fabrika göndermez. */
+  readonly etiketFarkli?: boolean;
 }
 
 /** `cuval-deposu` birimi (çuval · araba · dökme); `durum` SEVKE_ATANDI = onay bekleyen sevkiyata atanmış. */
@@ -593,6 +597,17 @@ export interface SackDepotUnit {
   /** Fabrika günü `YYYY-MM-DD`. */
   readonly olusturulma: string;
   readonly toplar: readonly SackDepotRoll[];
+  /** Yaş, fabrika takvim günü (anlık anında). Aşağıdaki alanları eski fabrika göndermez. */
+  readonly yasGun?: number;
+  /** Çuvaldaki duran topların ürün adları (ilk görülme sırası). */
+  readonly kumaslar?: readonly string[];
+  /** Sevk partisi yaftası (`PackingGroup`; rezervasyon değil); partisizde null. */
+  readonly partiAdi?: string | null;
+  readonly partiKodu?: string | null;
+  readonly partiDurumu?: "OPEN" | "CLOSED" | null;
+  readonly ambalajNo?: number | null;
+  /** Etiketi çuval carisinden farklı top sayısı. */
+  readonly etiketFarkliTop?: number;
 }
 
 /** Çuval sayıları; `kg` = tartılı birimlerin toplamı (`null` = hiç tartılı yok). */

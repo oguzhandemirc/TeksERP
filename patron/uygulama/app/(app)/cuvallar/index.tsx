@@ -1,5 +1,6 @@
 // Çuval deposu — sevk edilmemiş çuvallar (depoda + onay bekleyen sevkiyata atanmış): özet, müşteri kovaları, çuval
-// listesi; satır çuval ayrıntısına gider. Kaynak anlık `cuval-deposu` (saatlik); sayılar fabrikanın, SALT İZLEME.
+// listesi (geniş ekranda ortak VeriTablosu: kumaş · yaş · sevk partisi · karışık etiket); satır çuval ayrıntısına gider.
+// Kaynak anlık `cuval-deposu` (saatlik); sayılar fabrikanın, SALT İZLEME (rezerv yok; parti yalnız yafta).
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text } from "react-native";
@@ -13,6 +14,9 @@ import { useSnapshot } from "../../../src/ui/pano/useSnapshot";
 import { SectionHeader } from "../../../src/ui/SectionHeader";
 import { Empty } from "../../../src/ui/StateViews";
 import { StatusBadge } from "../../../src/ui/StatusBadge";
+import { CUVAL_DEPOSU_SUTUNLARI } from "../../../src/ui/tablo/cuval-sutunlari";
+import { useTabloTercihi } from "../../../src/ui/tablo/useTabloTercihi";
+import { TabloAraclari, VeriTablosu } from "../../../src/ui/tablo/VeriTablosu";
 import { makeStyles } from "../../../src/ui/theme-context";
 import { space, typography } from "../../../src/ui/tokens";
 
@@ -24,6 +28,8 @@ export default function SackDepot() {
   const remote = useSnapshot("cuval-deposu");
   // Müşteri kovasına dokunmak listeyi o müşteriye süzer (undefined = hepsi; null = müşterisiz).
   const [cari, setCari] = useState<string | null | undefined>(undefined);
+  const tablo = useTabloTercihi("tablo.cuval-deposu", "cuval-deposu", CUVAL_DEPOSU_SUTUNLARI);
+  const open = (id: string) => router.push({ pathname: "/cuvallar/[id]", params: { id } } as never);
   return (
     <Screen title="Çuval deposu" module="sevkiyat" back onRefresh={remote.reload} refreshing={remote.refreshing}>
       <SnapshotGate remote={remote} domain="sevkiyat" variant="list" rows={5} empty={EMPTY} testID="cuval-deposu">
@@ -60,16 +66,28 @@ export default function SackDepot() {
               {v.sacks.length === 0 ? (
                 <Empty text="Depoda çuval yok" domain="sevkiyat" icon={EMPTY_ICON.bekliyor} testID="cuval-yok" />
               ) : (
-                <ListGroup testID="cuval-listesi">
-                  {v.sacks.map((c) => (
-                    <ListRow
-                      key={c.key} title={c.title} value={c.value} lines={c.lines} domain="sevkiyat" icon="cube-outline"
-                      accessory={c.assigned ? <StatusBadge kind="bilgi" label="Sevkiyatta" size="sm" /> : undefined}
-                      onPress={() => router.push({ pathname: "/cuvallar/[id]", params: { id: c.key } } as never)}
-                      testID={`cuval-${c.key}`}
-                    />
-                  ))}
-                </ListGroup>
+                <>
+                  <TabloAraclari sutunlar={CUVAL_DEPOSU_SUTUNLARI} durum={tablo} testID="cuval-tablo" />
+                  <VeriTablosu
+                    sutunlar={CUVAL_DEPOSU_SUTUNLARI}
+                    kayitlar={v.sacks}
+                    durum={tablo}
+                    onPress={(c) => open(c.id)}
+                    testID="cuval-tablo"
+                    kart={(rows) => (
+                      <ListGroup testID="cuval-listesi">
+                        {rows.map((c) => (
+                          <ListRow
+                            key={c.key} title={c.title} value={c.value} lines={c.lines} domain="sevkiyat" icon="cube-outline"
+                            accessory={c.assigned ? <StatusBadge kind="bilgi" label="Sevkiyatta" size="sm" /> : c.karisik ? <StatusBadge kind="uyari" label="Karışık" size="sm" /> : undefined}
+                            onPress={() => open(c.key)}
+                            testID={`cuval-${c.key}`}
+                          />
+                        ))}
+                      </ListGroup>
+                    )}
+                  />
+                </>
               )}
               {v.sinirli ? <Text style={s.note}>Liste en yeni çuvallarla sınırlı; özet eksiksizdir.</Text> : null}
             </>
