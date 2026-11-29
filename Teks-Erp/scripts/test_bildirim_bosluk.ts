@@ -163,7 +163,9 @@ async function bolumV2(): Promise<void> {
     // 2 gün 1 saat sonra → gecikme günü −3 (taban) → "en geç 3 gün içinde" (üst sınır; pencereyle aynı ölçü).
     check("§V2c yaklaşan (3 gün): yalnız 2 gün sonraki fatura (gün = 3, üst sınır); 10 gün sonraki girmez", yak.length === 1 && yakPayload?.belgeSayisi === 1 && yakPayload?.gun === 3, JSON.stringify(yak.map((s) => s.payload)));
     const yasak = /tutar|amount|total|100/i;
-    check("§V2d yükte tutar yok", [...gec, ...yak].every((s) => !Object.entries(s.payload).some(([k, v]) => yasak.test(k) || String(v).includes("100"))));
+    // Tutar (100) yalnız tek başına sayı olarak aranır: damgalı cari adındaki rakamlar ("…1700100…") kararsız kırmızı veriyordu.
+    const tutarDeger = /(^|[^\d])100([.,]0+)?([^\d]|$)/;
+    check("§V2d yükte tutar yok", [...gec, ...yak].every((s) => !Object.entries(s.payload).some(([k, v]) => yasak.test(k) || tutarDeger.test(String(v)))));
     geri();
     geri = overrideDueSourceDeps({ moduleOpen: async () => false });
     check("§V2e modül kapalıyken iki koşul da boş", (await overdueSubjects(now)).length === 0 && (await dueSoonSubjects(now)).length === 0);
