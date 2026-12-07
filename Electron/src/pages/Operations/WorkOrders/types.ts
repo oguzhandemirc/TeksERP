@@ -127,6 +127,8 @@ export interface OrderAllocationSummary {
   basisKind: "INPUT" | "TARGET" | "NONE";
   allocated: number;
   remaining: number | null;
+  /** true = tek siparişe bağlı, elle pay yok → `allocated` sunucuda türetildi (saklanmadı). Eski sunucuda yok. */
+  implicit?: boolean;
 }
 
 export interface OrderLinkAllocationInput {
@@ -151,6 +153,12 @@ export interface WorkOrder {
   /** Liste response'unda — bağlı sipariş satırlarının toplam talep metrajı (m).
    *  Stok üretiminde / siparişe bağlı değilken 0. Çıkan/giren ile sipariş kıyası için. */
   orderedMeters?: number;
+  /** Liste response'unda — yalnız metre birimli bağlı kalemlerin istenen toplamı. Eski backend'de yok. */
+  orderedMeasuredMeters?: number;
+  /** Liste response'unda — yalnız metre birimli bağlı kalemlerin AÇIK (istenen − sevk) toplamı. Eski backend'de yok. */
+  orderedOpenMeters?: number;
+  /** Liste response'unda — metre dışı (kg/adet) bağlı kalem sayısı; yukarıdaki iki sayıya girmez. */
+  orderedUnmeasuredLines?: number;
   /** Liste response'unda (`withMeterSummary=true`) — beyan ↔ ölçülen İE toplamı; partisizde null, eski backend'de yok. */
   meterSummary?: WorkOrderMeterSummary | null;
   /** Liste response'unda — şu an mal tutulan fason istasyon adları (genelde tek;

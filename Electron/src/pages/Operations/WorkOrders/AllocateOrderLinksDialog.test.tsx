@@ -123,4 +123,19 @@ describe("AllocateOrderLinksDialog", () => {
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
     expect(setOrderLinkAllocations).not.toHaveBeenCalled();
   });
+
+  it("tek sipariş + elle pay yok: sunucunun örtük payı yer tutucu ve şeritte; yazınca elle değer geçer", async () => {
+    const allocation = { basis: 1000, basisKind: "INPUT", allocated: 600, remaining: 400, implicit: true };
+    const wo = { ...makeWo(), allocation, orderLinks: [link("a", "SIP-X", "0")] } as unknown as WorkOrder;
+    getById.mockResolvedValue({ success: true, data: wo });
+    renderWithProviders(<AllocateOrderLinksDialog open onOpenChange={() => {}} workOrder={wo} />);
+    const x = await screen.findByLabelText("SIP-X paylaştırılan metre");
+    expect(x).toHaveAttribute("placeholder", "600");
+    const bar = screen.getByTestId("allocation-summary");
+    expect(bar).toHaveTextContent("Paylaştırılan 600 m");
+    expect(bar).toHaveTextContent("tek sipariş — kendiliğinden");
+    await userEvent.setup().type(x, "250");
+    expect(bar).toHaveTextContent("Paylaştırılan 250 m");
+    expect(bar).not.toHaveTextContent("kendiliğinden");
+  });
 });

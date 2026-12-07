@@ -9,6 +9,7 @@
 
 import { workOrderDocSearchWhere, workOrderParameterSearch } from "../helpers/workorder-doc-search.helper";
 import { ACTIVE_ORDER_LINK, withActiveOrderLinks } from "../helpers/order-link.helper";
+import { isActiveLine, lineOpenQty } from "../helpers/order-line-scope.helper";
 import prisma from "../../lib/prisma";
 import { PaginatedResponse, QueryParams } from "../../types/api.types";
 import {
@@ -35,7 +36,7 @@ import {
   RollStatus,
   Prisma,
 } from "@prisma/client";
-import { resolveProducedOutputWhere } from "../helpers/produced-output.helper";
+import { resolveProducedOutputByWorkOrder } from "../helpers/produced-output.helper";
 import { computeWoInput } from "../helpers/coverage.helper";
 import { attachWorkOrderAllocationColumns } from "../helpers/order-allocation-columns.helper";
 import { readWorkOrderLocationFilters, withWorkOrderLocation } from "../helpers/workorder-location.helper";
@@ -392,7 +393,14 @@ export async function withProductionMeters<
     (T & {
       producedMeters: number;
       inputMeters: number;
+      /** ESKİ alan (eski istemci + bulut `siparisMetre`): bağlı kalemlerin `quantity` toplamı, birim AYRIMSIZ. */
       orderedMeters: number;
+      /** Yalnız MT bağlı aktif kalemlerin istenen toplamı. */
+      orderedMeasuredMeters: number;
+      /** Yalnız MT bağlı kalemlerin AÇIK (bakiye) toplamı — `lineOpenQty`. */
+      orderedOpenMeters: number;
+      /** Metre dışı (KG/ADET) bağlı kalem sayısı — yukarıdaki iki sayıya girmez. */
+      orderedUnmeasuredLines: number;
       /** Bağlı siparişlerin DISTINCT müşterileri (bağlanma sırası, ≤5) + toplam; bağsız İE'de top sahipleri — liste "Müşteri" kolonu. */
       customers: { id: string; name: string }[];
       customerCount: number;
@@ -408,47 +416,12 @@ export async function withProductionMeters<
       fasonFirms: { name: string; current: boolean }[];
     })[]
   > {
-    // SİPARİŞ TOPLAMI — WO'ya bağlı sipariş satırlarının talep metrajı (quantity)
-    // toplamı; üretim çıktısını/girişini sipariş talebiyle kıyaslamak için. STOK
-    // üretiminde bağ yok → 0 (frontend "—" gösterir). Pivot PK (workOrderId,...)
-    // lider kolonuyla indeksli, sayfa başına tek sorgu.
-    //
-    // ÖLÇÜM 2026-09-05: bu geçiş `work_order_to_order_lines`ı İKİNCİ kez
-    // okuyordu — liste select'i `orderLinks.orderLineId`i zaten getiriyor.
-    // Bağ satırları bellekten okunur, DB'ye yalnız `order_lines.quantity` turu
-    // kalır (istek başına 2 → 1 sorgu). Satır KÜMESİ birebir aynı: liste
-    // select'inde `orderLinks` üzerinde where/take yok.
-    const orderedByWo = new Map<string, number>();
     const woIds = wos.map((w) => w.id);
     // Müşteri kolonu: açık bağı olmayan İE'nin müşterisi top sahibi — yalnız onlar için TEK sorgu.
     // `orderLinks` hiç gelmediyse (çağıran seçmedi) bugünkü gibi boş kalır; sahip okunmaz.
     const ownerlessWoIds = wos.filter((w) => Array.isArray(w.orderLinks) && w.orderLinks.length === 0).map((w) => w.id);
     const rollOwnersByWo = await loadRollOwnersByWorkOrder(ownerlessWoIds);
-    if (woIds.length > 0) {
-      const preloaded = wos.every((w) => Array.isArray(w.orderLinks));
-      const links = preloaded
-        ? wos.flatMap((w) =>
-            (w.orderLinks ?? []).map((l) => ({ workOrderId: w.id, orderLineId: l.orderLineId }))
-          )
-        : await prisma.workOrderToOrderLine.findMany({
-            where: { workOrderId: { in: woIds }, ...ACTIVE_ORDER_LINK },
-            select: { workOrderId: true, orderLineId: true },
-          });
-      const lineIds = [...new Set(links.map((l) => l.orderLineId))];
-      if (lineIds.length > 0) {
-        const lines = await prisma.orderLine.findMany({
-          where: { id: { in: lineIds } },
-          select: { id: true, quantity: true },
-        });
-        const qtyByLine = new Map(lines.map((l) => [l.id, Number(l.quantity)]));
-        for (const l of links) {
-          orderedByWo.set(
-            l.workOrderId,
-            (orderedByWo.get(l.workOrderId) ?? 0) + (qtyByLine.get(l.orderLineId) ?? 0)
-          );
-        }
-      }
-    }
+    const orderedFields = await loadOrderedMeters(wos);
 
     const stepIds = wos.flatMap((w) => w.steps.map((s) => s.id));
     if (stepIds.length === 0) {
@@ -456,7 +429,7 @@ export async function withProductionMeters<
         ...w,
         producedMeters: 0,
         inputMeters: 0,
-        orderedMeters: orderedByWo.get(w.id) ?? 0,
+        ...orderedFields(w.id),
         currentFasonStations: [],
         fasonFirms: [],
         ...withOwnCustomer(w.customer, resolveWorkOrderCustomers(w.orderLinks, rollOwnersByWo.get(w.id))),
@@ -558,7 +531,9 @@ export async function withProductionMeters<
     //      sessizce sağlam üretim sayardı (schema.prisma QualityGrade notu).
     const buckets = await loadProducedBuckets(prisma);
     const excludedGradeCodes = buckets.fireCodes;
-    const producedSet = await resolveProducedOutputWhere(prisma, stepIds);
+    // ③ İş emri BAŞINA küme (2026-12-07): sayfa tek kümeye verilince komşu iş emrinden kesilen
+    //    re-cut çocuğu düşüyor, sayı sayfa boyuna göre değişiyordu; detay da aynı helper'dan.
+    const producedSet = await resolveProducedOutputByWorkOrder(prisma, wos.map((w) => w.steps.map((s) => s.id)));
     const producedRows = await prisma.roll.groupBy({
       by: ["producedInStepId"],
       where: {
@@ -599,9 +574,77 @@ export async function withProductionMeters<
       ...w,
       producedMeters: w.steps.reduce((sum, st) => sum + (producedByStep.get(st.id) ?? 0), 0),
       inputMeters: Number(inputByWo.get(w.id)?.meters ?? 0),
-      orderedMeters: orderedByWo.get(w.id) ?? 0,
+      ...orderedFields(w.id),
       currentFasonStations: [...(fasonStationsByWo.get(w.id) ?? [])],
       fasonFirms: [...(firmsByWo.get(w.id) ?? new Map())].map(([name, current]) => ({ name, current })),
       ...withOwnCustomer(w.customer, resolveWorkOrderCustomers(w.orderLinks, rollOwnersByWo.get(w.id))),
     }));
   }
+
+/** Liste "Sipariş" alanları — `orderedMeters` eski anlamında; diğer üçü yalnız MT kalemler (bakiye). */
+interface OrderedMeterFields {
+  orderedMeters: number;
+  orderedMeasuredMeters: number;
+  orderedOpenMeters: number;
+  orderedUnmeasuredLines: number;
+}
+
+async function loadOrderedMeters(
+  wos: { id: string; orderLinks?: { orderLineId: string }[] }[],
+): Promise<(woId: string) => OrderedMeterFields> {
+  // SİPARİŞ TOPLAMI — WO'ya bağlı sipariş satırlarının talep metrajı (quantity)
+  // toplamı; üretim çıktısını/girişini sipariş talebiyle kıyaslamak için. STOK
+  // üretiminde bağ yok → 0 (frontend "—" gösterir). Pivot PK (workOrderId,...)
+  // lider kolonuyla indeksli, sayfa başına tek sorgu.
+  //
+  // ÖLÇÜM 2026-09-05: bu geçiş `work_order_to_order_lines`ı İKİNCİ kez
+  // okuyordu — liste select'i `orderLinks.orderLineId`i zaten getiriyor.
+  // Bağ satırları bellekten okunur, DB'ye yalnız `order_lines.quantity` turu
+  // kalır (istek başına 2 → 1 sorgu). Satır KÜMESİ birebir aynı: liste
+  // select'inde `orderLinks` üzerinde where/take yok.
+  const orderedByWo = new Map<string, number>();
+  // 2026-12-07: ana sayı BAKİYE — yalnız MT kalemler, açık tek tanımdan (`lineOpenQty`); `orderedMeters` eski anlamında kalır.
+  const orderedMtByWo = new Map<string, { measured: Prisma.Decimal; open: Prisma.Decimal; unmeasured: number }>();
+  const woIds = wos.map((w) => w.id);
+  if (woIds.length > 0) {
+    const preloaded = wos.every((w) => Array.isArray(w.orderLinks));
+    const links = preloaded
+      ? wos.flatMap((w) =>
+          (w.orderLinks ?? []).map((l) => ({ workOrderId: w.id, orderLineId: l.orderLineId }))
+        )
+      : await prisma.workOrderToOrderLine.findMany({
+          where: { workOrderId: { in: woIds }, ...ACTIVE_ORDER_LINK },
+          select: { workOrderId: true, orderLineId: true },
+        });
+    const lineIds = [...new Set(links.map((l) => l.orderLineId))];
+    if (lineIds.length > 0) {
+      const lines = await prisma.orderLine.findMany({
+        where: { id: { in: lineIds } },
+        select: { id: true, quantity: true, shippedQty: true, unit: true, cancelledAt: true },
+      });
+      const lineById = new Map(lines.map((l) => [l.id, l]));
+      for (const l of links) {
+        const line = lineById.get(l.orderLineId);
+        orderedByWo.set(l.workOrderId, (orderedByWo.get(l.workOrderId) ?? 0) + (line ? Number(line.quantity) : 0));
+        if (!line) continue;
+        const acc = orderedMtByWo.get(l.workOrderId) ?? { measured: new Prisma.Decimal(0), open: new Prisma.Decimal(0), unmeasured: 0 };
+        const open = lineOpenQty(line);
+        if (open === null) acc.unmeasured++;
+        else if (isActiveLine(line)) {
+          acc.measured = acc.measured.plus(line.quantity);
+          acc.open = acc.open.plus(open);
+        }
+        orderedMtByWo.set(l.workOrderId, acc);
+      }
+    }
+  }
+  return (woId: string): OrderedMeterFields => {
+    const m = orderedMtByWo.get(woId);
+    return {
+      orderedMeters: orderedByWo.get(woId) ?? 0,
+      orderedMeasuredMeters: m ? Number(m.measured) : 0,
+      orderedOpenMeters: m ? Number(m.open) : 0,
+      orderedUnmeasuredLines: m?.unmeasured ?? 0,
+    };
+  };
+}
