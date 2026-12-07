@@ -24,7 +24,7 @@ import { customerService } from "@/pages/Customers/service";
 import { useOpenTarget } from "@/components/layout/tabs/use-tab-target";
 import { useTabsStore } from "@/store/tabs";
 import { workOrderColumns } from "./columns";
-import { ALLOCATION_COLUMN_ID } from "./allocation-column";
+import { WO_LEGACY_HIDDEN_COLUMNS } from "./allocation-column";
 import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
@@ -108,10 +108,9 @@ export function WorkOrdersPage() {
     defaultPageSize: 50,
     forceFilters,
     persistFilters: PERSIST,
-    initialVisibility: {
-      targetQuantity: targetQuantityEnabled,
-      [ALLOCATION_COLUMN_ID]: false,
-    },
+    initialVisibility: { targetQuantity: targetQuantityEnabled },
+    // "Planlanan pay" önce varsayılan kapalıydı; artık açık — eski saklı `false` bir kez düşer.
+    legacyHiddenDefaults: WO_LEGACY_HIDDEN_COLUMNS,
   });
 
   // "Şu an hangi fasonda" bileşen içinde kurulur: TERIM okuma anında çözülür (modül düzeyinde

@@ -269,7 +269,9 @@ export async function repairShipmentAllocation(this: ShippingServiceThis, shipme
       throw AppError.conflict("Sevkiyata bağlı sipariş yok — onarılacak defter yok");
     }
     const oncesi = await this.olcTahsis(shipmentId);
-    await this.setShipmentOrders(shipmentId, sh.orders.map((o) => o.orderId), userId);
+    // Okunan küme `expectedOrderIds` olarak da gider: arada bağ değiştiyse onarım onu bayat kümeyle geri çevirmesin (409).
+    const currentOrderIds = sh.orders.map((o) => o.orderId);
+    await this.setShipmentOrders(shipmentId, currentOrderIds, userId, { expectedOrderIds: currentOrderIds });
     const sonrasi = await this.olcTahsis(shipmentId);
     const kazanc = Math.round((sonrasi - oncesi) * 1000) / 1000;
     await AuditService.log({

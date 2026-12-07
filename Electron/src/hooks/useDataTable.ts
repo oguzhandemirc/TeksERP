@@ -49,6 +49,9 @@ interface Options<T> {
   enableSelection?: boolean | ((row: Row<T>) => boolean);
   /** Varsayılan sütun görünürlük durumları. */
   initialVisibility?: VisibilityState;
+  /** Varsayılanı KAPALIDAN AÇIĞA çevrilmiş sütunlar: eski (işaretsiz) saklı kayıttaki `false`ları eski
+   *  varsayılanın kopyasıdır, yok sayılır (`lib/table-visibility`). */
+  legacyHiddenDefaults?: readonly string[];
   /** false → sorgu çalışmaz (fetch atmaz). Tablo boş kalır. Default true.
    *  Kullanım: hook üst bileşende çağrılıp tablo kimi sekmelerde hiç
    *  gösterilmiyorsa (ör. Envanter KANBAN sekmesi) gereksiz fetch'i keser. */
@@ -78,6 +81,7 @@ export function useDataTable<T>({
   defaultSortOrder,
   enableSelection = true,
   initialVisibility,
+  legacyHiddenDefaults,
   enabled = true,
   persistFilters,
 }: Options<T>) {
@@ -108,7 +112,7 @@ export function useDataTable<T>({
 
   // Sütun sırası + görünürlüğü + genişliği — kullanıcı tercihinde (tablo anahtarı = queryKey).
   const { columnOrder, columnVisibility, columnSizing, onColumnOrderChange, onColumnVisibilityChange, onColumnSizingChange } =
-    useTablePrefs(queryKey, initialVisibility, columns);
+    useTablePrefs(queryKey, initialVisibility, columns, legacyHiddenDefaults);
 
   // ⚠️ TAZE URL — LOAD-BEARING (2026-09-06). Effect'in bağımlılığı yalnız [search]
   // olduğu için kapanışındaki `searchParams` MOUNT anındaki değerde DONAR. Zamanlayıcı

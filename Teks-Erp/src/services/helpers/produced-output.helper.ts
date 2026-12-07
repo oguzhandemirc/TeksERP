@@ -90,13 +90,32 @@ export async function resolveProducedOutputWhere(
   db: RollReader,
   stepIds: string[],
 ): Promise<Prisma.RollWhereInput> {
+  return resolveProducedOutputByWorkOrder(db, [stepIds]);
+}
+
+/**
+ * Birden çok iş emrinin çıktı kümelerinin BİRLEŞİMİ — her grup BİR iş emrinin adımlarıdır.
+ * a) dışlaması çocuğun KENDİ iş emri grubuna göre yapılır: liste sayfasındaki bütün adımlar
+ * tek kümeye verilirse ebeveyni aynı sayfadaki BAŞKA iş emrinde doğmuş re-cut çocuğu düşer
+ * ve iş emrinin çıkanı sayfa boyuna göre değişir (Adnan 2026-12-04). Tek grup = tanımın kendisi.
+ */
+export async function resolveProducedOutputByWorkOrder(
+  db: RollReader,
+  stepGroups: readonly (readonly string[])[],
+): Promise<Prisma.RollWhereInput> {
+  const groupOfStep = new Map<string, ReadonlySet<string>>();
+  for (const g of stepGroups) {
+    const set = new Set(g);
+    for (const s of g) groupOfStep.set(s, set);
+  }
+  const stepIds = [...groupOfStep.keys()];
   if (stepIds.length === 0) return { id: { in: [] } };
   const candidates = await db.roll.findMany({
     where: {
       producedInStepId: { in: stepIds },
       OR: [{ entrySource: RollEntrySource.TAMBUR_SPLIT }, FINALIZED_OUTPUT_BRANCH],
     },
-    select: { id: true, entrySource: true, parentRollId: true },
+    select: { id: true, entrySource: true, parentRollId: true, producedInStepId: true },
   });
   const parentIds = [
     ...new Set(
@@ -112,15 +131,14 @@ export async function resolveProducedOutputWhere(
           where: { id: { in: parentIds } },
           select: { id: true, entrySource: true, producedInStepId: true },
         });
-  const stepSet = new Set(stepIds);
-  const excludedParent = new Set(parents.filter((p) => isSameWoSplitParent(p, stepSet)).map((p) => p.id));
+  const parentById = new Map(parents.map((p) => [p.id, p]));
   const ids = candidates
-    .filter(
-      (c) =>
-        c.entrySource !== RollEntrySource.TAMBUR_SPLIT ||
-        c.parentRollId === null ||
-        !excludedParent.has(c.parentRollId),
-    )
+    .filter((c) => {
+      if (c.entrySource !== RollEntrySource.TAMBUR_SPLIT || c.parentRollId === null) return true;
+      const parent = parentById.get(c.parentRollId);
+      const ownGroup = c.producedInStepId ? groupOfStep.get(c.producedInStepId) : undefined;
+      return !(parent && ownGroup && isSameWoSplitParent(parent, ownGroup));
+    })
     .map((c) => c.id);
   return { id: { in: ids } };
 }

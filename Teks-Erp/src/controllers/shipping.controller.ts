@@ -195,6 +195,9 @@ export const createShipmentSchema = z.object({
 const shipmentOrdersSchema = z.object({
   // Boş dizi MEŞRU: "sipariş bağını kaldır".
   orderIds: z.array(z.string().uuid("Geçersiz sipariş ID")).max(50),
+  // Opsiyonel: istemcinin gördüğü MEVCUT küme; kilit altındaki küme farklıysa 409
+  // `SHIPMENT_ORDERS_CHANGED`. Göndermeyen (eski) istemci bugünkü davranışı görür.
+  expectedOrderIds: z.array(z.string().uuid("Geçersiz sipariş ID")).max(50).optional(),
 });
 // HIZLI SEVK — çuval YOK, doğrudan top listesi. Barkod İSTEMEZ (rollIds):
 // etiket basmayan kullanıcı birinci sınıf. 500 tavanı createShipment ile aynı
@@ -652,7 +655,9 @@ export class ShippingController {
   setShipmentOrders = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = shipmentOrdersSchema.parse(req.body);
-      const result = await this.service.setShipmentOrders(req.params.id as string, body.orderIds, req.user?.userId);
+      const result = await this.service.setShipmentOrders(req.params.id as string, body.orderIds, req.user?.userId, {
+        expectedOrderIds: body.expectedOrderIds,
+      });
       res.json(result);
     } catch (e) { next(e); }
   };

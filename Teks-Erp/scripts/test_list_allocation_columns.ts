@@ -13,11 +13,17 @@
 //  §5 Tolerans pay TAVANINI gevşetmez: %5'te bile tavan +%3 → 400 ALLOCATION_OVER_BASIS
 //  §6 Kaynak kapısı: sipariş listesi ekleyiciyi çağırır, İE listesi `withAllocation` OPT-IN;
 //     helper'lar tolerans okuyucusunu yalnız ekleyicide çağırır (assert yolunda YOK)
+//  §7 Örtük tek sipariş payı (2026-12-07): min(tavan, kalem); saklanmaz; tavan kapısı saklananı
+//     sayar; elle pay/çok bağ/KG/iptal İE'de yok; sipariş yüzü etkin payı sayar
+//  §8 İE listesi açık metre: `orderedOpenMeters`/`orderedMeasuredMeters`/`orderedUnmeasuredLines`
 //
 // NEGATİF SONDALAR (2026-11-29, elle bozulup koşuldu, geri alındı):
 //  S1 `COUNTED_ORDER_ALLOCATION_LINK`ten `workOrder` koşulu silindi → §2c/§2d kırmızı.
 //  S2 `allocationStateOf`ta `band` 0'a sabitlendi → §1b ve §4b kırmızı.
 //  S3 `assertAllocationWithinBasisTx` içinde `basis` toleransla büyütüldü → §5 kırmızı.
+//  (2026-12-07) N1 örtük pay kalemle kırpılmadı → §7a/§7c · N2 özet örtüğü yok saydı → §7a/§7f ·
+//  N3 `lineOpenQty` aşırı sevki kırpmadı → §8a · N4 iptal İE süzgeci silindi → §7j ·
+//  N5 sipariş yüzü saklananı saydı → §7c kırmızı.
 // =============================================================================
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -28,7 +34,8 @@ import { SETTING_KEYS } from "../src/services/system-setting/keys";
 import { systemSettingService } from "../src/services/system-setting.service";
 import { workOrderLinkService } from "../src/services/workorder-link.service";
 import { setOrderLinkAllocations } from "../src/services/workorder-allocation.service";
-import { summarizeAllocation } from "../src/services/helpers/order-link-allocation.helper";
+import { assertAllocationWithinBasisTx, summarizeAllocation } from "../src/services/helpers/order-link-allocation.helper";
+import { WorkOrderService } from "../src/services/workorder.service";
 import { allocationStateOf } from "../src/services/helpers/order-allocation-summary.helper";
 import {
   attachOrderAllocationColumns,
@@ -176,6 +183,77 @@ async function main(): Promise<void> {
   await systemSettingService.setFeatureFlags({ orderDeliveryTolerancePct: null }, actor);
   const flags1 = await systemSettingService.getFeatureFlags();
   check("§4d null → varsayılana (0) döner", flags1.data?.orderDeliveryTolerancePct === 0, String(flags1.data?.orderDeliveryTolerancePct));
+
+  await implicitChecks(actor);
+  await openBalanceChecks(actor);
+}
+
+async function woRow(id: string) {
+  return (await attachWorkOrderAllocationColumns([{ id }]))[0]!;
+}
+
+async function implicitChecks(actor: string): Promise<void> {
+  section("§7 Örtük tek sipariş payı (türetilir, saklanmaz)");
+  // C: 800 MT; İE3 hedef 1000 → pay 800'de kırpılır (fazla 200 stok). D: 900 MT; İE4 hedef 500 → pay 500.
+  const C = await mkOrder([{ quantity: 800 }]);
+  const wo3 = await mkWo(1000);
+  await workOrderLinkService.linkOrderLines(wo3, [C.lineIds[0]!], actor);
+  const r3 = await woRow(wo3);
+  check("§7a tek bağ + elle pay yok → 800 / 1000, implicit, durum FULL (fazlası stok)",
+    r3.allocation?.allocated === 800 && r3.allocation.implicit === true && r3.allocationState === "FULL", JSON.stringify(r3));
+  check("§7b detay özeti = liste özeti", JSON.stringify(await summarizeAllocation(prisma, wo3)) === JSON.stringify(r3.allocation));
+  const rc = await orderRow(C.id);
+  check("§7c sipariş satırı örtük payı sayar → 800 / 800", rc.allocatedMeters === 800 && rc.measuredMeters === 800, JSON.stringify(rc));
+  const stored = await prisma.workOrderToOrderLine.findFirst({ where: { workOrderId: wo3, orderLineId: C.lineIds[0]! }, select: { allocatedQty: true } });
+  check("§7d DB'ye yazılmaz: saklanan allocatedQty 0", stored != null && Number(stored.allocatedQty) === 0, String(stored?.allocatedQty));
+  const gate = await prisma.$transaction((tx) => assertAllocationWithinBasisTx(tx, wo3));
+  check("§7e tavan kapısı yalnız saklananı sayar → 0, implicit false", gate.allocated === 0 && gate.implicit === false, JSON.stringify(gate));
+
+  const D = await mkOrder([{ quantity: 900 }]);
+  const wo4 = await mkWo(500);
+  await workOrderLinkService.linkOrderLines(wo4, [D.lineIds[0]!], actor);
+  const r4 = await woRow(wo4);
+  check("§7f tavan < sipariş → pay = tavan 500", r4.allocation?.allocated === 500 && r4.allocation.implicit === true, JSON.stringify(r4.allocation));
+
+  await setOrderLinkAllocations(wo3, [{ orderLineId: C.lineIds[0]!, allocatedQty: 200 }], actor);
+  const r3b = await woRow(wo3);
+  check("§7g elle pay yazılınca örtük düşer → 200, implicit false, SHORT",
+    r3b.allocation?.allocated === 200 && r3b.allocation.implicit === false && r3b.allocationState === "SHORT", JSON.stringify(r3b));
+
+  const E = await mkOrder([{ quantity: 600 }, { quantity: 400 }]);
+  const wo5 = await mkWo(800);
+  await workOrderLinkService.linkOrderLines(wo5, E.lineIds, actor);
+  const r5 = await woRow(wo5);
+  check("§7h iki bağ, elle pay yok → örtük YOK (0)", r5.allocation?.allocated === 0 && r5.allocation.implicit === false, JSON.stringify(r5.allocation));
+
+  const K = await mkOrder([{ quantity: 70, unit: "KG" }]);
+  const wo6 = await mkWo(300);
+  await workOrderLinkService.linkOrderLines(wo6, [K.lineIds[0]!], actor);
+  const r6 = await woRow(wo6);
+  check("§7i KG kalem → örtük YOK", r6.allocation?.allocated === 0 && r6.allocation.implicit === false, JSON.stringify(r6.allocation));
+
+  await prisma.workOrder.update({ where: { id: wo4 }, data: { status: "CANCELLED" } });
+  const r4b = await woRow(wo4);
+  const rd = await orderRow(D.id);
+  check("§7j iptal İE'ye örtük pay türetilmez (İE ve sipariş yüzü)", r4b.allocation?.implicit === false && rd.allocatedMeters === 0, `${JSON.stringify(r4b.allocation)} ${JSON.stringify(rd)}`);
+}
+
+async function openBalanceChecks(actor: string): Promise<void> {
+  section("§8 İE listesi açık sipariş metresi");
+  // 1000 MT (350 sevk) + 200 MT (300 sevk, aşırı) + 50 KG + 100 MT (sonra iptal).
+  const G = await mkOrder([{ quantity: 1000 }, { quantity: 200 }, { quantity: 100 }, { quantity: 50, unit: "KG" }]);
+  const [g1000, g200, g100, gKg] = G.lineIds;
+  const wo7 = await mkWo(1500);
+  await workOrderLinkService.linkOrderLines(wo7, [g1000!, g200!, g100!, gKg!], actor);
+  await prisma.orderLine.update({ where: { id: g1000! }, data: { shippedQty: new Prisma.Decimal(350) } });
+  await prisma.orderLine.update({ where: { id: g200! }, data: { shippedQty: new Prisma.Decimal(300) } });
+  await prisma.orderLine.update({ where: { id: g100! }, data: { cancelledAt: new Date() } });
+  const [row] = await new WorkOrderService().withProductionMeters([{ id: wo7, steps: [] }]);
+  check("§8a açık = 650 (aşırı sevk 0, iptal kalem yok), istenen MT = 1200, metre dışı kalem 1",
+    row!.orderedOpenMeters === 650 && row!.orderedMeasuredMeters === 1200 && row!.orderedUnmeasuredLines === 1, JSON.stringify(row));
+  check("§8b eski `orderedMeters` anlamını korur (birim ayrımsız Σ = 1350)", row!.orderedMeters === 1350, String(row!.orderedMeters));
+  const src = readFileSync(join(__dirname, "..", "src", "services", "workorder", "list.ts"), "utf8");
+  check("§8c liste açığı tek tanımdan (`lineOpenQty`) okur", /lineOpenQty\(/.test(src));
 }
 
 async function cleanup(): Promise<void> {

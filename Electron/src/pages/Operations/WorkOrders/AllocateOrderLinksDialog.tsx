@@ -16,7 +16,10 @@ import {
   buildAllocations,
   canShowAllocate,
   fmtM,
+  IMPLICIT_NOTE,
+  implicitAllocationOf,
   isAllocatableUnit,
+  parseAllocationInput,
   previewAllocation,
   qtyToInputText,
 } from "./order-allocation";
@@ -64,7 +67,12 @@ export function AllocateOrderLinksDialog({
   }, [open, links]);
 
   const allocations = buildAllocations(links, qty);
-  const preview = previewAllocation(wo.allocation, (allocations ?? []).map((a) => a.allocatedQty));
+  // Tek sipariş + elle pay yok: sunucu payı kendiliğinden sayar. Kutu boş kaldıkça önizleme o değeri
+  // gösterir; kullanıcı yazarsa elle değer geçerli olur (kaydedilen yalnız elle yazılandır).
+  const implicit = implicitAllocationOf({ allocation: wo.allocation, orderLinks: links });
+  const implicitActive = implicit != null && parseAllocationInput(qty[implicit.orderLineId] ?? "") === 0;
+  const entered = (allocations ?? []).map((a) => (implicitActive && a.orderLineId === implicit?.orderLineId ? implicit.qty : a.allocatedQty));
+  const preview = previewAllocation(wo.allocation, entered);
 
   const mutation = useMutation({
     mutationFn: (body: OrderLinkAllocationInput[]) => workOrderPlanningService.setOrderLinkAllocations(workOrder.id, body),
@@ -102,11 +110,11 @@ export function AllocateOrderLinksDialog({
               <Loader2 className="h-4 w-4 animate-spin" /> Yükleniyor…
             </div>
           ) : (
-            <AllocateLinksTable links={links} qty={qty} onQty={(id, v) => setQty((p) => ({ ...p, [id]: v }))} />
+            <AllocateLinksTable links={links} qty={qty} implicit={implicit} onQty={(id, v) => setQty((p) => ({ ...p, [id]: v }))} />
           )}
         </div>
 
-        <AllocationSummaryBar preview={preview} />
+        <AllocationSummaryBar preview={preview} allocatedNote={implicitActive ? IMPLICIT_NOTE : undefined} />
         {error && <Callout tone="danger">{error}</Callout>}
 
         <DialogFooter>
@@ -129,9 +137,11 @@ export function AllocateOrderLinksDialog({
 function AllocateLinksTable({
   links,
   qty,
+  implicit,
   onQty,
 }: {
   links: Links;
+  implicit: { orderLineId: string; qty: number } | null;
   qty: Readonly<Record<string, string>>;
   onQty: (orderLineId: string, v: string) => void;
 }) {
@@ -175,6 +185,7 @@ function AllocateLinksTable({
                     label={`${orderNo} paylaştırılan metre`}
                     value={qty[l.orderLineId] ?? ""}
                     onChange={(v) => onQty(l.orderLineId, v)}
+                    placeholder={implicit?.orderLineId === l.orderLineId ? fmtM(implicit.qty) : undefined}
                   />
                 ) : (
                   <div className="text-right text-[11px] text-muted-foreground">metre dışı</div>
