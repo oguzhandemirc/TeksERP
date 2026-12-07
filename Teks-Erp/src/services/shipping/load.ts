@@ -35,6 +35,7 @@ import { ambiguousCustomerCodeError, matchExtras, resolveRollByScanCode } from "
 import { normalizeScanCode } from "../../utils/code-format";
 import { matchesSeries, resolveSeriesFormat } from "../number-series.service";
 import {
+  lockShipmentForOrderLinkTx,
   touchShipmentPlannedTx,
 } from "../helpers/shipment-locks.helper";
 import {
@@ -98,7 +99,13 @@ function looseUnitReplay(ident: { shipmentId: string; kind: LoadUnitKind; label:
   });
 }
 
-export async function setShipmentOrders(this: ShippingServiceThis, shipmentId: string, orderIdsIn: string[], userId?: string): Promise<ApiResponse<unknown>> {
+export async function setShipmentOrders(
+    this: ShippingServiceThis,
+    shipmentId: string,
+    orderIdsIn: string[],
+    opts: { userId?: string; expectedOrderIds?: string[] } = {},
+  ): Promise<ApiResponse<unknown>> {
+    const userId = opts.userId;
     const orderIds = [...new Set(orderIdsIn)];
     const shipment = await prisma.shipment.findUnique({
       where: { id: shipmentId },
@@ -116,11 +123,15 @@ export async function setShipmentOrders(this: ShippingServiceThis, shipmentId: s
     const branchId = shipment.branchId ?? null;
     await this.assertOrdersBelong(orderIds, shipment.customerId, branchId);
 
-    const dispatched = shipment.status === ShipmentStatus.DISPATCHED;
+    let dispatched = shipment.status === ShipmentStatus.DISPATCHED;
     let izSet: AllocationAuditTrail | null = null;
     await prisma.$transaction(async (tx) => {
-      const eski = await tx.shipmentOrder.findMany({ where: { shipmentId }, select: { orderId: true } });
-      const etkilenen = [...new Set([...eski.map((o) => o.orderId), ...orderIds])];
+      // ⓪ TX'İN İLK İFADESİ: 8023 kilidi → sevkiyat claim'i → taze durum + eski küme kilit altında.
+      const locked = await lockShipmentForOrderLinkTx(tx, shipmentId, {
+        customerId: shipment.customerId, branchId, expectedOrderIds: opts.expectedOrderIds,
+      });
+      dispatched = locked.dispatched;
+      const etkilenen = [...new Set([...locked.oldOrderIds, ...orderIds])];
 
       // ① Bu sevkiyatın tahsislerini DAMGALA (silme yok, K2) ve defteri onsuz yeniden hesapla.
       await clearShipmentAllocationsTx(tx, shipmentId, userId);

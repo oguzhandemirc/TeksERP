@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -14,6 +14,8 @@ interface Props {
   isPending?: boolean;
   /** Onay butonunu pasifleştir (ör. ön-koşul sağlanmadı) — iptal hâlâ çalışır. */
   confirmDisabled?: boolean;
+  /** Opsiyonel gövde — yıkıcı onayda etkilenen kayıtların listesi (kaydırılabilir kapta çizilir). */
+  children?: ReactNode;
 }
 
 /**
@@ -38,6 +40,7 @@ export function ConfirmDialog({
   onConfirm,
   isPending,
   confirmDisabled,
+  children,
 }: Props) {
   const [locked, setLocked] = useState(false);
   const unlockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -78,6 +81,7 @@ export function ConfirmDialog({
             <DialogDescription className="whitespace-pre-line">{description}</DialogDescription>
           )}
         </DialogHeader>
+        {children && <div className="max-h-72 overflow-y-auto">{children}</div>}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             {cancelLabel}

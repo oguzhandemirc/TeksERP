@@ -846,9 +846,13 @@ router.get("/shipments/:id", verifyToken, READ, controller.getShipment);
  *             type: object
  *             properties:
  *               orderIds: { type: array, items: { type: string, format: uuid } }
+ *               expectedOrderIds:
+ *                 type: array
+ *                 items: { type: string, format: uuid }
+ *                 description: Opsiyonel — istemcinin gördüğü mevcut küme; sunucudaki küme farklıysa 409 SHIPMENT_ORDERS_CHANGED.
  *     responses:
  *       200: { description: Sipariş bağı güncellendi }
- *       409: { description: İptal edilmiş sevkiyat ya da sipariş }
+ *       409: { description: İptal edilmiş sevkiyat ya da sipariş · küme bu arada değişti (SHIPMENT_ORDERS_CHANGED) }
  */
 router.post("/shipments/:id/orders", verifyToken, WRITE, controller.setShipmentOrders);
 router.post("/shipments/:id/add-sacks", verifyToken, WRITE, controller.addSacksToShipment);
