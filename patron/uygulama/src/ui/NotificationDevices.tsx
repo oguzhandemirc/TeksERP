@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, Text, View } from "react-native";
 import type { Device, TestNotificationResult } from "../api/wire";
 import { formatAgo } from "../lib/format";
-import { devicePlatform, NOTIFICATION_SKIP, notificationKind } from "../lib/labels/diger";
+import { devicePlatform, notificationKind } from "../lib/labels/diger";
 import { safeRoute } from "../lib/notification-form";
 import { permissionView, readPermission, type PermissionState } from "../push/permission";
 import { bulutPushHatirlaGizli } from "../push/bulut-push";
@@ -174,10 +174,10 @@ export function NotificationHistory() {
           {items.map((n) => {
             const route = safeRoute(n.rota);
             const look = notificationKind(n.tur);
-            const why = n.atlamaNedeni ? NOTIFICATION_SKIP[n.atlamaNedeni] ?? n.atlamaNedeni : null;
+            // Teslim durumu (Gönderildi/Atlandı) ve atlama nedeni patron için teknik iz — satırda gösterilmez (Adnan 2026-12-04).
             return (
-              <BildirimSatiri key={n.id} look={look} title={n.baslik} body={n.metin} badge={<StatusBadge value={n.durum} size="sm" />}
-                time={why ? `${formatAgo(n.olusturulma)} · ${why}` : formatAgo(n.olusturulma)}
+              <BildirimSatiri key={n.id} look={look} title={n.baslik} body={n.metin} badge={null}
+                time={formatAgo(n.olusturulma)}
                 onPress={route ? () => router.push(route as never) : undefined} chevron={route !== null} accessibilityRole="link" />
             );
           })}

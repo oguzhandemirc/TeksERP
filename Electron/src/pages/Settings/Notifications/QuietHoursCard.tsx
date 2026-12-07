@@ -102,6 +102,7 @@ export function QuietHoursCard({ deger, onChange }: { deger: NotificationUserSet
           <label className="inline-flex items-center gap-2 text-sm">
             <Switch checked={deger.ses} aria-label="Bildirim sesi" onCheckedChange={(v) => set({ ses: v })} />
             Ses
+            <span className="text-xs text-muted-foreground">tablet ve panel (masaüstü kanalı açık türlerde)</span>
           </label>
         </div>
       </CardContent>

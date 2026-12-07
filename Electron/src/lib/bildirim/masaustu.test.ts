@@ -1,9 +1,11 @@
 // Masaüstü bildirimi çekirdeği (plan §6.7): ilk okuma taban (fırtına yok) · yeni satır TEK OS bildirimi ·
 // aynı satır ikinci kez bildirilmez · pencere öndeyse tost · seçilmemiş tür / ALARM / okunmuş bildirilmez ·
 // köprü yok (web) ya da seçim boş → liste hiç çekilmez · rozet zil durumundan (bayrak kapalı → null).
+// Baloncuk + ses (2026-12-07): önde → baloncuk (açıkken her tür), arkada → yalnız seçili türde OS; ses `sesliMasaustu` + 3 sn.
+// NEGATİF SONDA (2026-12-07, geri alındı): ses koşulundan `sesliMasaustu` kaldırıldı + öndeyken yalnız seçili tür → 3 ❌.
 import { describe, expect, it, vi } from "vitest";
 import type { BildirimDesktopApi } from "@shared/ipc-contract";
-import { createDesktopNotifier, desktopTextOf, pickFreshRows, rozetIstegi } from "./masaustu";
+import { bubblesEnabled, createDesktopNotifier, desktopTextOf, NOTICE_SOUND_GAP_MS, pickFreshRows, rozetIstegi } from "./masaustu";
 import type { NotificationItem } from "./types";
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -18,12 +20,14 @@ function item(n: number, over: Partial<NotificationItem> = {}): NotificationItem
 
 function kur(sonuc: Awaited<ReturnType<BildirimDesktopApi["notify"]>> = { shown: true }, bridgeVar = true) {
   let satirlar: NotificationItem[] = [];
+  const g = { onde: false, saat: 1_000_000 };
   const notify = vi.fn(async (_req: unknown) => sonuc);
   const bridge = bridgeVar ? ({ notify, rozet: vi.fn(), onOpen: vi.fn() } as unknown as BildirimDesktopApi) : null;
-  const liste = vi.fn(async () => satirlar);
+  const liste = vi.fn(async (_t: readonly string[] | null) => satirlar);
   const tost = vi.fn();
-  const n = createDesktopNotifier({ bridge, liste, tost });
-  return { n, notify, liste, tost, set: (x: NotificationItem[]) => void (satirlar = x) };
+  const ses = vi.fn();
+  const n = createDesktopNotifier({ bridge, liste, tost, ses, onde: () => g.onde, simdi: () => g.saat });
+  return { n, notify, liste, tost, ses, g, set: (x: NotificationItem[]) => void (satirlar = x) };
 }
 
 describe("createDesktopNotifier", () => {
@@ -103,6 +107,108 @@ describe("createDesktopNotifier", () => {
     await expect(k.n.kontrol()).resolves.toBeUndefined();
     await k.n.kontrol();
     expect(k.liste).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("baloncuk + ses (2026-12-07)", () => {
+  const SIP = "siparis.patron-siparisi";
+  const YEDEK = "sistem.yedek-basarisiz";
+
+  it("⭐ baloncuk açık + pencere önde: seçilmemiş tür dahil her yeni satır baloncuk; OS bildirimi yok; liste süzgeçsiz", async () => {
+    const k = kur();
+    k.g.onde = true;
+    k.n.baloncukAyarla(true);
+    await k.n.kontrol();
+    expect(k.liste).toHaveBeenLastCalledWith(null);
+    k.set([item(1, { tur: YEDEK }), item(2)]);
+    await k.n.kontrol();
+    expect(k.tost).toHaveBeenCalledTimes(1);
+    expect(k.tost).toHaveBeenCalledWith(expect.objectContaining({ id: ID(2) }), 1);
+    expect(k.notify).not.toHaveBeenCalled();
+    await k.n.kontrol();
+    expect(k.tost).toHaveBeenCalledTimes(1);
+  });
+
+  it("⭐ baloncuk açık + pencere arkada: OS bildirimi yalnız masaüstü seçili türde; seçilmemiş tür sessizce görüldü sayılır", async () => {
+    const k = kur();
+    k.n.turleriAyarla([SIP]);
+    k.n.baloncukAyarla(true);
+    await k.n.kontrol();
+    k.set([item(3, { tur: YEDEK })]);
+    await k.n.kontrol();
+    expect(k.notify).not.toHaveBeenCalled();
+    k.set([item(4), item(3, { tur: YEDEK })]);
+    await k.n.kontrol();
+    expect(k.notify).toHaveBeenCalledTimes(1);
+    expect(k.notify.mock.calls[0]![0]).toMatchObject({ bildirimId: ID(4) });
+    expect(k.tost).not.toHaveBeenCalled();
+  });
+
+  it("baloncuk kapalı + önde: yalnız masaüstü seçili türde baloncuk (bugünkü tost davranışı)", async () => {
+    const k = kur();
+    k.g.onde = true;
+    k.n.turleriAyarla([SIP]);
+    await k.n.kontrol();
+    expect(k.liste).toHaveBeenLastCalledWith([SIP]);
+    k.set([item(5)]);
+    await k.n.kontrol();
+    expect(k.tost).toHaveBeenCalledWith(expect.objectContaining({ id: ID(5) }), 0);
+  });
+});
+
+describe("bildirim sesi (2026-12-07)", () => {
+  const SIP = "siparis.patron-siparisi";
+
+  it("⭐ ses yalnız gösterilen partide `sesliMasaustu` satırı varken; art arda 3 sn içinde ikinci kez çalmaz", async () => {
+    const k = kur();
+    k.g.onde = true;
+    k.n.baloncukAyarla(true);
+    await k.n.kontrol();
+    k.set([item(6)]);
+    await k.n.kontrol();
+    expect(k.tost).toHaveBeenCalledTimes(1);
+    expect(k.ses).not.toHaveBeenCalled();
+    k.set([item(7, { sesliMasaustu: true })]);
+    await k.n.kontrol();
+    expect(k.ses).toHaveBeenCalledTimes(1);
+    k.g.saat += 1_000;
+    k.set([item(8, { sesliMasaustu: true })]);
+    await k.n.kontrol();
+    expect(k.ses).toHaveBeenCalledTimes(1);
+    k.g.saat += NOTICE_SOUND_GAP_MS;
+    k.set([item(9, { sesliMasaustu: true })]);
+    await k.n.kontrol();
+    expect(k.ses).toHaveBeenCalledTimes(2);
+  });
+
+  it("OS bildirimi çıkınca da ses (Electron bildirimi sessiz, sesi renderer çalar); ilk okuma sessiz", async () => {
+    const k = kur();
+    k.n.turleriAyarla([SIP]);
+    k.set([item(10, { sesliMasaustu: true })]);
+    await k.n.kontrol();
+    expect(k.ses).not.toHaveBeenCalled();
+    k.set([item(11, { sesliMasaustu: true })]);
+    await k.n.kontrol();
+    expect(k.notify).toHaveBeenCalledTimes(1);
+    expect(k.ses).toHaveBeenCalledTimes(1);
+  });
+
+  it("baloncuk tercihi değişince yeni taban; web (köprü yok) + baloncuk açık → önde baloncuk", async () => {
+    const k = kur({ shown: true }, false);
+    k.g.onde = true;
+    k.n.baloncukAyarla(true);
+    k.set([item(12)]);
+    await k.n.kontrol();
+    expect(k.tost).not.toHaveBeenCalled();
+    k.set([item(13), item(12)]);
+    await k.n.kontrol();
+    expect(k.tost).toHaveBeenCalledWith(expect.objectContaining({ id: ID(13) }), 0);
+  });
+
+  it("bubblesEnabled: kayıt yoksa açık, yalnız false kapatır", () => {
+    expect(bubblesEnabled(undefined)).toBe(true);
+    expect(bubblesEnabled({})).toBe(true);
+    expect(bubblesEnabled({ baloncuk: false })).toBe(false);
   });
 });
 

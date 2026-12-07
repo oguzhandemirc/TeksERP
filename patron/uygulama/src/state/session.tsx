@@ -19,6 +19,7 @@ import { createBulutRaporcu, createErpRaporcu, type Raporcu } from "../api/rapor
 import { createBulutBildirimci, createErpBildirimci, createErpPushCihazci, erpBildirimAcik, type Bildirimci, type PushCihazci } from "../api/bildirim";
 import { BULUT_PUSH_KEY, bulutPushBirak } from "../push/bulut-push";
 import { ERP_PUSH_KEY, erpPushBirak } from "../push/erp-push";
+import { badgedNotifier, writeIconBadge } from "../push/rozet";
 import type { FacilityChoice, FacilityStatus, LoginResponse } from "../api/wire";
 import { apiBaseUrl } from "../lib/config";
 import { dueForRefetch, ME_REFRESH_MIN_GAP_MS } from "../lib/refresh";
@@ -163,7 +164,8 @@ export function SessionProvider({ children, platform = "mobil" }: { children: Re
   const yazici = useMemo(() => (isErp ? createErpYazici(client) : createBulutYazici(api)), [client, isErp, api]);
   const raporcu = useMemo(() => (isErp ? createErpRaporcu(client) : createBulutRaporcu()), [client, isErp]);
   const panocu = useMemo(() => (isErp ? createErpPanocu(client) : createBulutPanocu()), [client, isErp]);
-  const bildirimci = useMemo(() => (isErp ? createErpBildirimci(client) : createBulutBildirimci()), [client, isErp]);
+  // ERP özeti her çekildiğinde simge rozeti okunmamış sayıya eşitlenir (tek kaynak `/bildirim/ozet`).
+  const bildirimci = useMemo(() => (isErp ? badgedNotifier(createErpBildirimci(client)) : createBulutBildirimci()), [client, isErp]);
   const pushCihazci = useMemo(() => (isErp ? createErpPushCihazci(client) : null), [client, isErp]);
   const makeCache = useCallback((s: string) => createCache(plainStore, s, undefined, isErp ? ERP_CACHE_MAX_AGE_MS : undefined), [isErp]);
   const cache = useMemo(() => (scope ? makeCache(scope) : null), [scope, makeCache]);
@@ -359,6 +361,7 @@ export function SessionProvider({ children, platform = "mobil" }: { children: Re
     if (!isErp) await bulutPushBirak(api, secretStore);
     // Tek kimlik, tek oturum hissi: bütün tesislerdeki oturumlar kapanır.
     await api.logout({ hepsi: true }).catch(() => undefined);
+    writeIconBadge(0);
     await reset();
   }, [api, reset, pushCihazci, bagAdres, isErp]);
 

@@ -20,6 +20,7 @@ import { bildirimBridge } from "@/lib/bildirim/masaustu";
 import type { NotificationCatalogKind, NotificationPreferenceCell } from "@/lib/bildirim/types";
 import { NOTIFICATION_GROUP_ORDER } from "@/pages/Notifications/group-order";
 import { useTabsStore } from "@/store/tabs";
+import { NoticeBubbleToggle } from "./NoticeBubbleToggle";
 import { NOTIFICATION_SETTINGS_PATH, useNotificationSettingsAvailable } from "./BildirimTercihKarti";
 
 function groupKinds(kinds: readonly NotificationCatalogKind[]) {
@@ -150,8 +151,8 @@ export function MasaustuBildirimKarti() {
       <CardHeader>
         <CardTitle className="text-base">Masaüstü bildirimleri</CardTitle>
         <CardDescription>
-          Seçtiğin bildirim türleri, uygulama arka plandayken işletim sistemi bildirimi olarak da gelir;
-          pencere öndeyken kısa bir uyarı çıkar. Başlangıçta önerilen türler seçilidir.
+          Pencere öndeyken yeni bildirim baloncukla gösterilir. Seçtiğin türler uygulama arka plandayken
+          işletim sistemi bildirimi olarak da gelir. Başlangıçta önerilen türler seçilidir.
         </CardDescription>
         {tumTercihler && (
           <Button variant="link" size="sm" className="h-auto justify-start p-0 text-xs" onClick={() => navigateActive(NOTIFICATION_SETTINGS_PATH)}>
@@ -164,10 +165,11 @@ export function MasaustuBildirimKarti() {
           <p className="text-sm text-muted-foreground">Bildirimler kapalı — Genel Ayarlar'dan açılır.</p>
         ) : (
           <>
+            <NoticeBubbleToggle />
             {!masaustu && (
               <Callout tone="muted">
                 Masaüstü bildirimi yalnız masaüstü uygulamasında çıkar; web panelinde seçimin kaydedilir ama
-                bildirim gösterilmez.
+                işletim sistemi bildirimi gösterilmez (baloncuk çıkar).
               </Callout>
             )}
             {katalog.isLoading ? (

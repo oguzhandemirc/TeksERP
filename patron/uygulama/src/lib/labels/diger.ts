@@ -64,15 +64,6 @@ export function notificationKind(tur: unknown): KindLabel {
   };
 }
 
-/** Gönderilmeyen bildirimin nedeni (sunucu `atlamaNedeni`). */
-export const NOTIFICATION_SKIP: Readonly<Record<string, string>> = {
-  BILDIRIM_KAPALI: "bildirimler kapalıydı",
-  TUR_KAPALI: "tür kapalıydı",
-  IZIN_YOK: "yetki yetmedi",
-  HESAP_KAPALI: "hesap kapalı",
-  CIHAZ_YOK: "kayıtlı cihaz yoktu",
-};
-
 /** Dışa aktarma kümesi adları: bulut kataloğundaki her kök projeksiyon + bulutta doğan küme (`labels.test` §4 eşler). */
 export const EXPORT_DATASET_LABEL: Readonly<Record<string, string>> = {
   urun: "Ürünler",

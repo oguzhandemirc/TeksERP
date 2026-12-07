@@ -203,6 +203,9 @@ module.exports = {
         // `<BACKUP_DIR>/../rclone.conf` kullanılır — yedek klasörünün İÇİNE
         // konmaz, orası buluta süpürülüyor.
         BACKUP_RCLONE_CONFIG: "",
+        // Offsite yükleme hız sınırı (rclone `--bwlimit`, ör. "100k"). Boş = sınırsız. Yavaş fabrika
+        // hattında sınırsız yükleme diğer dış bağlantıları (patron bulutu) düşürür.
+        BACKUP_RCLONE_BWLIMIT: "",
         // Gece yedeğinin saati — YALNIZ FALLBACK. Yetkili kaynak artık panel:
         // Sistem → Yedekler → "Otomatik yedek saati" (SystemSetting `backup.hour`).
         // Öncelik: DB kaydı → bu env → 3. Panelden bir kez kaydedilirse bu değer
