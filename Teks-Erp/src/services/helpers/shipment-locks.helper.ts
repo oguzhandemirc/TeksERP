@@ -79,6 +79,43 @@ export async function touchWarehouseSackTx(
 }
 
 /**
+ * "Sevkiyatı siparişe bağla" (`setShipmentOrders`) tx'inin kilit önsözü — tx'in İLK İFADESİ.
+ * SIRA: 8023 sevkiyat kapsamı → sevkiyat SATIRI claim'i (dispatch/cancel claim'iyle serileşir)
+ * → taze durum/müşteri/şube + ESKİ KÜME kilit altında. Eski küme kilitten önce okunursa iki
+ * eşzamanlı bağlama aynı bayat kümeyi görür ve aynı çuval iki siparişin sevkine sayılır.
+ */
+export async function lockShipmentForOrderLinkTx(
+  tx: Prisma.TransactionClient,
+  shipmentId: string,
+  seen: { customerId: string; branchId: string | null; expectedOrderIds?: readonly string[] },
+): Promise<{ dispatched: boolean; oldOrderIds: string[] }> {
+  await lockShipmentScopeTx(tx, shipmentId);
+  const touched = await tx.shipment.updateMany({
+    where: { id: shipmentId, status: { in: [ShipmentStatus.PLANNED, ShipmentStatus.DISPATCHED] } },
+    data: { updatedAt: new Date() },
+  });
+  if (touched.count === 0) {
+    throw AppError.conflict("Sevkiyat bu sırada iptal edildi — siparişe bağlanamaz. Sayfayı yenileyin.", {
+      code: "SHIPMENT_CANCELLED",
+    });
+  }
+  const fresh = await tx.shipment.findUniqueOrThrow({
+    where: { id: shipmentId },
+    select: { status: true, customerId: true, branchId: true },
+  });
+  const changed = () =>
+    AppError.conflict("Sevkiyat bu arada değişti — sayfayı yenileyip yeniden deneyin.", { code: "SHIPMENT_ORDERS_CHANGED" });
+  if (fresh.customerId !== seen.customerId || (fresh.branchId ?? null) !== seen.branchId) throw changed();
+  const rows = await tx.shipmentOrder.findMany({ where: { shipmentId }, select: { orderId: true } });
+  const oldOrderIds = [...new Set(rows.map((o) => o.orderId))];
+  if (seen.expectedOrderIds !== undefined) {
+    const seenKey = [...new Set(seen.expectedOrderIds)].sort().join();
+    if (seenKey !== [...oldOrderIds].sort().join()) throw changed();
+  }
+  return { dispatched: fresh.status === ShipmentStatus.DISPATCHED, oldOrderIds };
+}
+
+/**
  * PLANNED sevkiyat satırını kilitle. Sevkiyat sevk/iptal edilmişse 409.
  * Çuval ekleme/çıkarma tx'leri bununla dispatch/cancel claim'lerine serileşir.
  */
