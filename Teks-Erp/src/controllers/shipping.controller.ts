@@ -904,6 +904,7 @@ export class ShippingController {
         destination: (req.query.destination as string | undefined) || undefined,
         cursor: (req.query.cursor as string | undefined) || undefined,
         limit: Number.isFinite(limitRaw) ? limitRaw : undefined,
+        withTotal: req.query.withTotal === "true",
       });
       res.status(200).json(result);
     } catch (e) { next(e); }

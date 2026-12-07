@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/DataTable";
+import { listSummaryFooter } from "@/components/data-table/ListSummaryBar";
+import { workOrderSummaryHint, workOrderSummaryItems } from "@/components/data-table/list-summary-items";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { RowOpenItems, CopyMenuItem } from "@/components/data-table/row-menu-items";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
@@ -179,6 +181,7 @@ export function WorkOrdersPage() {
         markEntity="workOrder"
         isLoading={query.isLoading}
         pagination={pagination}
+        footerSummary={listSummaryFooter(query.data, workOrderSummaryItems, workOrderSummaryHint)}
         emptyText={`${TERIM.terbiyeIsEmri.cumleBasi.yalin} bulunamadı.`}
         onRowClick={setSelected}
         exportName={TERIM.terbiyeIsEmri.cogul}

@@ -8,6 +8,8 @@ import { SelectChip } from "@/components/data-table/filter-row/SelectChip";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell, PageBody } from "@/components/layout/PageShell";
 import { AutoLoadMore } from "@/components/data-table/AutoLoadMore";
+import { ListSummaryBar } from "@/components/data-table/ListSummaryBar";
+import { SACK_STORE_SUMMARY_HINT, sackStoreSummaryItems } from "@/components/data-table/list-summary-items";
 import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { RefreshButton } from "@/components/RefreshButton";
 import { Button } from "@/components/ui/button";
@@ -104,11 +106,13 @@ export function SackStorePage() {
         search: debouncedSearch || undefined,
         cursor: pageParam,
         limit: PAGE_SIZE,
+        withTotal: pageParam === null,
       }),
     getNextPageParam: (last) => (last.pagination.hasMore ? last.pagination.nextCursor : undefined),
     staleTime: 30_000,
   });
 
+  const boardSummary = query.data?.pages[0]?.summary;
   // Board listesi + okutulan sevkiyatlar: okutulanlar EN ÜSTTE (kapıdaki iş
   // öncelikli); filtre/sayfa dışında kalan okutulmuş sevkiyat da listeye
   // eklenir (resolve'dan gelen taze board satırıyla) — kart kaybolmaz.
@@ -241,6 +245,7 @@ export function SackStorePage() {
           </>
         )}
       </PageBody>
+      {boardSummary && <ListSummaryBar items={sackStoreSummaryItems(boardSummary)} hint={SACK_STORE_SUMMARY_HINT} />}
 
       <ShipmentContentsSheet
         shipment={openShipment}

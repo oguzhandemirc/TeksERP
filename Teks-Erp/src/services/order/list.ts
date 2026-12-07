@@ -14,7 +14,7 @@ import {
   Prisma,
   WorkOrderStatus,
 } from "@prisma/client";
-import { buildHideCancelledWhere } from "../helpers/hidden-status.helper";
+import { buildHiddenStatusWhere } from "../helpers/hidden-status.helper";
 import {
   parseQueryParams,
   readIdCondition,
@@ -140,10 +140,10 @@ export function extraWhere(req: Request): Record<string, unknown> | undefined {
     // "Nerede?" sekmeleri + fason firma/gün (tek where: liste + cursor + özet). Bozuk değer 400.
     conds.push(...(orderWhereFilterParts(readOrderWhereFilters(filters), new Date()) as Record<string, unknown>[]));
 
-    // İptal edilmiş siparişleri gizle (panel varsayılanı). `safeFilters` bu
-    // anahtarı skaler süzgeçte düşürür — burada ham filters'tan okunur.
-    const hideCancelled = buildHideCancelledWhere(filters, [OrderStatus.CANCELLED]);
-    if (hideCancelled) conds.push(hideCancelled);
+    // İptal / tamamlanan siparişleri gizle (iş emri emsali; TEK `notIn`). `safeFilters` bu
+    // anahtarları skaler süzgeçte düşürür — burada ham filters'tan okunur.
+    const hidden = buildHiddenStatusWhere(filters, { cancelled: [OrderStatus.CANCELLED], completed: [OrderStatus.COMPLETED] });
+    if (hidden) conds.push(hidden);
 
     if (conds.length === 0) return undefined;
     return conds.length === 1 ? conds[0] : { AND: conds };

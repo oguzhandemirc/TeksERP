@@ -124,3 +124,69 @@ export async function resolveProducedOutputWhere(
     .map((c) => c.id);
   return { id: { in: ids } };
 }
+
+/**
+ * "Fire DEĞİL" süzgeci. Postgres `NOT IN` NULL-hostile: null kalite sağlam üretim sayılır;
+ * katalogda fire kodu yoksa süzgeç HİÇ yazılmaz (`notIn: []` üretme).
+ */
+export function notFireGradeWhere(fireCodes: readonly string[]): Prisma.RollWhereInput[] {
+  return fireCodes.length ? [{ OR: [{ qualityGrade: null }, { qualityGrade: { notIn: [...fireCodes] } }] }] : [];
+}
+
+type SummaryReader = { roll: Pick<Prisma.TransactionClient["roll"], "aggregate" | "findMany"> };
+
+/**
+ * Süzülmüş iş emri KÜMESİNİN fire hariç çıkan metresi + top adedi (liste altı özeti) —
+ * iş emri BAŞINA kümenin toplamı: a) dışlaması çocuğun KENDİ iş emrine göre yapılır
+ * (`isSameWoSplitParent` ile aynı karar: ebeveyn adımsızsa ya da aynı iş emrinde doğduysa düşer).
+ * Kapsam kimlik listesi değil iş emri where'inin İLİŞKİ süzgeci: süzgeçsiz listede binlerce
+ * adım/top kimliği parametre sınırına takılmasın. Bekçi: test_list_summary §1.
+ */
+export async function summarizeProducedOutput(
+  db: SummaryReader,
+  woWhere: Prisma.WorkOrderWhereInput,
+  fireCodes: readonly string[],
+): Promise<{ meters: Prisma.Decimal; rolls: number }> {
+  const inScope: Prisma.RollWhereInput = { producedInStep: { is: { workOrder: { is: woWhere } } } };
+  const sound = notFireGradeWhere(fireCodes);
+  const [base, splitOfSplit] = await Promise.all([
+    // Kesin sayılanlar: b) dalı + ebeveyni SPLIT olmayan a) çocukları.
+    db.roll.aggregate({
+      where: {
+        AND: [
+          inScope,
+          ...sound,
+          {
+            OR: [
+              FINALIZED_OUTPUT_BRANCH,
+              { entrySource: RollEntrySource.TAMBUR_SPLIT, parentRollId: null },
+              { entrySource: RollEntrySource.TAMBUR_SPLIT, parent: { is: { entrySource: { not: RollEntrySource.TAMBUR_SPLIT } } } },
+            ],
+          },
+        ],
+      },
+      _sum: { initialQty: true },
+      _count: { _all: true },
+    }),
+    // Ebeveyni de SPLIT olan çocuklar (re-cut; küçük küme): karar iş emri karşılaştırmasıyla.
+    db.roll.findMany({
+      where: {
+        AND: [inScope, ...sound, { entrySource: RollEntrySource.TAMBUR_SPLIT, parent: { is: { entrySource: RollEntrySource.TAMBUR_SPLIT } } }],
+      },
+      select: {
+        initialQty: true,
+        producedInStep: { select: { workOrderId: true } },
+        parent: { select: { producedInStepId: true, producedInStep: { select: { workOrderId: true } } } },
+      },
+    }),
+  ]);
+  let meters = base._sum.initialQty ?? new Prisma.Decimal(0);
+  let rolls = base._count._all;
+  for (const r of splitOfSplit) {
+    const parentWo = r.parent?.producedInStepId ? r.parent.producedInStep?.workOrderId : null;
+    if (!parentWo || parentWo === r.producedInStep?.workOrderId) continue;
+    meters = meters.plus(r.initialQty);
+    rolls += 1;
+  }
+  return { meters, rolls };
+}

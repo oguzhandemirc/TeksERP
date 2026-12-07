@@ -5,6 +5,8 @@ import { PanelRight, Award, Receipt, Gauge } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { DataTable } from "@/components/data-table/DataTable";
+import { listSummaryFooter } from "@/components/data-table/ListSummaryBar";
+import { SHIPMENT_SUMMARY_HINT, shipmentSummaryItems } from "@/components/data-table/list-summary-items";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
 import { SavedViewsMenu } from "@/components/data-table/SavedViewsMenu";
 import type { FilterDef } from "@/components/data-table/FilterBar";
@@ -233,6 +235,7 @@ export function ShipmentsPage() {
         markRecordId={(r) => (r.kind === "SHIPMENT" ? r.id : null)}
         isLoading={query.isLoading}
         pagination={pagination}
+        footerSummary={listSummaryFooter(query.data, shipmentSummaryItems, SHIPMENT_SUMMARY_HINT)}
         emptyText="Sevkiyat bulunamadı."
         onRowClick={setSelected}
         exportName="Sevkiyatlar"

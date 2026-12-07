@@ -1208,7 +1208,7 @@ export class ShippingService {
   // =========================================================================
 
   /** Sevk Kapısı board LİSTESİ — onay bekleyen PLANNED sevkiyatlar; hafif + cursor. */
-  async listSackStoreBoard(params: { status?: string; search?: string; destination?: string; cursor?: string; limit?: number }): Promise<CursorPaginatedResponse<unknown>> {
+  async listSackStoreBoard(params: Parameters<typeof listSackStoreBoardImpl>[0]): ReturnType<typeof listSackStoreBoardImpl> {
     return listSackStoreBoardImpl(params);
   }
 
