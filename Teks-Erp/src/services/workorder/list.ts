@@ -35,7 +35,7 @@ import {
   RollStatus,
   Prisma,
 } from "@prisma/client";
-import { resolveProducedOutputWhere } from "../helpers/produced-output.helper";
+import { resolveProducedOutputByWorkOrder } from "../helpers/produced-output.helper";
 import { computeWoInput } from "../helpers/coverage.helper";
 import { attachWorkOrderAllocationColumns } from "../helpers/order-allocation-columns.helper";
 import { readWorkOrderLocationFilters, withWorkOrderLocation } from "../helpers/workorder-location.helper";
@@ -558,7 +558,9 @@ export async function withProductionMeters<
     //      sessizce sağlam üretim sayardı (schema.prisma QualityGrade notu).
     const buckets = await loadProducedBuckets(prisma);
     const excludedGradeCodes = buckets.fireCodes;
-    const producedSet = await resolveProducedOutputWhere(prisma, stepIds);
+    // ③ İş emri BAŞINA küme (2026-12-07): sayfa tek kümeye verilince komşu iş emrinden kesilen
+    //    re-cut çocuğu düşüyor, sayı sayfa boyuna göre değişiyordu; detay da aynı helper'dan.
+    const producedSet = await resolveProducedOutputByWorkOrder(prisma, wos.map((w) => w.steps.map((s) => s.id)));
     const producedRows = await prisma.roll.groupBy({
       by: ["producedInStepId"],
       where: {
