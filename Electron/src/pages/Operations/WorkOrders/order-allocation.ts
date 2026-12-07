@@ -38,6 +38,22 @@ export function parseAllocationInput(text: string): number | null {
 /** Metre metni (ayırıcısız, 1 ondalığa kadar). */
 export const fmtM = (n: number): string => formatQty(n, 1);
 
+/** Tek siparişte sunucunun kendiliğinden saydığı payın eki. */
+export const IMPLICIT_NOTE = "tek sipariş — kendiliğinden";
+
+/**
+ * Tek siparişe bağlı, elle pay yazılmamış iş emrinin ÖRTÜK payı (sunucu `allocation.implicit`;
+ * saklanmaz). Koşul tutmazsa ya da eski sunucuysa null.
+ */
+export function implicitAllocationOf(
+  wo: Pick<WorkOrder, "allocation" | "orderLinks">,
+): { orderLineId: string; qty: number } | null {
+  const a = wo.allocation;
+  const links = wo.orderLinks ?? [];
+  if (!a?.implicit || links.length !== 1) return null;
+  return { orderLineId: links[0]!.orderLineId, qty: a.allocated };
+}
+
 /** Tavan türünün kısa etiketi: INPUT "Giren" · TARGET "Hedef" · NONE null. */
 export function basisLabel(kind: OrderAllocationSummary["basisKind"] | undefined): string | null {
   if (kind === "INPUT") return "Giren";

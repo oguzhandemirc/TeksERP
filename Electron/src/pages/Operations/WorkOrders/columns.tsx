@@ -9,6 +9,7 @@ import { formatCalendarDay } from "@/lib/factory-time";
 import type { WorkOrder } from "./types";
 import { customerCellView } from "./customer-cell";
 import { woAllocationColumn } from "./allocation-column";
+import { ORDERED_DESCRIPTION, OrderedCell, orderedExportText } from "./OrderedCell";
 import { LocationCell } from "./LocationCell";
 import { locationText } from "./location";
 import { TERIM } from "@/lib/terim";
@@ -33,10 +34,6 @@ const fmtM = (n: number) => formatQty(n, 0);
 const progressText = (wo: WorkOrder): string => {
   const p = progressOf(wo);
   return p.hasFlow ? `%${p.pct} (${fmtM(p.output)} / ${fmtM(p.input)} m)` : "";
-};
-const orderedText = (wo: WorkOrder): string => {
-  const m = wo.orderedMeters ?? 0;
-  return m > 0 ? `${fmtM(m)} m` : "";
 };
 
 export const workOrderColumns: ColumnDef<WorkOrder>[] = [
@@ -214,13 +211,10 @@ export const workOrderColumns: ColumnDef<WorkOrder>[] = [
   {
     id: "ordered",
     header: "Sipariş",
-    // Bağlı sipariş satırlarının toplam talep metrajı — çıkan/giren ile kıyas.
+    // 2026-12-07: ana sayı AÇIK (bağlı metre kalemlerinin bakiyesi) / istenen; kg/adet metreye katılmaz.
     // Stok üretiminde (siparişe bağlı değil) değer yok → "—".
-    meta: { label: "Sipariş", exportValue: orderedText },
-    cell: ({ row }) => {
-      const text = orderedText(row.original);
-      return text ? <span className="tabular-nums text-xs">{text}</span> : <span className="text-muted-foreground">—</span>;
-    },
+    meta: { label: "Sipariş", exportValue: orderedExportText, description: ORDERED_DESCRIPTION },
+    cell: ({ row }) => <OrderedCell wo={row.original} />,
   },
   {
     // METRE (GK 2026-11-10): beyan ↔ ölçülen İE toplamı; uzun turuncu rozet, kısa gri rozet, gerisi sade gri.

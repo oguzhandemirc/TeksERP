@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Save } from "lucide-react";
+import { AlertTriangle, RefreshCw, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PermissionGrid } from "@/components/admin/PermissionGrid";
@@ -10,6 +10,8 @@ import { screenCatalogService } from "@/services/screenCatalogService";
 import { permissionCatalogService } from "@/services/permissionCatalogService";
 import { adminUserService, type PermissionSetItem } from "@/services/adminUserService";
 import { TemplateApplyPanel } from "./TemplateApplyPanel";
+import { RemovePermissionsConfirm } from "./RemovePermissionsConfirm";
+import { needsRemovalConfirm, removedPermissionIds } from "./permission-save-guard";
 
 interface Props {
   userId: string;
@@ -122,7 +124,10 @@ export function PermissionsTab({ userId }: Props) {
 
   const mutation = useMutation({
     mutationFn: (items: PermissionSetItem[]) => adminUserService.setPermissions(userId, items),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      // PUT yanıtı (sunucunun yazdığı küme) ANINDA yeni temel küme olur; yalnız yeniden
+      // çekime güvenmek, çekim düşerse ekranı eski temel kümeyle bırakırdı.
+      qc.setQueryData(userKey, res);
       // Yetki/süre değişimi backend'de tokenVersion++ tetikler → hedef kullanıcının açık
       // oturumu bir sonraki istekte 401 alıp sonlanır (yeniden giriş gerekir). Süreli
       // izinlerde yeni token'ın ömrü en yakın bitiş tarihine çekilir → tarih dolunca
@@ -140,11 +145,47 @@ export function PermissionsTab({ userId }: Props) {
   const buildPayload = (): PermissionSetItem[] =>
     selected.map((id) => ({ permissionId: id, validUntil: dates[id] || null }));
 
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const removedIds = removedPermissionIds(initialIds, selected);
+  const save = () => {
+    if (needsRemovalConfirm(removedIds.length, initialIds.length)) setConfirmOpen(true);
+    else mutation.mutate(buildPayload());
+  };
+
   if (catalog.isLoading || userPerms.isLoading) {
     return (
       <div className="space-y-3">
         <Skeleton className="h-8 w-full" />
         <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  // Mevcut yetkiler ya da katalog OKUNAMADIYSA (hata / duraklatılmış çekim) ızgara ÇİZİLMEZ:
+  // boş ızgarada tek kutu işaretleyip kaydetmek tam küme yazan uçla bütün yetkileri siler.
+  if (!userPerms.data || !catalog.data) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm">
+        <div className="flex items-center gap-2 font-medium text-destructive">
+          <AlertTriangle className="h-4 w-4" /> Kullanıcının mevcut yetkileri okunamadı.
+        </div>
+        <p className="text-muted-foreground">
+          Bağlantı ya da sunucu sorunu olabilir. Mevcut yetkiler görünmeden kaydetmek onları silebileceği
+          için düzenleme kapalı.
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          disabled={userPerms.isFetching || catalog.isFetching}
+          onClick={() => {
+            void userPerms.refetch();
+            if (!catalog.data) void catalog.refetch();
+          }}
+        >
+          <RefreshCw className="h-4 w-4" /> Tekrar dene
+        </Button>
       </div>
     );
   }
@@ -241,12 +282,24 @@ export function PermissionsTab({ userId }: Props) {
           size="sm"
           className="gap-1.5"
           disabled={!dirty || mutation.isPending}
-          onClick={() => mutation.mutate(buildPayload())}
+          onClick={save}
         >
           <Save className="h-4 w-4" /> {mutation.isPending ? "Kaydediliyor..." : "Yetkileri Kaydet"}
         </Button>
         </div>
       </div>
+      <RemovePermissionsConfirm
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        removedIds={removedIds}
+        currentCount={initialIds.length}
+        nextCount={selected.length}
+        catalog={catalog.data.data}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          mutation.mutate(buildPayload());
+        }}
+      />
     </div>
   );
 }
