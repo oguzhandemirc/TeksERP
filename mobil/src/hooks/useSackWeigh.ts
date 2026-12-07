@@ -37,6 +37,38 @@ interface SackWeighTarget {
  */
 export type WeighSource = 'SCALE' | 'MANUAL' | 'SIMULATED';
 
+type ScalePeripherals = ReturnType<typeof useMachinePeripherals>;
+
+/**
+ * Kantardan brüt kg oku. Cihaz yoksa/okunamazsa NET Türkçe hata + null.
+ * `source` de döner: simüle cihazın ürettiği değer backend'e SIMULATED olarak
+ * beyan edilir ve (bayrak kapalıysa) 400 ile reddedilir — istemci sahte değeri
+ * "gerçek ölçüm" gibi göndermez.
+ */
+async function readFromScale(
+  scalePeripherals: ScalePeripherals,
+  onScaleUnavailable?: () => void,
+): Promise<{ kg: number; source: WeighSource } | null> {
+  const timed = await raceWithTimeout(
+    readScaleOnce(primaryScaleFor(scalePeripherals), {
+      onPairing: (m) => Toast.show({ type: 'info', text1: m.title, text2: m.detail, visibilityTime: 8000 }),
+    }),
+  );
+  if (timed.timedOut) {
+    // Eşleştirme/bağlanma süresiz bekleyebilir; 8 sn sonra elle kg yoluna düş.
+    if (onScaleUnavailable) onScaleUnavailable();
+    else Toast.show({ type: 'error', text1: 'Kantara ulaşılamadı', text2: '⋮ → Elle kg gir ile kaydedin.', visibilityTime: 6000 });
+    return null;
+  }
+  const read = timed.value;
+  if (!read.ok) {
+    Toast.show({ type: 'error', text1: read.error.title, text2: read.error.detail, visibilityTime: 6000 });
+    return null;
+  }
+  if (read.notice) Toast.show({ type: 'info', text1: read.notice.title, text2: read.notice.detail, visibilityTime: 6000 });
+  return { kg: read.kg, source: read.source };
+}
+
 export function useSackWeigh(onSaved: () => void) {
   // Bu telefonun atandığı oturumun (makine/istasyon) SCALE cihaz(lar)ı.
   const scalePeripherals = useMachinePeripherals('SCALE');
@@ -44,35 +76,6 @@ export function useSackWeigh(onSaved: () => void) {
   const [weighingSackId, setWeighingSackId] = useState<string | null>(null);
   // Render'dan bağımsız meşgul bayrağı — hızlı çift dokunuşu state gecikmeden önce yakalar.
   const busyRef = useRef(false);
-
-  /**
-   * Kantardan brüt kg oku. Cihaz yoksa/okunamazsa NET Türkçe hata + null.
-   * `source` de döner: simüle cihazın ürettiği değer backend'e SIMULATED olarak
-   * beyan edilir ve (bayrak kapalıysa) 400 ile reddedilir — istemci sahte değeri
-   * "gerçek ölçüm" gibi göndermez.
-   */
-  const readFromScale = async (
-    onScaleUnavailable?: () => void,
-  ): Promise<{ kg: number; source: WeighSource } | null> => {
-    const timed = await raceWithTimeout(
-      readScaleOnce(primaryScaleFor(scalePeripherals), {
-        onPairing: (m) => Toast.show({ type: 'info', text1: m.title, text2: m.detail, visibilityTime: 8000 }),
-      }),
-    );
-    if (timed.timedOut) {
-      // Eşleştirme/bağlanma süresiz bekleyebilir; 8 sn sonra elle kg yoluna düş.
-      if (onScaleUnavailable) onScaleUnavailable();
-      else Toast.show({ type: 'error', text1: 'Kantara ulaşılamadı', text2: '⋮ → Elle kg gir ile kaydedin.', visibilityTime: 6000 });
-      return null;
-    }
-    const read = timed.value;
-    if (!read.ok) {
-      Toast.show({ type: 'error', text1: read.error.title, text2: read.error.detail, visibilityTime: 6000 });
-      return null;
-    }
-    if (read.notice) Toast.show({ type: 'info', text1: read.notice.title, text2: read.notice.detail, visibilityTime: 6000 });
-    return { kg: read.kg, source: read.source };
-  };
 
   const saveMut = useMutation({
     // `source`: tartının KAYNAĞI — backend simüle kantar korumasının girdisi
@@ -98,7 +101,7 @@ export function useSackWeigh(onSaved: () => void) {
     busyRef.current = true;
     setWeighingSackId(sack.id);
     try {
-      const read = await readFromScale(opts?.onScaleUnavailable);
+      const read = await readFromScale(scalePeripherals, opts?.onScaleUnavailable);
       if (read == null) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         return; // hata toast'ı readFromScale içinde verildi; DB'ye HİÇ gitmedik
