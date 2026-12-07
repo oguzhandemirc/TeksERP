@@ -3,7 +3,7 @@
 // Panel açıkken ikincil sütunlar GEÇİCİ gizlenir (liste daralır, ad kırpılmasın) — kullanıcının sütun tercihine yazılmaz.
 import { useMemo } from "react";
 import type { ColumnDef, Table } from "@tanstack/react-table";
-import { Maximize2, Pencil } from "lucide-react";
+import { Eye, Maximize2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PermissionGate } from "@/components/PermissionGate";
 import { toneForKey } from "@/components/ui/icon-tile";
@@ -17,6 +17,8 @@ import { ROLE_KEYS, ROLE_TONE, roleOn, rowKey, type CariRowItem } from "./cari-r
 interface Handlers {
   onEdit: (row: CariRowItem) => void;
   onOpenFull: (row: CariRowItem) => void;
+  /** Geniş "Cari özeti" penceresi (yalnız kartlı müşteri). */
+  onOverview: (row: CariRowItem) => void;
 }
 
 /** Panel açıkken gizlenen ikincil sütunlar — satır eylemleri de (panelde aynı Düzenle / tam sayfa düğmeleri var);
@@ -50,7 +52,7 @@ const balanceColumn: ColumnDef<CariRowItem> = {
   },
 };
 
-function cariColumns({ onEdit, onOpenFull }: Handlers, withBalance: boolean, compact: boolean): ColumnDef<CariRowItem>[] {
+function cariColumns({ onEdit, onOpenFull, onOverview }: Handlers, withBalance: boolean, compact: boolean): ColumnDef<CariRowItem>[] {
   return [
     {
       id: "cari",
@@ -104,13 +106,18 @@ function cariColumns({ onEdit, onOpenFull }: Handlers, withBalance: boolean, com
       id: "actions",
       header: () => <span className="sr-only">Eylemler</span>,
       enableHiding: false,
-      size: 88,
+      size: 116,
       meta: { align: "right", label: "Eylemler" },
       cell: ({ row: { original: r } }) => (
         <span
           className="inline-flex gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 group-aria-selected:opacity-100"
           onClick={(e) => e.stopPropagation()}
         >
+          {r.kind === "CUSTOMER" && (
+            <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`${r.name} — cari özeti`} title="Cari özeti" onClick={() => onOverview(r)}>
+              <Eye className="h-3.5 w-3.5" />
+            </Button>
+          )}
           {r.kind === "CUSTOMER" && (
             <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`${r.name} — tam sayfa aç`} title="Tam sayfa aç" onClick={() => onOpenFull(r)}>
               <Maximize2 className="h-3.5 w-3.5" />
@@ -129,9 +136,9 @@ function cariColumns({ onEdit, onOpenFull }: Handlers, withBalance: boolean, com
 
 /** Tablo örneği sayfada kurulur: standart "Sütunlar" menüsü süzgeç satırında, tablo gövdede. */
 export function useCariTable(rows: CariRowItem[], compact: boolean, handlers: Handlers) {
-  const { onEdit, onOpenFull } = handlers;
+  const { onEdit, onOpenFull, onOverview } = handlers;
   const withBalance = rows.some((r) => r.balances !== undefined);
-  const columns = useMemo(() => cariColumns({ onEdit, onOpenFull }, withBalance, compact), [onEdit, onOpenFull, withBalance, compact]);
+  const columns = useMemo(() => cariColumns({ onEdit, onOpenFull, onOverview }, withBalance, compact), [onEdit, onOpenFull, onOverview, withBalance, compact]);
   return useLocalTable({
     tableKey: CARI_TABLE_KEY,
     data: rows,

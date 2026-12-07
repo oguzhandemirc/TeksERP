@@ -107,6 +107,7 @@ const TABLE_LABEL_PRINT = "LABEL_PRINT_EVENT";
 // import edilemeyeceği için koruma artık yapısaldır.
 import type { LabelPayload, SwatchLabelPayload } from "../types/label.types";
 import { hata } from "../lib/logger";
+import { labelContentFromPayload, sackLabelContentFromPayload, type RollBrief } from "./helpers/audit-roll-brief.helper";
 import { ekranYolu } from "../constants/panel-ekran-yolu";
 export type { NameSource, LabelPayload, SwatchLabelPayload } from "../types/label.types";
 
@@ -1950,12 +1951,19 @@ export class LabelService {
     // Etiket yeniden basıldı → "bayat" işareti kalkar (Roll.labelDirty emsali:
     // `updateMany` + `labelDirty: true` koşulu, gereksiz yazma yapmaz).
     await prisma.sack.updateMany({ where: { id: sackId, labelDirty: true }, data: { labelDirty: false } });
+    // Etiketin İÇERİĞİ (Aktivite): basım anındaki top adedi/metre/kg/müşteri — best-effort.
+    let labelContent: RollBrief | null = null;
+    try {
+      labelContent = sackLabelContentFromPayload((await this.getSackLabel(sackId)).data);
+    } catch {
+      /* best-effort — içerik özeti baskı izini engellemez */
+    }
     await AuditService.log({
       userId,
       action: "CREATE",
       tableName: TABLE_LABEL_PRINT,
       recordId: sackId,
-      newData: { kind: LabelKind.SACK, sackNo: sack.sackNo },
+      newData: { kind: LabelKind.SACK, sackNo: sack.sackNo, ...(labelContent ? { labelContent } : {}) },
     });
     await this.reportLabelJob(report, { subjectKind: "ETIKET_CUVAL", subjectTable: "sacks", subjectId: sackId, subjectNo: sack.sackNo });
     return { success: true, data: { sackId, sackNo: sack.sackNo }, message: "Çuval etiketi baskı izi kaydedildi" };
@@ -2417,8 +2425,11 @@ export class LabelService {
     // "o an hangi atama geçerliydi" audit'ten okunur — baskı davranışıyla aynı
     // zincir (alıcı > müşteri > cihaz > bağlam default). Hata isteği düşürmez.
     let resolvedMeta: Record<string, unknown> = {};
+    // Etiketin İÇERİĞİ (Aktivite "neyin etiketi basıldı"): etikete giden AYNI payload'dan.
+    let labelContent: RollBrief | null = null;
     try {
       const payload = (await this.getRollLabel(rollId, opts)).data;
+      labelContent = labelContentFromPayload(payload);
       const kind: LabelKind = rollLabelKindOf(roll.stage);
       const routing = await resolveLabelRouting({
         kind,
@@ -2452,6 +2463,7 @@ export class LabelService {
         status: roll.status,
         event: "LABEL_PRINTED",
         ...resolvedMeta,
+        ...(labelContent ? { labelContent } : {}),
       },
     });
     await this.reportLabelJob(report, {

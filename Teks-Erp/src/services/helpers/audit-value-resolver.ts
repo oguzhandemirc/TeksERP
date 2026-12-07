@@ -58,6 +58,7 @@ const FIELD_SOURCES: Record<string, { table: string; label: string }> = {
   rollId: { table: "rolls", label: "barcode" },
   parentRollId: { table: "rolls", label: "barcode" },
   sackId: { table: "sacks", label: "sackNo" },
+  fromSackId: { table: "sacks", label: "sackNo" },
   shipmentId: { table: "shipments", label: "shipmentNo" },
   // Kişi
   userId: { table: "users", label: "fullName" },

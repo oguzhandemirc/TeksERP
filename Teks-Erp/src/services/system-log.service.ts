@@ -19,6 +19,7 @@ import { ACTOR_SELECT } from "./helpers/system-account.helper";
 import { LIST_SELECT, RECORD_HISTORY_SELECT, REQUEST_ID_RE, parseCategories, readRequestId, dropdownCache, type SystemLogListParams } from "./helpers/system-log-select.helper";
 import { getTracesByIds, listRejectedTraces } from "./request-trace.service";
 import { findRecords } from "./helpers/audit-record-resolver.helper";
+import { auditDetailSql, type AuditDetail } from "./audit-narrative/ayrinti";
 import { type Gun, grupSirasi, imlecOku, imlecYaz, islemKosullari } from "./helpers/system-log-islem.helper";
 import {
   type RawOperationRow, anlatiEkle, gunluParams, islemAyrintisi, islemFiltresi, islemleriKur,
@@ -94,8 +95,8 @@ export class SystemLogService {
       : page;
     // B2 anlatı: diff + olay işareti sayfa başına TEK sorgu (listede JSON gövde çekilmez).
     const ekler = data.length
-      ? await prisma.$queryRaw<Array<{ id: string; changes: unknown; event: string | null }>>`
-          SELECT "id"::text AS id, "changes", "newData"->>'event' AS event FROM system_logs
+      ? await prisma.$queryRaw<Array<{ id: string; changes: unknown; event: string | null; ayrinti: AuditDetail | null }>>`
+          SELECT "id"::text AS id, "changes", "newData"->>'event' AS event, ${auditDetailSql()} FROM system_logs
           WHERE "id" = ANY(${data.map((r) => r.id)}::uuid[])`
       : [];
 
@@ -208,8 +209,8 @@ export class SystemLogService {
     const nextCursor = hasMore && last ? buildNextCursor(last) : null;
 
     const ekler = enriched.length
-      ? await prisma.$queryRaw<Array<{ id: string; changes: unknown; event: string | null }>>`
-          SELECT "id"::text AS id, "changes", "newData"->>'event' AS event FROM system_log_archives
+      ? await prisma.$queryRaw<Array<{ id: string; changes: unknown; event: string | null; ayrinti: AuditDetail | null }>>`
+          SELECT "id"::text AS id, "changes", "newData"->>'event' AS event, ${auditDetailSql()} FROM system_log_archives
           WHERE "id" = ANY(${enriched.map((r) => r.id)}::uuid[])`
       : [];
 
@@ -295,7 +296,8 @@ export class SystemLogService {
     if (istekIds.length === 0 && tekIds.length === 0) return [];
     return prisma.$queryRaw<RawOperationRow[]>`
       SELECT sl."id"::text AS id, sl."tableName", sl."action", sl."recordId", sl."userId"::text AS "userId",
-             sl."requestId"::text AS "requestId", sl."createdAt", sl."changes", sl."newData"->>'event' AS event
+             sl."requestId"::text AS "requestId", sl."createdAt", sl."changes", sl."newData"->>'event' AS event,
+             ${auditDetailSql(`sl."newData"`)}
       FROM system_logs sl WHERE sl."requestId" = ANY(${istekIds}::uuid[]) OR sl."id" = ANY(${tekIds}::uuid[])
       ORDER BY sl."createdAt" ASC, sl."id" ASC LIMIT 2000`;
   }

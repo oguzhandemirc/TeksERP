@@ -1,7 +1,8 @@
 // Cariler — yan panel (hızlı bakış): kimlik + hesap (para birimi başına) + açık siparişler + iletişim +
 // son 5 hareket + hızlı eylemler. Kaynak kapalıysa (izin/modül) o bölüm hiç çizilmez.
 import { useNavigate } from "react-router-dom";
-import { Building2, Clock, Mail, MapPin, Phone, ReceiptText, User } from "lucide-react";
+import { Building2, Clock, Eye, Mail, MapPin, Phone, ReceiptText, User } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { toneForKey } from "@/components/ui/icon-tile";
 import { RecordSidePanel } from "@/components/record/RecordSidePanel";
 import { RecordActivityList } from "@/components/record/RecordActivityList";
@@ -22,6 +23,8 @@ interface Props {
   onNext: (() => void) | null;
   onOpenFull: (() => void) | null;
   onEdit: () => void;
+  /** Geniş "Cari özeti" penceresi; null → düğme yok (kartsız/tedarikçi). */
+  onOverview?: (() => void) | null;
 }
 
 export function CariIdentity({ row, size = "md" }: { row: Pick<CariRowItem, "id" | "name" | "code" | "roles" | "isActive" | "kind">; size?: "md" | "lg" }) {
@@ -41,7 +44,7 @@ export function CariIdentity({ row, size = "md" }: { row: Pick<CariRowItem, "id"
   );
 }
 
-export function CariSidePanel({ row, onClose, onPrev, onNext, onOpenFull, onEdit }: Props) {
+export function CariSidePanel({ row, onClose, onPrev, onNext, onOpenFull, onEdit, onOverview }: Props) {
   const navigate = useNavigate();
   const access = useCariAccess();
   const customerId = row.kind === "CUSTOMER" ? row.id : null;
@@ -63,6 +66,11 @@ export function CariSidePanel({ row, onClose, onPrev, onNext, onOpenFull, onEdit
       header={<CariIdentity row={row} />}
       footer={<CariActionButtons actions={actions} layout="grid" />}
     >
+      {onOverview && (
+        <Button type="button" variant="outline" size="sm" className="w-full gap-1.5" onClick={onOverview}>
+          <Eye className="h-3.5 w-3.5" /> Cari özeti (siparişler, sevkler, iadeler)
+        </Button>
+      )}
       {access.finance && customerId && <CariFinanceBlock query={account} compact />}
       {stats.data && <CariOrderBlock stats={stats.data} compact />}
       {customerId && row.roles.isCustomerRole && <CariPeriodSummary customerId={customerId} compact />}
