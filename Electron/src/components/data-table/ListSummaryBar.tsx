@@ -48,7 +48,7 @@ export function ListSummaryBar({ items, hint, inline = false, className }: Props
         <span key={it.key} data-testid={`list-summary-${it.key}`} className={cn("whitespace-nowrap", it.cont && "-ml-2.5")}>
           {it.cont && <span aria-hidden="true">· </span>}
           {it.label ? `${it.label} ` : ""}
-          <strong className={cn("font-semibold tabular-nums text-foreground", it.warn && "text-amber-600 dark:text-amber-400")}>
+          <strong className={cn("font-semibold tabular-nums text-foreground", it.warn && "text-warning-soft-foreground")}>
             {formatDisplay(it.value)}
           </strong>
           {it.unit ? ` ${it.unit}` : ""}
