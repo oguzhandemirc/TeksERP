@@ -17,6 +17,7 @@ import { StatusBadge, workOrderStatusTones } from "@/components/operations/Statu
 import { workOrderStatusLabels } from "@/types/enums";
 import { shipmentStatusLabels, type ShipmentStatus } from "@/pages/Operations/Shipments/types";
 import { orderService } from "./service";
+import { buildOrderCancelReason } from "./bulk-cancel";
 import { reasonPresetService } from "@/pages/ReasonPresets/service";
 import type {
   OrderCancelAction,
@@ -120,14 +121,8 @@ export function OrderCancelDialog({
         workOrderId: wo.id,
         action: actionByWO[wo.id] ?? wo.defaultAction,
       }));
-      // Serbest metin yazıldıysa KOD GÖNDERİLMEZ: sunucu metinden türetemezse
-      // NULL bırakır ve rapor onu "kodsuz" kovasında gösterir. Uydurulmuş bir
-      // kod, raporun en çok güvendiği alanı sessizce kirletirdi.
-      const reason = chosenReason
-        ? needsFreeText
-          ? { reasonText: reasonText.trim() }
-          : { reasonCode: chosenReason.code, reasonText: chosenReason.fullText ?? chosenReason.label }
-        : undefined;
+      // Sebep gövdesi tekil + toplu iptalde TEK kaynaktan (serbest metinde kod gönderilmez).
+      const reason = buildOrderCancelReason(chosenReason, reasonText);
       return orderService.cancelWithActions(orderId, actions, reason);
     },
     onSuccess: (res) => {

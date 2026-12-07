@@ -170,6 +170,36 @@ async function main(): Promise<void> {
       (await statsOf(C)).overdueCount === 1,
       "iptalli sipariş terminsiz olsa da kapsam dışı kalmalı",
     );
+    check("metre dışı kalem yokken unmeasuredOrderedByUnit boş", Object.keys(gizli.unmeasuredOrderedByUnit).length === 0, JSON.stringify(gizli.unmeasuredOrderedByUnit));
+
+    // ── 6) Birim ayrımı + iptal KALEM (2026-12-07) ──
+    // KG kalemi "m" toplamına karışmaz, ayrı döner; iptal edilmiş kalemin yalnız
+    // sevk edileni (BRÜT) istenen + sevke girer, kalanı açık metre sayılmaz.
+    console.log("\n── 6) Birim ayrımı + iptal kalem ──");
+    const customer2 = await prisma.customer.create({
+      data: { code: `${TAG}-C2`, name: `${TAG} MUSTERI 2` },
+      select: { id: true },
+    });
+    await prisma.order.create({
+      data: {
+        orderNumber: `${TAG}-O6`,
+        customerId: customer2.id,
+        status: "APPROVED",
+        lines: {
+          create: [
+            { itemId: i1.id, colorId: k1.id, quantity: 50, shippedQty: 10 },
+            { itemId: i1.id, colorId: k2.id, quantity: 80, shippedQty: 30, cancelledAt: new Date() },
+            { itemId: i2.id, colorId: k1.id, quantity: 120, unit: "KG" },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    const birim = await statsOf({ "filter[customerId]": customer2.id });
+    check("istenen metre = 50 + iptal kalemin sevki 30 = 80 (KG 120 karışmaz)", birim.totalOrderedQty === 80, `${birim.totalOrderedQty}`);
+    check("sevk edilen metre BRÜT = 10 + 30 = 40", birim.totalShippedQty === 40, `${birim.totalShippedQty}`);
+    check("açık metre = 50 − 10 = 40 (iptal kalemin kalanı açık değil)", birim.totalOpenQty === 40, `${birim.totalOpenQty}`);
+    check("KG kalemi ayrı döner: { KG: 120 }", birim.unmeasuredOrderedByUnit.KG === 120 && Object.keys(birim.unmeasuredOrderedByUnit).length === 1, JSON.stringify(birim.unmeasuredOrderedByUnit));
   } finally {
     // TAG öneğiyle sil — kurulum yarıda kaldıysa hangi nesnelerin doğduğunu
     // bilmiyoruz, önek hepsini kapsar. Order silinince lines CASCADE düşer.

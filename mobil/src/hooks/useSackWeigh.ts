@@ -7,6 +7,7 @@ import { isWorkSessionLost } from '../services/api';
 import { isLicenseNotified } from '../lib/license';
 import { useMachinePeripherals, primaryScaleFor } from './useMachinePeripherals';
 import { readScaleOnce } from '../services/hal/readScale';
+import { raceWithTimeout } from './sackWeighTimeout';
 
 // =============================================================================
 // Çuval tartısı — TEK DOKUNUŞ. "Tart" (⚖) tuşuna basılınca kantardan okunur ve
@@ -50,10 +51,21 @@ export function useSackWeigh(onSaved: () => void) {
    * beyan edilir ve (bayrak kapalıysa) 400 ile reddedilir — istemci sahte değeri
    * "gerçek ölçüm" gibi göndermez.
    */
-  const readFromScale = async (): Promise<{ kg: number; source: WeighSource } | null> => {
-    const read = await readScaleOnce(primaryScaleFor(scalePeripherals), {
-      onPairing: (m) => Toast.show({ type: 'info', text1: m.title, text2: m.detail, visibilityTime: 8000 }),
-    });
+  const readFromScale = async (
+    onScaleUnavailable?: () => void,
+  ): Promise<{ kg: number; source: WeighSource } | null> => {
+    const timed = await raceWithTimeout(
+      readScaleOnce(primaryScaleFor(scalePeripherals), {
+        onPairing: (m) => Toast.show({ type: 'info', text1: m.title, text2: m.detail, visibilityTime: 8000 }),
+      }),
+    );
+    if (timed.timedOut) {
+      // Eşleştirme/bağlanma süresiz bekleyebilir; 8 sn sonra elle kg yoluna düş.
+      if (onScaleUnavailable) onScaleUnavailable();
+      else Toast.show({ type: 'error', text1: 'Kantara ulaşılamadı', text2: '⋮ → Elle kg gir ile kaydedin.', visibilityTime: 6000 });
+      return null;
+    }
+    const read = timed.value;
     if (!read.ok) {
       Toast.show({ type: 'error', text1: read.error.title, text2: read.error.detail, visibilityTime: 6000 });
       return null;
@@ -81,12 +93,12 @@ export function useSackWeigh(onSaved: () => void) {
   });
 
   /** ⚖ tek dokunuş: oku → doğrudan kaydet → listeyi tazele. */
-  const weigh = async (sack: SackWeighTarget): Promise<void> => {
+  const weigh = async (sack: SackWeighTarget, opts?: { onScaleUnavailable?: () => void }): Promise<void> => {
     if (busyRef.current) return; // kantar meşgul — sessizce yok say
     busyRef.current = true;
     setWeighingSackId(sack.id);
     try {
-      const read = await readFromScale();
+      const read = await readFromScale(opts?.onScaleUnavailable);
       if (read == null) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
         return; // hata toast'ı readFromScale içinde verildi; DB'ye HİÇ gitmedik

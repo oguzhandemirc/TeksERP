@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Maximize2, PanelRight, Pencil, Plus, Wrench } from "lucide-react";
+import { Maximize2, PanelRight, Pencil, Plus, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,8 @@ import { buildOrderColumns, ORDER_DEFAULT_VISIBILITY } from "./columns";
 import { resolveOrderFilters, canBulkCreateWorkOrder } from "./orders-regime";
 import { orderService } from "./service";
 import { OrderCancelDialog } from "./OrderCancelDialog";
+import { OrderBulkCancelDialog } from "./OrderBulkCancelDialog";
+import { BulkCancelBarButton, BulkCancelMenuItem } from "@/components/operations/BulkCancelMenuItem";
 import { BulkCreateWorkOrderAction } from "./BulkCreateWorkOrderAction";
 import { useOpenTarget, useOpenTopLevel } from "@/components/layout/tabs/use-tab-target";
 import type { Order } from "./types";
@@ -45,7 +47,10 @@ export function OrdersPage() {
   const navigate = useNavigate();
   const openTarget = useOpenTopLevel();
   const openInPage = useOpenTarget();
-  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
+  // İptal hedefi: 1 sipariş → iş emri kararlı tekil diyalog; >1 → önizlemeli toplu diyalog.
+  const [cancelTargets, setCancelTargets] = useState<Order[] | null>(null);
+  const cancelOrder = cancelTargets?.length === 1 ? cancelTargets[0]! : null;
+  const bulkCancelOrders = cancelTargets && cancelTargets.length > 1 ? cancelTargets : null;
   const [stockLineOpen, setStockLineOpen] = useState(false);
   const { hasPermission } = useRoleAccess();
   // Form (yeni + düzenle) ve mutasyonları tek sahipte — kayıt sayfası da aynısını kullanır.
@@ -257,14 +262,14 @@ export function OrdersPage() {
               <ContextMenuItem onSelect={() => form.openEdit(order)}>
                 <Pencil /> Düzenle
               </ContextMenuItem>
-              {order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
-                <ContextMenuItem
-                  onSelect={() => setCancelOrder(order)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Ban /> İptal et
-                </ContextMenuItem>
-              )}
+              {/* Seçimin içindeki satırda eylem TÜM seçime uygulanır. */}
+              <BulkCancelMenuItem
+                row={order}
+                getSelected={() => table.getSelectedRowModel().rows.map((r) => r.original)}
+                hideSingle={order.status === "COMPLETED" || order.status === "CANCELLED"}
+                noun="siparişi"
+                onCancel={setCancelTargets}
+              />
             </PermissionGate>
             <ContextMenuSeparator />
             <CopyMenuItem label="Sipariş no" value={order.orderNumber} />
@@ -272,19 +277,19 @@ export function OrdersPage() {
         )}
         selectionHint={
           canBulkCreateWorkOrder(productionEnabled)
-            ? `${TERIM.terbiyeIsEmri.cumleBasi.yalin} açmak için bir veya daha fazla sipariş seçin.`
-            : null
+            ? `${TERIM.terbiyeIsEmri.cumleBasi.yalin} açmak veya iptal etmek için bir veya daha fazla sipariş seçin.`
+            : "Toplu iptal için bir veya daha fazla sipariş seçin."
         }
-        bulkActions={
-          canBulkCreateWorkOrder(productionEnabled)
-            ? (rows) => (
-                <BulkCreateWorkOrderAction
-                  orders={rows}
-                  onDone={() => table.resetRowSelection()}
-                />
-              )
-            : undefined
-        }
+        bulkActions={(rows) => (
+          <>
+            {canBulkCreateWorkOrder(productionEnabled) && (
+              <BulkCreateWorkOrderAction orders={rows} onDone={() => table.resetRowSelection()} />
+            )}
+            <PermissionGate permission="order:write">
+              <BulkCancelBarButton rows={rows} onCancel={setCancelTargets} />
+            </PermissionGate>
+          </>
+        )}
       />
           </>
         }
@@ -307,10 +312,16 @@ export function OrdersPage() {
 
       <OrderCancelDialog
         open={Boolean(cancelOrder)}
-        onOpenChange={(open) => !open && setCancelOrder(null)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
         orderId={cancelOrder?.id ?? null}
         orderNumber={cancelOrder?.orderNumber}
-        onCancelled={() => setCancelOrder(null)}
+        onCancelled={() => setCancelTargets(null)}
+      />
+      <OrderBulkCancelDialog
+        open={Boolean(bulkCancelOrders)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
+        orders={bulkCancelOrders ?? []}
+        onDone={() => table.resetRowSelection()}
       />
 
       {form.dialogs}

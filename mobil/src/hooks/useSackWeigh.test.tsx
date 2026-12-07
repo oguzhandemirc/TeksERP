@@ -225,4 +225,57 @@ describe("useSackWeigh — tek dokunuş tartı", () => {
     expect(mockWeighSack).toHaveBeenCalledTimes(1);
     expect(mockWeighSack).toHaveBeenCalledWith("s1", { weightKg: 42.5, source: "SCALE" });
   });
+
+  describe("8) kantar 8 sn içinde cevap vermezse (eşleştirme/bağlanma asılı)", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it("8a) weighSack çağrılmaz, elle kg geri çağrısı açılır, geç sonuç yutulur", async () => {
+      let release: (v: string) => void = () => {};
+      mockReadImpl = () => new Promise<string>((res) => { release = res; });
+      const onScaleUnavailable = jest.fn();
+      const { result } = setup();
+
+      let first: Promise<void>;
+      act(() => {
+        first = result.current.weigh({ id: "s1", label: "CV1" }, { onScaleUnavailable });
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(7999);
+      });
+      expect(onScaleUnavailable).not.toHaveBeenCalled();
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(1);
+        await first!;
+      });
+      expect(onScaleUnavailable).toHaveBeenCalledTimes(1);
+      expect(result.current.busy).toBe(false);
+
+      // Geç gelen okuma ikinci yazma ya da toast üretmez.
+      const toastsBefore = mockToast.mock.calls.length;
+      await act(async () => {
+        release("42.5");
+        await jest.advanceTimersByTimeAsync(10);
+      });
+      expect(mockWeighSack).not.toHaveBeenCalled();
+      expect(mockToast.mock.calls.length).toBe(toastsBefore);
+    });
+
+    it("8b) geri çağrı yoksa 'Kantara ulaşılamadı' toast'ı", async () => {
+      mockReadImpl = () => new Promise<string>(() => {});
+      const { result } = setup();
+      let first: Promise<void>;
+      act(() => {
+        first = result.current.weigh({ id: "s1", label: "CV1" });
+      });
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(8000);
+        await first!;
+      });
+      expect(mockWeighSack).not.toHaveBeenCalled();
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ text1: "Kantara ulaşılamadı" }),
+      );
+    });
+  });
 });

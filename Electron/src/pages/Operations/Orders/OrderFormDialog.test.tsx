@@ -118,3 +118,33 @@ describe("OrderFormDialog — boyut (⑤)", () => {
     expect(src).toMatch(/min-h-0 flex-1 overflow-y-auto/);
   });
 });
+
+describe("OrderFormDialog — kirliyken kapatma onayı (2026-12-07)", () => {
+  const renderClose = () => {
+    const onOpenChange = vi.fn();
+    renderWithProviders(<OrderFormDialog open onOpenChange={onOpenChange} onSubmit={(() => Promise.resolve()) as never} />);
+    return onOpenChange;
+  };
+
+  it("temiz form Vazgeç / Esc ile sormadan kapanır", async () => {
+    const onOpenChange = renderClose();
+    await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    onOpenChange.mockClear();
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("⭐ kalem girilmiş form: Esc ve Vazgeç ONAY sorar; 'Formda kal' açık tutar, 'Kapat, kaydetme' kapatır", async () => {
+    const onOpenChange = renderClose();
+    await userEvent.click(screen.getByRole("button", { name: "stub-satır-gir" }));
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(await screen.findByText("Kaydedilmemiş değişiklikler")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Formda kal" }));
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Kapat, kaydetme" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
