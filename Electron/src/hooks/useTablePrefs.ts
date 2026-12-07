@@ -52,7 +52,7 @@ export function useTablePrefs<T>(
   columns?: readonly ColumnDef<T>[],
   legacyHiddenDefaults?: readonly string[],
 ) {
-  return useTablePrefsFrom(usePreferences(), tableKey, initialVisibility, columns, legacyHiddenDefaults);
+  return useTablePrefsFrom(usePreferences(), tableKey, initialVisibility, { columns, legacyHiddenDefaults });
 }
 
 type Prefs = ReturnType<typeof usePreferences>["prefs"];
@@ -70,15 +70,14 @@ export function useOptionalTablePrefs<T>(tableKey: string, initialVisibility?: V
     setPreference: (patch: PreferencePatch) =>
       setLocal((cur) => ({ ...cur, ...(typeof patch === "function" ? patch(cur as Prefs) : patch) })),
   };
-  return useTablePrefsFrom(ctx ?? fallback, tableKey, initialVisibility, columns);
+  return useTablePrefsFrom(ctx ?? fallback, tableKey, initialVisibility, { columns });
 }
 
 function useTablePrefsFrom<T>(
   { prefs, setPreference }: { prefs: Prefs; setPreference: (patch: PreferencePatch) => void },
   tableKey: string,
-  initialVisibility?: VisibilityState,
-  columns?: readonly ColumnDef<T>[],
-  legacyHiddenDefaults?: readonly string[],
+  initialVisibility: VisibilityState | undefined,
+  { columns, legacyHiddenDefaults }: { columns?: readonly ColumnDef<T>[]; legacyHiddenDefaults?: readonly string[] },
 ) {
   const idsStr = columnIdsOf(columns).join("\n");
   const columnOrder = useMemo(
