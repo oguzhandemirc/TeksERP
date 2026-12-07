@@ -9,6 +9,7 @@ import type { AppPreferences } from "@/types/preferences";
 import { useDataTable } from "./useDataTable";
 import { resetColumnLayout } from "@/components/data-table/column-arrange";
 import { columnIdsOf, placeNewColumns } from "./useTablePrefs";
+import { VISIBILITY_REV_KEY } from "@/lib/table-visibility";
 
 // Sunucudaki blob'un yerine bellek içi kopya — setPreference PreferencesProvider gibi birleştirir.
 let store: AppPreferences = {};
@@ -53,7 +54,8 @@ describe("useDataTable — sütun tercihleri", () => {
     act(() => api!.table.getColumn("b")!.toggleVisibility(false));
     expect(store.tableSizing).toEqual({ other: { x: 90 }, orders: { a: 212 } });
     expect(store.tableOrder).toEqual({ orders: ["b", "a"] });
-    expect(store.tableVisibility).toEqual({ orders: { b: false } });
+    // İşaret: bundan sonra her saklı değer bilinçli tercihtir (`lib/table-visibility`).
+    expect(store.tableVisibility).toEqual({ orders: { b: false, [VISIBILITY_REV_KEY]: true } });
     first.unmount();
 
     mount();

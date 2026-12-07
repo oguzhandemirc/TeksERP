@@ -262,7 +262,14 @@ export class WorkOrderService {
     (T & {
       producedMeters: number;
       inputMeters: number;
+      /** ESKİ alan (eski istemci + bulut `siparisMetre`): bağlı kalemlerin `quantity` toplamı, birim AYRIMSIZ. */
       orderedMeters: number;
+      /** Yalnız MT bağlı aktif kalemlerin istenen toplamı. */
+      orderedMeasuredMeters: number;
+      /** Yalnız MT bağlı kalemlerin AÇIK (bakiye) toplamı — `lineOpenQty`. */
+      orderedOpenMeters: number;
+      /** Metre dışı (KG/ADET) bağlı kalem sayısı — yukarıdaki iki sayıya girmez. */
+      orderedUnmeasuredLines: number;
       /** Bağlı siparişlerin DISTINCT müşterileri (bağlanma sırası, ≤5) + toplam; bağsız İE'de top sahipleri — liste "Müşteri" kolonu. */
       customers: { id: string; name: string }[];
       customerCount: number;

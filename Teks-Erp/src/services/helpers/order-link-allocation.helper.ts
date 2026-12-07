@@ -24,6 +24,7 @@ import { ORDER_ALLOCATION_EVENT_FIELD } from "../../constants/workorder-event-la
 import {
   readAllocationBases,
   sumAllocatedByWorkOrder,
+  summarizeAllocations,
   toAllocationSummary,
   type AllocationBasis,
   type AllocationSummary,
@@ -79,12 +80,18 @@ async function sumAllocated(db: Db, workOrderId: string): Promise<Prisma.Decimal
   return (await sumAllocatedByWorkOrder(db, [workOrderId])).get(workOrderId) ?? D(0);
 }
 
-/** Okuma yüzü (detay) — liste `summarizeAllocations`ın tek elemanlısı; iki yüzey aynı sayıyı söyler. */
+/** Okuma yüzü (detay) — liste `summarizeAllocations`ın tek elemanlısı (örtük pay dahil); iki yüzey aynı sayıyı söyler. */
 export async function summarizeAllocation(db: Db, workOrderId: string): Promise<AllocationSummary> {
-  return toAllocationSummary(await readAllocationBasis(db, workOrderId), await sumAllocated(db, workOrderId));
+  return (
+    (await summarizeAllocations(db, [workOrderId])).get(workOrderId) ??
+    toAllocationSummary({ basis: null, basisKind: "NONE" }, D(0))
+  );
 }
 
-/** Tavan aşımı → 400; tx içinde çağrılır, fırlatınca yazım geri alınır. Teslim toleransı burada OKUNMAZ. */
+/**
+ * Tavan aşımı → 400; tx içinde çağrılır, fırlatınca yazım geri alınır. Teslim toleransı burada OKUNMAZ.
+ * Yalnız SAKLANAN `allocatedQty`yi sayar (`implicit` hep false) — örtük pay kapıya girmez.
+ */
 export async function assertAllocationWithinBasisTx(tx: Tx, workOrderId: string): Promise<AllocationSummary> {
   const { basis, basisKind } = await readAllocationBasis(tx, workOrderId);
   const allocated = await sumAllocated(tx, workOrderId);

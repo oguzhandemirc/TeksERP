@@ -29,6 +29,8 @@ export async function attachWorkOrderAllocationColumns<T extends { id: string }>
   const byWo = await summarizeAllocations(prisma, rows.map((r) => r.id));
   return rows.map((r) => {
     const a = byWo.get(r.id);
-    return { ...r, allocation: a, allocationState: a ? allocationStateOf(a.allocated, a.basis, tolerancePct) : "NONE" };
+    // Örtük pay tanımı gereği tamdır: tavanın sipariş miktarını aşan kısmı stoktur, eksik pay değil.
+    const state: AllocationState = !a ? "NONE" : a.implicit ? "FULL" : allocationStateOf(a.allocated, a.basis, tolerancePct);
+    return { ...r, allocation: a, allocationState: state };
   });
 }
