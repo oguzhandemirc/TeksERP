@@ -7,8 +7,8 @@ import { Callout } from "@/components/ui/callout";
  *
  * Kök CLAUDE.md yıkıcı-işlem kuralının doğal sonucu: etkilenen kayıtlar
  * görülmeden onay alınamaz, dolayısıyla önizleme hatası onay düğmesini kilitler.
- * Bu kalıp WorkOrderCancelDialog / WorkOrderCompleteDialog / CancelShipmentDialog
- * içinde üç kez kopyalanmıştı — tek kaynağa alındı.
+ * Bu kalıp eski iptal/kapatma diyaloglarında ve CancelShipmentDialog içinde
+ * üç kez kopyalanmıştı — tek kaynağa alındı.
  */
 export function PreviewErrorBlock({
   message,

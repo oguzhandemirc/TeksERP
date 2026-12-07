@@ -2,7 +2,7 @@ import { workOrderTypeLabels } from "@/types/enums";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Ban, FileStack, PanelRight, Pencil, Plus, Printer } from "lucide-react";
+import { FileStack, Flag, PanelRight, Pencil, Plus, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,8 @@ import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
+import { canFinishWorkOrder } from "./finish-wizard";
 import { WorkOrderBulkDocsDialog } from "./WorkOrderBulkDocsDialog";
 import type { BulkWorkOrder } from "./bulkDocs";
 import { useTargetQuantityEnabled } from "@/hooks/usePricingEnabled";
@@ -210,12 +211,12 @@ export function WorkOrdersPage() {
               <ContextMenuItem onSelect={() => handleEdit(wo)}>
                 <Pencil /> Düzenle
               </ContextMenuItem>
-              {wo.status !== "COMPLETED" && wo.status !== "CANCELLED" && wo.status !== "SUPERSEDED" && (
+              {canFinishWorkOrder(wo) && (
                 <ContextMenuItem
                   onSelect={() => setCancelWo(wo)}
                   className="text-destructive focus:text-destructive"
                 >
-                  <Ban /> İptal et
+                  <Flag /> Bitir
                 </ContextMenuItem>
               )}
             </PermissionGate>
@@ -241,12 +242,12 @@ export function WorkOrdersPage() {
         workOrders={bulkDocsFor ?? []}
         onDone={() => table.resetRowSelection()}
       />
-      <WorkOrderCancelDialog
+      <WorkOrderFinishWizard
         open={Boolean(cancelWo)}
         onOpenChange={(open) => !open && setCancelWo(null)}
         workOrderId={cancelWo?.id ?? null}
-        batchNumber={cancelWo?.workOrderNumber}
-        onCancelled={() => setCancelWo(null)}
+        workOrderNumber={cancelWo?.workOrderNumber}
+        onFinished={() => setCancelWo(null)}
       />
     </PageShell>
   );

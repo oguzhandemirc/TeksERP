@@ -26,7 +26,6 @@ vi.mock("./WorkOrderEventsSheet", () => ({ WorkOrderEventsSheet: Null }));
 vi.mock("./WorkOrderDocumentsDialog", () => ({ WorkOrderDocumentsDialog: Null }));
 vi.mock("./TravelerCardPrintDialog", () => ({ TravelerCardPrintDialog: Null }));
 vi.mock("./FasonSevkPrintDialog", () => ({ FasonSevkPrintDialog: Null }));
-vi.mock("./WorkOrderCompleteDialog", () => ({ WorkOrderCompleteDialog: Null }));
 vi.mock("./LinkOrderDialog", () => ({ LinkOrderDialog: Null }));
 vi.mock("./ChangeTargetDialog", () => ({ ChangeTargetDialog: Null }));
 vi.mock("./FasonReceiveDialog", () => ({ FasonReceiveDialog: Null }));
@@ -34,8 +33,8 @@ vi.mock("./AddBatchDialog", () => ({ AddBatchDialog: Null }));
 vi.mock("./UnlinkOrderDialog", () => ({ UnlinkOrderDialog: Null }));
 // Başlığa geri konursa §1 ölçsün diye işaretli kopya (Router istemesin).
 vi.mock("@/components/print/PrintHistoryLink", () => ({ PrintHistoryLink: () => <a data-testid="print-history-link" /> }));
-vi.mock("./WorkOrderCancelDialog", () => ({
-  WorkOrderCancelDialog: ({ open }: { open: boolean }) => (open ? <div data-testid="cancel-dialog" /> : null),
+vi.mock("./WorkOrderFinishWizard", () => ({
+  WorkOrderFinishWizard: ({ open }: { open: boolean }) => (open ? <div data-testid="finish-wizard" /> : null),
 }));
 
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
@@ -79,21 +78,19 @@ describe("WorkOrderDetailSheet eylemleri", () => {
     ]);
   });
 
-  it("§2 Diğer menüsü: kayıtlar, Baskı geçmişi, ayırıcı, Kapat, İptal Et (kırmızı) → iptal diyaloğu", async () => {
+  it("§2 Diğer menüsü: kayıtlar, Baskı geçmişi, ayırıcı, Bitir (kırmızı) → bitirme sihirbazı", async () => {
     renderSheet(mkWo("IN_PROGRESS"), { perms: FULL, onEdit: () => {} });
-    expect(await openMenu("wo-actions-diger")).toEqual([
-      "Fason Kabul", "Belgeler", "Hareketler", "Baskı geçmişi", "Kapat", "İptal Et",
-    ]);
-    // Ayırıcı Kapat'tan ÖNCE: durum geçişleri (Kapat + İptal) kayıtlardan ayrı blokta.
+    expect(await openMenu("wo-actions-diger")).toEqual(["Fason Kabul", "Belgeler", "Hareketler", "Baskı geçmişi", "Bitir"]);
+    // Ayırıcı Bitir'den ÖNCE: durum geçişi kayıtlardan ayrı blokta; eski Kapat/İptal Et çifti YOK.
     const order = Array.from(screen.getByRole("menu").children).map((el) =>
       el.getAttribute("role") === "separator" ? "—" : el.textContent?.trim(),
     );
-    expect(order).toEqual(["Fason Kabul", "Belgeler", "Hareketler", "Baskı geçmişi", "—", "Kapat", "İptal Et"]);
-    const cancel = screen.getByTestId("wo-action-cancel");
-    expect(cancel.className).toContain("text-destructive");
-    expect(screen.queryByTestId("cancel-dialog")).toBeNull();
-    await userEvent.click(cancel);
-    expect(screen.getByTestId("cancel-dialog")).toBeTruthy();
+    expect(order).toEqual(["Fason Kabul", "Belgeler", "Hareketler", "Baskı geçmişi", "—", "Bitir"]);
+    const finish = screen.getByTestId("wo-action-finish");
+    expect(finish.className).toContain("text-destructive");
+    expect(screen.queryByTestId("finish-wizard")).toBeNull();
+    await userEvent.click(finish);
+    expect(screen.getByTestId("finish-wizard")).toBeTruthy();
   });
 
   it("§3 Baskı geçmişi menüden kaydın baskılarını açar ve paneli kapatır", async () => {
