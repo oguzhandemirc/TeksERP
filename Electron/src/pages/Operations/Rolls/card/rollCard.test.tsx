@@ -110,6 +110,18 @@ describe("top bilgileri tablosu", () => {
     expect(screen.queryByTestId("roll-info-property")).toBeNull();
     expect(screen.queryByTestId("roll-info-flags")).toBeNull();
   });
+  it("§7x çıkış anı kalite/en: donmamışta satır yok; aynıysa düz; düzeltildiyse '(sonradan değişti)'", () => {
+    const frozenless = info({ exitQualityGrade: null });
+    expect(screen.queryByTestId("roll-info-exit")).toBeNull();
+    expect(screen.getByTestId("roll-info-quality")).toBeTruthy();
+    frozenless.unmount();
+    const same = info({ qualityGrade: "A", width: 160, exitQualityGrade: "A", exitWidth: "160" });
+    expect(screen.getByTestId("roll-info-exit").textContent).toBe("Kalite: A · En: 160 cm");
+    same.unmount();
+    info({ qualityGrade: "A1", width: 150, exitQualityGrade: "", exitWidth: 160 });
+    expect(screen.getByTestId("roll-info-exit").textContent).toContain("Kalite: girilmemiş · En: 160 cm");
+    expect(screen.getByTestId("roll-info-exit-changed")).toBeTruthy();
+  });
   it("§7c dolu değerler: metre ilk/kalan, kat+biçim, aşama, durum+depo, kg+kaynak, en, etikette yazanlar", () => {
     info({
       qualityGrade: "A", foldType: "4-KAT", stage: "FINISHED", warehouse: { id: "w", code: "D", name: "EMANET DEPO" },

@@ -72,6 +72,7 @@ import { isConsignedRoll } from "../helpers/stock-ownership.helper";
 import { applyTamburCapabilitiesTx, closeOrphanRollErrors } from "./shared";
 import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.helper";
 import { qtyText } from "../helpers/qty-text.helper";
+import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
 // Kesim etiket NİYETİ (hedef sipariş kalemi / müşteri var-mı + müşteri isActive;
 // hiçbiri yoksa stok) `helpers/label-intent.helper.ts`'te yaşar — eskiden bu
@@ -778,6 +779,8 @@ export async function finalize(
               seg.qualityGrade != null
                 ? qualityGradeIdByCode.get(seg.qualityGrade) ?? null
                 : null,
+            // ÇIKIŞ ANI donmuş kalite + en (sonraki düzeltme dokunmaz).
+            ...frozenExitData(seg.qualityGrade, childWidth),
             // Çocuk, İŞLEMİN YAPILDIĞI Tambur adımını damgalar (cutOpenFabric
             // paritesi) — parent kalıtımı değil: parent producedInStepId=null
             // olabilir (Top Kesme çocuğu) ve üretim atfı/istatistik çocuğun

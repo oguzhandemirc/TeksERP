@@ -64,6 +64,7 @@ import type { TamburService } from "../tambur.service";
 import { applyTamburCapabilitiesTx, cutReplay, type TamburServiceThis } from "./shared";
 import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.helper";
 import { qtyText } from "../helpers/qty-text.helper";
+import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
 export async function cutOpenFabric(this: TamburServiceThis, 
     ...args: Parameters<TamburService["cutOpenFabricInner"]>
@@ -330,6 +331,7 @@ export async function cutOpenFabricInner(
         status: childStatus,
         qualityGrade: resolvedQualityGrade,
         qualityGradeId: resolvedQualityGradeId,
+        ...frozenExitData(resolvedQualityGrade, cutWidth.width), // ÇIKIŞ ANI donmuş kalite + en
         producedInStepId: tamburStepId,
         parentRollId: parent.id,
         // EMANET sahipliği doğum niteliğidir: müşterinin kumaşından kesilen parça da onundur (H10).

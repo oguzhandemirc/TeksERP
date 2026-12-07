@@ -53,6 +53,7 @@ import { applyTamburCapabilitiesTx, closeOrphanRollErrors, liveCutChildIdsTx } f
 import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.helper";
 import { rollLabelKindOf } from "../helpers/roll-stage.helper";
 import { qtyText } from "../helpers/qty-text.helper";
+import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
 // eslint-disable-next-line max-params -- özgün metot 5 parametreli ve uyarısı cephedeki imzada sayılır; ailenin max-params katkısı bölme öncesi gibi İKİ
 export async function finalizeWarehouseCut(
@@ -299,6 +300,7 @@ export async function finalizeWarehouseCut(
             status: childStatus,
             qualityGrade: childQualityGrade,
             qualityGradeId: childQualityGradeId,
+            ...frozenExitData(childQualityGrade, remainingWidth.width), // ÇIKIŞ ANI donmuş kalite + en
             parentRollId: parent.id,
             // EMANET sahipliği doğum niteliğidir: müşterinin kumaşından kesilen parça da onundur (H10).
             ownerCustomerId: parent.ownerCustomerId ?? null,

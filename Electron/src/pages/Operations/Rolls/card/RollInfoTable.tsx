@@ -23,6 +23,21 @@ function Row({ label, testId, children }: { label: string; testId?: string; chil
 
 const join = (...parts: Array<string | null | undefined>) => parts.filter((p) => p && p.trim()).join(" · ");
 
+/** Üretimden çıkış anı (donmuş) kalite + en; donmamış eski kayıtta satır çizilmez. Fark varsa vurgulanır. */
+function ExitRow({ roll }: { roll: Roll }) {
+  if (roll.exitQualityGrade == null) return null;
+  const exitWidth = roll.exitWidth != null ? Number(roll.exitWidth) : null;
+  const changed = roll.exitQualityGrade !== (roll.qualityGrade ?? "") || exitWidth !== (roll.width != null ? Number(roll.width) : null);
+  return (
+    <Row label="Üretimden çıkışta" testId="roll-info-exit">
+      <span className={changed ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>
+        {join(`Kalite: ${roll.exitQualityGrade || "girilmemiş"}`, exitWidth != null ? `En: ${num(exitWidth)} cm` : null)}
+      </span>
+      {changed && <span className="ml-2 text-muted-foreground" data-testid="roll-info-exit-changed">(sonradan değişti)</span>}
+    </Row>
+  );
+}
+
 function LastPrintRow({ roll }: { roll: Roll }) {
   const [open, setOpen] = useState(false);
   const snap = roll.lastLabelSnapshot ?? null;
@@ -77,6 +92,7 @@ export function RollInfoTable({ roll, emanetEnabled, onOpenRoll }: Props) {
               <span className="tabular-nums">{num(roll.initialQty)} m / <span className="font-semibold">{num(roll.currentQty)} m</span></span>
             </Row>
             <Row label="Kalite" testId="roll-info-quality">{roll.qualityGrade}</Row>
+            <ExitRow roll={roll} />
             {/* İşlem özellikleri veri güdümlü: değerli olan kendi satırında, işaretler tek satırda. */}
             {valued.map((p) => <Row key={p.key} label={p.label} testId="roll-info-property">{p.value}</Row>)}
             {flags.length > 0 && <Row label="İşlemler" testId="roll-info-flags">{flags.join(" · ")}</Row>}

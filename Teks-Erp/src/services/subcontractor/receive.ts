@@ -46,6 +46,7 @@ import type { SubcontractorService } from "../subcontractor.service";
 import { emitSubcontractReceivedTx, emitSubcontractShrinkTx } from "../notification-sources/depo";
 import { qtyText } from "../helpers/qty-text.helper";
 import { normalizeShadeCode } from "../helpers/shade-group.helper";
+import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
 // Refakat kartı okutma izi (TravelerCardScan) — tx İÇİNDE; audit'i çağıran eylem basar.
 // Bu dosyada durur: aile içinde audit taşıyan bir modülde (test_audit_muafiyeti §7 dosya düzeyi).
@@ -989,6 +990,9 @@ export async function receiveInner(
             form: RollForm.ACIK,
             qualityGrade: null,
             qualityGradeId: null,
+            // ÇIKIŞ ANI — yalnız son adım fasonsa (top burada üretimden çıkar); ara adımda
+            // doğan top çıkışını rotanın son adımında (`finalizeRollsAtLastStep`) yapar.
+            ...(bornStatus === RollStatus.WAREHOUSE ? frozenExitData(null, bornWidth) : {}),
             entrySource: "SUBCONTRACTOR_RETURN",
             stage: bornStage,
             parentReceiptId: receipt.id,

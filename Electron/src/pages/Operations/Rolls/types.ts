@@ -79,6 +79,10 @@ export interface Roll {
   /** Kalite yalnız kalite istasyonlarında (KK1 opsiyonel giriş, KK2/Kurşun,
    *  Tambur) belirlenir → kaliteye bakılmamış toplarda null ("—" gösterilir). */
   qualityGrade: string | null;
+  /** Üretimden ÇIKIŞ anında donmuş kalite + en (sonraki düzeltme değiştirmez). null = donmamış eski kayıt;
+   *  '' = çıkışta kalitesi girilmemişti. Eski sunucu alanı göndermez (undefined). */
+  exitQualityGrade?: string | null;
+  exitWidth?: number | string | null;
   /** Topun fiziksel biçimi — TOP (Tambur/ham giriş çocuğu) | ACIK (Tambur-dışı
    *  finalize + fason dönüşü açık kumaş). Otomatik türetilir, operatör seçmez. */
   form: "TOP" | "ACIK";

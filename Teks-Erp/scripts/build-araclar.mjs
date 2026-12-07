@@ -41,6 +41,7 @@ const ARACLAR = [
   // bkz. arsiv 2026-09-27 thinkpad-1 provasi (ayri arac paketi neden secilmedi).
   { giris: "scripts/backfill_roll_status_events.ts", cikti: "dist/tools/backfill_roll_status_events.cjs" },
   { giris: "scripts/backfill_roll_fold_and_reason.ts", cikti: "dist/tools/backfill_roll_fold_and_reason.cjs" },
+  { giris: "scripts/backfill_roll_exit_quality.ts", cikti: "dist/tools/backfill_roll_exit_quality.cjs" },
   { giris: "scripts/fix_tambur_undo_cancel_marker.ts", cikti: "dist/tools/fix_tambur_undo_cancel_marker.cjs" },
   { giris: "scripts/backfill_workorder_events.ts", cikti: "dist/tools/backfill_workorder_events.cjs" },
   { giris: "scripts/kartela_durum_anomali.ts", cikti: "dist/tools/kartela_durum_anomali.cjs" },
