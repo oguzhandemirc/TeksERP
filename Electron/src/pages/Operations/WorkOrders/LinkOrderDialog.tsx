@@ -215,8 +215,8 @@ export function LinkOrderDialog({
                       <div className="font-medium">
                         {l.openQty === null ? "ölçülmüyor" : `${fmt(l.openQty)} m`}
                       </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {fmt(l.quantity)} istendi
+                      <div className="whitespace-nowrap text-[11px] text-muted-foreground">
+                        {fmt(l.quantity)} istendi · {l.openQty === null ? "metre dışı" : `${fmt(l.shippedQty)} sevk`}
                       </div>
                     </td>
                     <td className="p-2 text-xs">

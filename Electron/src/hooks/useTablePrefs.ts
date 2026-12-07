@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { ColumnDef, ColumnSizingState, OnChangeFn, VisibilityState } from "@tanstack/react-table";
 import { useOptionalPreferences, usePreferences, type PreferencePatch } from "@/providers/PreferencesProvider";
+import { resolveVisibility, toStoredVisibility } from "@/lib/table-visibility";
 
 /** Tablo-başı tercih haritasına yaz; `null` = anahtarı düşür ("Sütunları sıfırla", 64KB tavanı). */
 export function withTableEntry<V>(map: Record<string, V> | undefined, key: string, value: V | null): Record<string, V> {
@@ -45,8 +46,13 @@ export function placeNewColumns(saved: readonly string[], ids: readonly string[]
  * Sütun sırası + görünürlüğü + genişliği — kullanıcı tercihinde (backend, cihazdan bağımsız) tablo anahtarı başına.
  * `useDataTable` (cursor'lı) ve `useLocalTable` (veriyi sayfa getirir) AYNI kaydı okur/yazar.
  */
-export function useTablePrefs<T>(tableKey: string, initialVisibility?: VisibilityState, columns?: readonly ColumnDef<T>[]) {
-  return useTablePrefsFrom(usePreferences(), tableKey, initialVisibility, columns);
+export function useTablePrefs<T>(
+  tableKey: string,
+  initialVisibility?: VisibilityState,
+  columns?: readonly ColumnDef<T>[],
+  legacyHiddenDefaults?: readonly string[],
+) {
+  return useTablePrefsFrom(usePreferences(), tableKey, initialVisibility, columns, legacyHiddenDefaults);
 }
 
 type Prefs = ReturnType<typeof usePreferences>["prefs"];
@@ -72,6 +78,7 @@ function useTablePrefsFrom<T>(
   tableKey: string,
   initialVisibility?: VisibilityState,
   columns?: readonly ColumnDef<T>[],
+  legacyHiddenDefaults?: readonly string[],
 ) {
   const idsStr = columnIdsOf(columns).join("\n");
   const columnOrder = useMemo(
@@ -79,10 +86,12 @@ function useTablePrefsFrom<T>(
     [prefs.tableOrder, tableKey, idsStr],
   );
   const initialVisibilityStr = JSON.stringify(initialVisibility);
+  const legacyHiddenStr = (legacyHiddenDefaults ?? []).join("\n");
+  // Varsayılanı kapalıdan açığa çevrilen sütunun eski saklı `false`ı düşer (`lib/table-visibility`).
   const columnVisibility = useMemo<VisibilityState>(
-    () => ({ ...initialVisibility, ...(prefs.tableVisibility?.[tableKey] ?? {}) }),
+    () => resolveVisibility(initialVisibility, prefs.tableVisibility?.[tableKey], legacyHiddenDefaults),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [prefs.tableVisibility, tableKey, initialVisibilityStr],
+    [prefs.tableVisibility, tableKey, initialVisibilityStr, legacyHiddenStr],
   );
   const columnSizing = useMemo<ColumnSizingState>(() => prefs.tableSizing?.[tableKey] ?? {}, [prefs.tableSizing, tableKey]);
   const onColumnOrderChange: OnChangeFn<string[]> = (updater) => {
@@ -91,7 +100,7 @@ function useTablePrefsFrom<T>(
   };
   const onColumnVisibilityChange: OnChangeFn<VisibilityState> = (updater) => {
     const next = typeof updater === "function" ? updater(columnVisibility) : updater;
-    setPreference({ tableVisibility: withTableEntry(prefs.tableVisibility, tableKey, Object.keys(next).length ? next : null) });
+    setPreference({ tableVisibility: withTableEntry(prefs.tableVisibility, tableKey, Object.keys(next).length ? toStoredVisibility(next) : null) });
   };
   const onColumnSizingChange: OnChangeFn<ColumnSizingState> = (updater) => {
     const next = typeof updater === "function" ? updater(columnSizing) : updater;
