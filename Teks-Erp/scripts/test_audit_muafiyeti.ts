@@ -220,7 +220,9 @@ function main(): void {
   // 44 → 45 (2026-11-19, bildirim yönetimi): `notification-preference.service.ts` — NotificationPreference artık
   // yönetici yolunda (`notification-preference-admin.service.ts`, kişi kartı) audit'li, model muafiyeti öldü; bu dosya
   // kişinin KENDİ tercih yazımıdır (KULLANICI_TERCIHI: yalnız kendi gelen kutusu, rapor sayısı türemez).
-  const AUDITSIZ_YAZICI_TABAN = 45;
+  // 45 → 46 (2026-12-07, iş emrini bitir): `workorder/finish-engine.ts` — bitir akışının tx İÇİ adımları (geri çevirme,
+  // ölçülmemiş metre sapması, motor ham stoğu); audit'i çağıran eylem basar (`cancel.ts` · `complete.ts`) — EBEVEYN_EYLEMDE.
+  const AUDITSIZ_YAZICI_TABAN = 46;
   const auditsizYazici: string[] = [];
   for (const [rel, s] of metin) {
     if (auditDosya.has(rel) || /tableName:\s*"/.test(s)) continue;

@@ -28,6 +28,7 @@ import { dispatch as dispatchImpl, bulkDispatchStep as bulkDispatchStepImpl, tra
 import { cancel as cancelImpl, cancelBulk as cancelBulkImpl, getUndoTransferPreview as getUndoTransferPreviewImpl, undoTransfer as undoTransferImpl } from "./subcontractor/dispatch-cancel";
 import { receive as receiveImpl, receiveInner as receiveInnerImpl } from "./subcontractor/receive";
 import { reopenRemainder as reopenRemainderImpl, closeRemainder as closeRemainderImpl } from "./subcontractor/remainder";
+import { returnRemainderInside as returnRemainderInsideImpl } from "./subcontractor/remainder-return";
 import { listDispatches as listDispatchesImpl, getDispatch as getDispatchImpl, listReceipts as listReceiptsImpl, getReceipt as getReceiptImpl, getDispatchDyeOverlay as getDispatchDyeOverlayImpl, getReceiptPrintSnapshot as getReceiptPrintSnapshotImpl } from "./subcontractor/read";
 import { previewDirectShip as previewDirectShipImpl, executeDirectShip as executeDirectShipImpl } from "./subcontractor/direct-ship";
 import type { SubcontractorServiceThis } from "./subcontractor/shared";
@@ -376,6 +377,14 @@ export class SubcontractorService {
     userId?: string,
   ): Promise<ApiResponse<{ rollId: string; closedQty: number }>> {
     return closeRemainderImpl(data, userId);
+  }
+
+  /** İş emrini bitir: kısmi kabul kalanı içeri alınır (sapmasız, kalem kapanır) — `subcontractor/remainder-return.ts`. */
+  async returnRemainderInside(
+    data: { stepId: string; rollId: string; reasonText: string },
+    userId?: string,
+  ): Promise<{ rollId: string; qty: number }> {
+    return returnRemainderInsideImpl(data, userId);
   }
 
   // ===========================================================================

@@ -30,6 +30,7 @@ import {
 import { TERIM } from "../../constants/terim";
 import { type WorkOrderSpecLine } from "../helpers/workorder-line-spec.helper";
 import type { WorkOrderService } from "../workorder.service";
+import type { FinishEngineOptions } from "./finish-engine";
 
 // Prisma.Decimal | number | null | undefined → number | null (karşılaştırma için)
 export function normNum(v: Prisma.Decimal | number | null | undefined): number | null {
@@ -225,6 +226,8 @@ export interface CancelWorkOrderInput {
    * seçim yapmaz. Tek tek karar gerekiyorsa `dispositions` zaten var.
    */
   fasonAction?: "RETURN_TO_STOCK" | "SCRAP";
+  /** İş emrini bitir — YALNIZ `workorder-finish.service` geçirir, HTTP gövdesinden gelmez (Zod düşürür). */
+  finish?: FinishEngineOptions;
 }
 
 /**

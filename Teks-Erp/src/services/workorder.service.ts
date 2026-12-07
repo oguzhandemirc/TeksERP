@@ -53,6 +53,7 @@ import type { CancelWorkOrderInput, WorkOrderCreateInput, WorkOrderServiceThis }
 
 export { WO_LIST_CUSTOMER_LINKS } from "./workorder/list";
 export type { CancelWorkOrderTxInput } from "./workorder/cancel";
+export type { FinishEngineOptions } from "./workorder/finish-engine";
 export type { CloseDisposition, CloseDispositionInput, CompleteWorkOrderInput } from "./workorder/complete";
 export { assertRouteRefsActive } from "./workorder/shared";
 export type { CancelDisposition, CancelWorkOrderInput, WorkOrderCreateInput } from "./workorder/shared";
