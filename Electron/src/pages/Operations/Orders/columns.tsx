@@ -148,12 +148,20 @@ function MetreCell({ order }: { order: Order }) {
   );
 }
 
-/** "Planlanan pay" sütunu kimliği — sütun seçicide varsayılan KAPALI doğar. */
+/** "Planlanan pay" sütunu kimliği — 2026-12-07'den beri varsayılan AÇIK (önce kapalı doğuyordu). */
 export const ALLOCATED_COLUMN_ID = "allocated";
-export const ORDER_DEFAULT_VISIBILITY = { [ALLOCATED_COLUMN_ID]: false } as const;
+/** Varsayılan görünürlük: hepsi açık (kullanıcı tercihi bunun üstüne yazar). */
+export const ORDER_DEFAULT_VISIBILITY = {} as const;
+/** Varsayılanı kapalıdan açığa çevrilen sütunlar — eski saklı `false` bir kez düşer (`lib/table-visibility`). */
+export const ORDER_LEGACY_HIDDEN_COLUMNS: readonly string[] = [ALLOCATED_COLUMN_ID];
 // Fonksiyon: TERIM.terbiyeIsEmri okuma anında rejimden çözülür (modül sabiti donar).
 const orderAllocationTitle = () =>
   `${TERIM.terbiyeIsEmri.cumleBasiCogul.ayrilma} bu siparişe planlanan pay / sipariş metresi (m). Plandır; sevk değildir.`;
+/** Başlık ⓘ açıklaması — örnekli tam cümle. */
+const orderAllocationDescription = () =>
+  `${TERIM.terbiyeIsEmri.cumleBasiCogul.ayrilma} bu siparişe planlanan metre ile siparişin metre kalemlerinin toplamı. ` +
+  `Örnek: 352 / 1000 = siparişin 352 metresi üretimde ayrıldı. Tek siparişe bağlı ${TERIM.terbiyeIsEmri.cekimKucuk.yonelme} elle pay yazılmadıysa ` +
+  "payın tamamı (sipariş miktarı kadar) kendiliğinden bu siparişe sayılır. Plandır; karşılama sevkte olur.";
 
 /** Ölçülemeyen (MT kalemsiz) ya da eski sunucu → null ("—"). */
 export function orderAllocationParts(o: Pick<Order, "allocatedMeters" | "measuredMeters" | "allocationState">) {
@@ -275,11 +283,15 @@ export const orderColumns: ColumnDef<Order>[] = [
     cell: ({ row }) => <MetreCell order={row.original} />,
   },
   {
-    // Planlanan pay / sipariş metresi + durum — ikisi de sunucudan; varsayılan KAPALI, sıralama/süzme yok.
+    // Planlanan pay / sipariş metresi + durum — ikisi de sunucudan; varsayılan AÇIK, sıralama/süzme yok.
     id: ALLOCATED_COLUMN_ID,
-    header: () => <span title={orderAllocationTitle()}>Planlanan pay</span>,
+    header: "Planlanan pay",
     enableSorting: false,
-    meta: { label: "Planlanan pay", exportValue: (o: Order) => allocationExportText(orderAllocationParts(o)) },
+    meta: {
+      label: "Planlanan pay",
+      description: orderAllocationDescription,
+      exportValue: (o: Order) => allocationExportText(orderAllocationParts(o)),
+    },
     cell: ({ row }) => <AllocationCell order={row.original} />,
   },
   {

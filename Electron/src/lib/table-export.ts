@@ -19,6 +19,9 @@ declare module "@tanstack/react-table" {
   interface ColumnMeta<TData extends RowData, TValue> {
     /** CSV/etiket için okunur sütun adı (header bir bileşense). */
     label?: string;
+    /** Sütun başlığındaki ⓘ açıklama baloncuğu (`DataTableHead` çizer). Tek, düz, tam cümle; örnek
+     *  sayı içerir. Dışa aktarıma girmez. Fonksiyon: TERIM gibi okuma anında çözülen metin (modül sabiti donar). */
+    description?: string | (() => string);
     /** Türetilmiş/iç içe kolonlar için dışa aktarma değeri. */
     exportValue?: (row: TData) => unknown;
     /** true → Excel'de gerçek SAYI olarak yazılır + altına TOPLAM satırına eklenir

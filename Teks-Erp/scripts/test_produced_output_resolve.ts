@@ -10,6 +10,8 @@
 //   §2 BEKLENEN KÜME: re-cut torunu YOK · başka İE parent'ının çocuğu VAR ·
 //      producedInStepId NULL SPLIT parent'ın çocuğu YOK (SQL NULL kuralı) · b) dalı
 //   §3 UÇTAN UCA: liste ÇIKAN == detay totalMeters; fire dışarıda, NULL kalite sayılır
+//   §3d sayfa boyu 50/1/2'de liste = detay (komşu İE'den kesilen re-cut çocuğu düşmez)
+//      NEGATİF SONDA (2026-12-07): liste tek gruba (`[stepIds]`) döndürüldü → §3d[50]/[2] A kırmızı (liste 130 · detay 200).
 //   §4 bellek yüklemi birim durumları + boş adım listesi
 //   §5 STATİK: servisler `producedOutputWhere`ı doğrudan çağırmaz (tarama planı geri gelmesin)
 //
@@ -21,6 +23,7 @@ import prisma from "../src/lib/prisma";
 import {
   isSameWoSplitParent,
   producedOutputWhere,
+  resolveProducedOutputByWorkOrder,
   resolveProducedOutputWhere,
 } from "../src/services/helpers/produced-output.helper";
 import { testActorId } from "./fixture-test-user";
@@ -127,6 +130,10 @@ async function main(): Promise<void> {
   check("§2f küme tam olarak {c1,c2,fc,b1}", setA.size === 4, `${setA.size}`);
   const setAB = new Set(await ids(resolveProducedOutputWhere(prisma, [A.stepId, B.stepId])));
   check("§2g A+B birlikte: fp parent'ı kapsamda → fc artık re-cut sayılır", setAB.has(fp) && !setAB.has(fc));
+  const setB = await ids(resolveProducedOutputWhere(prisma, [B.stepId]));
+  const byWo = await ids(resolveProducedOutputByWorkOrder(prisma, [[A.stepId], [B.stepId]]));
+  const union = [...new Set([...setA, ...setB])].sort();
+  check("§2h iş emri başına birleşim == A ∪ B (fc kalır — liste sayfası komşu İE'yi re-cut saymaz)", JSON.stringify(byWo) === JSON.stringify(union) && byWo.includes(fc), `${byWo.length} · ${union.length}`);
 
   console.log("\n=== §3 UÇTAN UCA: liste ↔ detay ===");
   const wos = new WorkOrderService();
@@ -139,6 +146,33 @@ async function main(): Promise<void> {
   check("§3a detay totalMeters 200 (100 NULL kalite + 70 + 30; fire 40 hariç)", detTotal === 200, `${detTotal}`);
   check("§3b detay fire kovası 40", Number(detail.producedRolls.fire.totalMeters) === 40);
   check("§3c liste ÇIKAN == detay", row?.producedMeters === detTotal, `liste ${row?.producedMeters}`);
+
+  // §3d SAYFADAN BAĞIMSIZ (Adnan 2026-12-04): A ile B aynı sayfadayken fc'nin ebeveyni (fp, B'de)
+  // de sayfadadır; satır yine detaya eşit kalmalı. Sayfa boyu 50 · 1 · 2.
+  const detB = Number(((await wos.findById(B.id)).data as { producedRolls: { totalMeters: unknown } }).producedRolls.totalMeters);
+  const expectByWo: Record<string, number> = { [A.id]: detTotal, [B.id]: detB };
+  for (const limit of ["50", "1", "2"] as const) {
+    const rows: Array<{ id: string; producedMeters?: number }> = [];
+    let cursor = "";
+    for (let i = 0; i < 10; i++) {
+      const p = (await wos.findAll({ query: { search: `TST-POR-${TS}-`, limit, cursor } } as unknown as Request)) as {
+        data: Array<{ id: string; producedMeters?: number }>;
+        pagination: { hasMore?: boolean; nextCursor?: string | null };
+      };
+      rows.push(...p.data);
+      if (!p.pagination.hasMore || !p.pagination.nextCursor) break;
+      cursor = p.pagination.nextCursor;
+    }
+    check(`§3d [sayfa ${limit}] iki İE de listede`, rows.length === 2, `${rows.length}`);
+    for (const r of rows) {
+      check(
+        `§3d [sayfa ${limit}] ${r.id === A.id ? "A" : "B"}: liste ÇIKAN == detay (${expectByWo[r.id]})`,
+        r.producedMeters === expectByWo[r.id],
+        `liste ${r.producedMeters}`,
+      );
+    }
+  }
+  check("§3e B'nin detayı 70 (fp; A'da kesilmesi B'nin çıktısını silmez)", detB === 70, `${detB}`);
 
   console.log("\n=== §4 bellek yüklemi ===");
   const st = new Set([A.stepId]);

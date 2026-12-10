@@ -19,6 +19,7 @@ import {
   orderLinkChangedError,
   planAllocationEntry,
   recordAllocationChangesTx,
+  summarizeAllocation,
   type AllocationChange,
   type AllocationEntry,
   type AllocationSummary,
@@ -82,9 +83,11 @@ export async function setOrderLinkAllocations(
     });
   }
 
+  // Yanıt ekrandaki özeti söyler (örtük tek sipariş payı dahil); audit yukarıda saklananı yazdı.
+  const allocation = await summarizeAllocation(prisma, workOrderId);
   return {
     success: true,
-    data: { changed: result.changes.length, warnings: result.warnings, allocation: result.summary },
+    data: { changed: result.changes.length, warnings: result.warnings, allocation },
     message:
       result.changes.length > 0
         ? `${result.changes.length} sipariş satırının paylaştırması kaydedildi.`

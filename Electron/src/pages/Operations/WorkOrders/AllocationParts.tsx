@@ -20,12 +20,15 @@ export function AllocationInput({
   disabled,
   label,
   fullValue,
+  placeholder = "—",
 }: {
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
   label: string;
   fullValue?: string;
+  /** Boş kutunun yer tutucusu — tek siparişte sunucunun kendiliğinden saydığı metre. */
+  placeholder?: string;
 }) {
   const invalid = parseAllocationInput(value) === null;
   return (
@@ -51,7 +54,7 @@ export function AllocationInput({
         aria-invalid={invalid || undefined}
         title={invalid ? "Geçersiz metre — binlik ayracı kullanmayın, virgül ondalıktır (ör. 800 ya da 250,5)" : undefined}
         className={cn("h-8 w-24 text-right tabular-nums", invalid && "border-destructive focus-visible:ring-destructive")}
-        placeholder="—"
+        placeholder={placeholder}
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
@@ -62,7 +65,7 @@ export function AllocationInput({
 }
 
 /** "Giren 1000 m · Paylaştırılan 800 m · Kalan 200 m" — aşımda kırmızı; tavan yoksa yalnız toplam. */
-export function AllocationSummaryBar({ preview }: { preview: AllocationPreview }) {
+export function AllocationSummaryBar({ preview, allocatedNote }: { preview: AllocationPreview; allocatedNote?: string }) {
   const { basisLabel, basis, allocated, remaining, over } = preview;
   return (
     <div
@@ -80,6 +83,7 @@ export function AllocationSummaryBar({ preview }: { preview: AllocationPreview }
       {basisLabel && <span className="text-muted-foreground">·</span>}
       <span>
         Paylaştırılan <strong>{fmtM(allocated)} m</strong>
+        {allocatedNote ? <span className="text-muted-foreground"> ({allocatedNote})</span> : null}
       </span>
       {remaining != null && (
         <>
