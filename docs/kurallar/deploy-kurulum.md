@@ -47,6 +47,7 @@
 - [ÇEKİRDEK] Sırlı dosyalar yalnız SYSTEM+Administrators (SID, miras kesik), daraltma ölçülür; `kur.ps1` `%TEMP%`e sır yazmaz; parola argv'den gelmez.
 - [ÇEKİRDEK] Sıfırdan kurulum `TeksERP-Backend-Boot` ve `TeksERP-DB-Backup` görevlerini kurar, ezmez; `yedekle.ps1` `.part` → `pg_restore --list` → `.dump`, saklama başarıdan sonra.
 - [ÇEKİRDEK] Şifreleme niyeti tek kaynak `.env` `BACKUP_KEY_DIR` (yedek klasörü dışı); niyet varken düz döküm dışarı çıkmaz; parola yalnız TTY/`X-Backup-Password`.
+- [PROFİL] Offsite yükleme hızını yalnız `BACKUP_RCLONE_BWLIMIT` (`bwlimitArgs`, rclone `--bwlimit`) sınırlasın; boş ya da biçimsiz değer sınırsızdır (yedek durmaz), yavaş hatlı sahada (ör. `100k`) ayarla · bekçi: `test_offsite_sweep` §4 <sub>(arşiv:2026-12-07 baloncuk)</sub>
 - [ÇEKİRDEK] Yedek/geri yükleme/kopya süper kullanıcı istemez: `BACKUP_PG_USER` bakım rolü, `bakim-rolu.ps1` kurar; `postgres` olan kurulum aynen çalışır.
 - [ÇEKİRDEK] Betikte sır argv'ye girmez (`PsqlStdin`, `ScramDogrulayici`); soru kapısı `SoruSorabilir`; `deploy/**/*.ps1` regex DUYARLI, duyarsız ise `IgnoreCase, CultureInvariant`.
 - [ÇEKİRDEK] API gelen kuralı yalnız `Domain,Private` + `LocalSubnet`; `Tailscale-In` değiştirilmez; Windows paketi web paneli taşımaz, `WEB_DIST_DIR` yazılmaz.

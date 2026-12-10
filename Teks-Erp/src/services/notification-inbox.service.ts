@@ -94,7 +94,7 @@ function decodeCursor(c: string): { lastAt: Date; id: string } {
 const LIST_SELECT = {
   id: true, kind: true, klass: true, subjectType: true, subjectId: true, count: true, firstAt: true,
   lastAt: true, payload: true, reason: true, readAt: true, snoozedUntil: true, resolvedAt: true,
-  ozet: true, kanalTablet: true,
+  ozet: true, kanalTablet: true, kanalMasaustu: true,
 } satisfies Prisma.NotificationInboxSelect;
 
 type InboxRow = Prisma.NotificationInboxGetPayload<{ select: typeof LIST_SELECT }>;
@@ -125,6 +125,8 @@ function toItem(r: InboxRow, soundOn: boolean) {
     kanalTablet: r.kanalTablet,
     // Tablet sesi: satırın kanal kararı (sessiz saat dahil, dağıtımda çözülmüş) ∧ kişinin ses ayarı.
     sesli: r.kanalTablet && soundOn,
+    // Panel baloncuk/OS bildirimi sesi: aynı kişisel ses ayarı, kanal kararı satırın masaüstü kanalı (sessiz saat dahil).
+    sesliMasaustu: r.kanalMasaustu && soundOn,
   };
 }
 

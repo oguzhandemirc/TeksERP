@@ -1,6 +1,7 @@
 // Masaüstü köprüsü + tercih kartı (N3): bayrak kapalı → DOM yok, IPC yok · web (köprü yok) → çökmez, liste
 // çekilmez · rozet = zil özeti (12 okunmamış + açık alarm) · OS bildirimi tıklaması doğru sayfayı açar ve okundu
 // yapar · seçim boşken liste çekilmez · kart: tür seçimi kişisel tercihe yazılır, web'de açıklama görünür.
+// Baloncuk (2026-12-07): varsayılan açık → tür süzgeçsiz taban (web dahil); kapalıyken bugünkü davranış; kart anahtarı.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "@/test/render";
@@ -100,16 +101,23 @@ describe("MasaustuBildirimKoprusu", () => {
     expect(svc.liste).not.toHaveBeenCalled();
   });
 
-  it("web paneli (köprü yok) → çökmez, liste çekilmez", async () => {
+  it("web paneli (köprü yok), baloncuk kapalı → çökmez, liste çekilmez", async () => {
     masaustu(false);
-    d.prefs = { bildirim: { masaustuTurler: ["siparis.patron-siparisi"] } } as AppPreferences;
+    d.prefs = { bildirim: { masaustuTurler: ["siparis.patron-siparisi"], baloncuk: false } } as AppPreferences;
     const { container } = await kopru();
     await act(async () => new Promise((r) => setTimeout(r, 20)));
     expect(container.innerHTML).toBe("");
     expect(svc.liste).not.toHaveBeenCalled();
   });
 
-  it("rozet zil özetinden: 12 okunmamış + açık alarm; seçim boşken liste çekilmez", async () => {
+  it("⭐ baloncuk varsayılan AÇIK: web panelinde de taban listesi tür süzgeçsiz çekilir", async () => {
+    masaustu(false);
+    await kopru();
+    await waitFor(() => expect(svc.liste).toHaveBeenCalledWith({ sekme: "okunmamis", limit: 20 }));
+  });
+
+  it("rozet zil özetinden: 12 okunmamış + açık alarm; baloncuk kapalı ve seçim boşken liste çekilmez", async () => {
+    d.prefs = { bildirim: { baloncuk: false } } as AppPreferences;
     await kopru();
     // Rozet zil durumunu izler; akışı zil bileşeni açar — burada özeti elle tazeleriz.
     const { bellClient } = await import("@/lib/bildirim/hooks");
@@ -119,8 +127,8 @@ describe("MasaustuBildirimKoprusu", () => {
     birak();
   });
 
-  it("seçili tür varsa taban için okunmamış listesi seçili türlerle çekilir", async () => {
-    d.prefs = { bildirim: { masaustuTurler: ["siparis.patron-siparisi"] } } as AppPreferences;
+  it("baloncuk kapalı + seçili tür varsa taban için okunmamış listesi seçili türlerle çekilir (bugünkü davranış)", async () => {
+    d.prefs = { bildirim: { masaustuTurler: ["siparis.patron-siparisi"], baloncuk: false } } as AppPreferences;
     await kopru();
     await waitFor(() =>
       expect(svc.liste).toHaveBeenCalledWith({ sekme: "okunmamis", turler: ["siparis.patron-siparisi"], limit: 20 }),
@@ -128,6 +136,7 @@ describe("MasaustuBildirimKoprusu", () => {
   });
 
   it("F4 sunucusu: hücrede MASAUSTU ACIK tür, eski anahtar boşken de listeye girer", async () => {
+    d.prefs = { bildirim: { baloncuk: false } } as AppPreferences;
     svc.katalog.mockImplementation(async () => ({ turler: TURLER, hucreler: [hucre("sistem.yedek-basarisiz", "ACIK")] }) as never);
     await kopru();
     await waitFor(() =>
@@ -201,6 +210,15 @@ describe("MasaustuBildirimKarti", () => {
       ]),
     );
     await waitFor(() => expect(d.setPreference).toHaveBeenCalledWith({ bildirim: { masaustuTurler: [] } }));
+  });
+
+  it("⭐ baloncuk anahtarı varsayılan açık; kapatınca kişisel tercihe diğer anahtarlar korunarak yazılır", async () => {
+    d.prefs = { bildirim: { masaustuTurler: ["sistem.yedek-basarisiz"] } } as AppPreferences;
+    await kart();
+    const anahtar = await screen.findByLabelText("Yeni bildirim baloncuğu");
+    expect(anahtar.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(anahtar);
+    expect(d.setPreference).toHaveBeenCalledWith({ bildirim: { masaustuTurler: ["sistem.yedek-basarisiz"], baloncuk: false } });
   });
 
   it("web panelinde 'yalnız masaüstü uygulamasında' açıklaması", async () => {
