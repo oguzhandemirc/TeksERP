@@ -17,6 +17,7 @@ export const sackStoreService = {
     if (params.destination) sp.set("destination", params.destination);
     if (params.cursor) sp.set("cursor", params.cursor);
     if (params.limit) sp.set("limit", String(params.limit));
+    if (params.withTotal) sp.set("withTotal", "true");
     const qs = sp.toString();
     return apiClient
       .get<SackStoreListResponse>(`/api/shipping/sack-store/board${qs ? `?${qs}` : ""}`)

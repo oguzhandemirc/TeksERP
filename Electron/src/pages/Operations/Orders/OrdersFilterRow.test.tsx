@@ -37,8 +37,10 @@ function Probe() {
   return <output data-testid="url">{decodeURIComponent(useLocation().search)}</output>;
 }
 
-function setup(initial = "/?cursor=abc&page=3", productionEnabled = true, showCancelled = false, cancelledUrlKey?: string) {
+function setup(initial = "/?cursor=abc&page=3", productionEnabled = true, showCancelled = false, opts: { cancelledUrlKey?: string; hideCompleted?: boolean } = {}) {
+  const { cancelledUrlKey, hideCompleted } = opts;
   const setShowCancelled = vi.fn();
+  const setHideCompleted = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[initial]}>
@@ -52,12 +54,13 @@ function setup(initial = "/?cursor=abc&page=3", productionEnabled = true, showCa
           setShowCancelled={setShowCancelled}
           forceFilters={{ hideCancelled: "true" }}
           cancelledUrlKey={cancelledUrlKey}
+          {...(hideCompleted !== undefined ? { hideCompleted, setHideCompleted } : {})}
         />
         <Probe />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return { url: () => screen.getByTestId("url").textContent ?? "", setShowCancelled };
+  return { url: () => screen.getByTestId("url").textContent ?? "", setShowCancelled, setHideCompleted };
 }
 
 const openView = () => fireEvent.click(within(screen.getByTestId("filter-chip-nerede")).getByRole("button", { name: /Görünüm:/ }));
@@ -245,10 +248,22 @@ describe("+ Filtre ve Temizle", () => {
   });
 
   it("⭐ 'İptaller dahil' URL'deyse (filtre kaydına girer) Temizle onu da TEK URL yazımıyla siler", () => {
-    const { url, setShowCancelled } = setup("/?filter[customerId]=c1&showCancelled=1&search=x", true, true, "showCancelled");
+    const { url, setShowCancelled } = setup("/?filter[customerId]=c1&showCancelled=1&search=x", true, true, { cancelledUrlKey: "showCancelled" });
     expect(screen.getByTestId("filter-chip-iptal")).toHaveAttribute("data-active", "true");
     fireEvent.click(screen.getByRole("button", { name: /Temizle/ }));
     expect(url()).toBe("?search=x");
     expect(setShowCancelled).not.toHaveBeenCalled();
+  });
+
+  it("'Tamamlananlar gizli' varsayılan kapalı; + Filtre'den açılır, etkinken Temizle kapatır (URL'ye yazmaz)", () => {
+    const off = setup("/", true, false, { hideCompleted: false });
+    addFilter("Tamamlananlar gizli");
+    expect(off.setHideCompleted).toHaveBeenCalledWith(true);
+    cleanup();
+    const on = setup("/?filter[customerId]=c1", true, false, { hideCompleted: true });
+    expect(screen.getByTestId("filter-chip-tamamlanan")).toHaveAttribute("data-active", "true");
+    fireEvent.click(screen.getByRole("button", { name: /Temizle/ }));
+    expect(on.setHideCompleted).toHaveBeenCalledWith(false);
+    expect(on.url()).toBe("");
   });
 });

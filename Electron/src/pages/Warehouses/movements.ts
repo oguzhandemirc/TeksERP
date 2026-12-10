@@ -19,6 +19,7 @@
 import { formatNumber } from "@/lib/format";
 import { factoryLocaleString } from "@/lib/factory-time";
 import { TERIM } from "@/lib/terim";
+import type { WarehouseMovementSummary } from "@/components/data-table/list-summary-items";
 
 /**
  * Backend `WarehouseEventType` enum'unun aynası (Electron backend'i import edemez).
@@ -77,6 +78,8 @@ export interface WarehouseMovementListResponse {
   data: WarehouseMovementRow[];
   /** Cursor'lu döküm: defter append-only ve yıllarca büyür (offset yok). */
   nextCursor: string | null;
+  /** Yalnız ilk sayfada (`withTotal`); eski backend göndermez. */
+  summary?: WarehouseMovementSummary;
 }
 
 // -----------------------------------------------------------------------------
