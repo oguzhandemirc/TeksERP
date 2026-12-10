@@ -1,6 +1,7 @@
 import { createCrudService } from "@/services/crudService";
 import apiClient from "@/services/apiClient";
-import type { ApiResponse } from "@/types/api";
+import { buildCursorQueryString } from "@/lib/query-builder";
+import type { ApiResponse, CursorPaginatedResponse, CursorParams } from "@/types/api";
 import type {
   ShipmentListItem,
   ShipmentDetail,
@@ -20,6 +21,13 @@ export const branchLookupService = createCrudService<BranchLookupItem>("/api/cus
 
 export const shipmentService = {
   ...base,
+  /** Liste — ilk sayfada (`withTotal`) liste altı BRÜT özeti de ister; sonraki sayfalar aggregate koşturmaz. */
+  listCursor: (params: CursorParams): Promise<CursorPaginatedResponse<ShipmentListItem>> =>
+    apiClient
+      .get<CursorPaginatedResponse<ShipmentListItem>>(
+        `/api/shipping/shipments${buildCursorQueryString(params)}${params.withTotal ? "&withSummary=true" : ""}`,
+      )
+      .then((r) => r.data),
   /** Tek sevkiyat detayı — açılınca lazy çekilir (liste değil). */
   getDetail: (id: string): Promise<ApiResponse<ShipmentDetail>> =>
     apiClient.get<ApiResponse<ShipmentDetail>>(`/api/shipping/shipments/${id}`).then((r) => r.data),

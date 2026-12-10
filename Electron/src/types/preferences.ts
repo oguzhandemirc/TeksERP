@@ -97,6 +97,8 @@ export interface AppPreferences {
      *   genis    — + iş emri yok, bu hafta terminli, tutar
      */
     statsView?: "sade" | "onerilen" | "genis";
+    /** Tamamlanan siparişleri gizle (varsayılan KAPALI = bugünkü davranış; kişiyi takip eder). */
+    hideCompleted?: boolean;
     /** "Excel (stok kalemi bazında)" modalının son seçimi — şekli `stock-line-export/options.ts`
      *  sahiplenir ve okurken süzer (bozuk/eski → varsayılan); burada bilerek `unknown`. */
     stockLineExport?: unknown;

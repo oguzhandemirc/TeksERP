@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Maximize2, PanelRight, Pencil, Plus, Wrench } from "lucide-react";
+import { Maximize2, PanelRight, Pencil, Plus, Wrench } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
 import { RowMarkFilter, useRowMarkFilter } from "@/components/data-table/row-marks/RowMarkFilter";
 import { SHOW_CANCELLED_PARAM, useHideCancelledInUrl } from "@/hooks/useHideCancelled";
+import { orderHideFilters, orderStatsScopeLabel } from "./order-stats-scope";
 import { usePricingEnabled, useFeatureFlags } from "@/hooks/usePricingEnabled";
 import { RecordSplit } from "@/components/record/RecordSidePanel";
 import { OrdersFilterRow } from "./OrdersFilterRow";
@@ -23,6 +24,8 @@ import { buildOrderColumns, ORDER_DEFAULT_VISIBILITY, ORDER_LEGACY_HIDDEN_COLUMN
 import { resolveOrderFilters, canBulkCreateWorkOrder } from "./orders-regime";
 import { orderService } from "./service";
 import { OrderCancelDialog } from "./OrderCancelDialog";
+import { OrderBulkCancelDialog } from "./OrderBulkCancelDialog";
+import { BulkCancelBarButton, BulkCancelMenuItem } from "@/components/operations/BulkCancelMenuItem";
 import { BulkCreateWorkOrderAction } from "./BulkCreateWorkOrderAction";
 import { useOpenTarget, useOpenTopLevel } from "@/components/layout/tabs/use-tab-target";
 import type { Order } from "./types";
@@ -45,7 +48,10 @@ export function OrdersPage() {
   const navigate = useNavigate();
   const openTarget = useOpenTopLevel();
   const openInPage = useOpenTarget();
-  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
+  // İptal hedefi: 1 sipariş → iş emri kararlı tekil diyalog; >1 → önizlemeli toplu diyalog.
+  const [cancelTargets, setCancelTargets] = useState<Order[] | null>(null);
+  const cancelOrder = cancelTargets?.length === 1 ? cancelTargets[0]! : null;
+  const bulkCancelOrders = cancelTargets && cancelTargets.length > 1 ? cancelTargets : null;
   const [stockLineOpen, setStockLineOpen] = useState(false);
   const { hasPermission } = useRoleAccess();
   // Form (yeni + düzenle) ve mutasyonları tek sahipte — kayıt sayfası da aynısını kullanır.
@@ -67,7 +73,15 @@ export function OrdersPage() {
     [productionEnabled],
   );
 
-  const { showCancelled, setShowCancelled, forceFilters: cancelledFilters } = useHideCancelledInUrl();
+  const { showCancelled, setShowCancelled, forceFilters: cancelledOnly } = useHideCancelledInUrl();
+  const { prefs, setPreference, ready: prefsReady } = usePreferences();
+  // "Tamamlananlar gizli" kişisel tercih; varsayılan KAPALI = bugünkü davranış.
+  const hideCompleted = prefs.orders?.hideCompleted === true;
+  const setHideCompleted = (v: boolean) => {
+    // `prefsReady` gelmeden yazma: boş cache'e yazılan yama bütün tercihleri ezer (statsView dersi).
+    if (prefsReady) setPreference({ orders: { ...prefs.orders, hideCompleted: v } });
+  };
+  const cancelledFilters = useMemo(() => orderHideFilters(cancelledOnly, hideCompleted), [cancelledOnly, hideCompleted]);
   // "İşaretliler" süzgeci: kişinin işaretli kimlikleri `filter[id]` olarak liste + özet şeridine (sunucuda).
   const markFilter = useRowMarkFilter("order");
   const forceFilters = useMemo(() => ({ ...cancelledFilters, ...markFilter.filters }), [cancelledFilters, markFilter.filters]);
@@ -87,7 +101,6 @@ export function OrdersPage() {
 
   // ── Özet şeridi ── (kayıtlı süzgeç geri yüklenene dek beklenir: çift istek yok)
   const statsQuery = useOrderStats(forceFilters, filtersReady && markFilter.ready);
-  const { prefs, setPreference, ready: prefsReady } = usePreferences();
   const statsView: OrderStatsView = prefs.orders?.statsView ?? "onerilen";
   const setStatsView = (v: OrderStatsView) =>
     // ⚠️ `prefsReady` gelmeden YAZMA: cache boşken setPreference
@@ -118,10 +131,7 @@ export function OrdersPage() {
    * siparişleri sayar. Kullanıcı tarih seçtiğinde bunun görünmesi şart:
    * envanterdeki `scopeLabel` dersi ("hangi kümeyi sayıyorum?").
    */
-  const statsScopeLabel =
-    searchParams.get("dateFrom") || searchParams.get("dateTo")
-      ? "SEÇİLİ TARİH ARALIĞI"
-      : "TÜM SİPARİŞLER";
+  const statsScopeLabel = orderStatsScopeLabel(searchParams, { hideCompleted, showCancelled });
 
   // SY-K2: "Üretim planı" sekmesi URL'de (`?view=plan`) — kayıtlı görünüm sekmeyi de saklar.
   const view = readOrdersView(searchParams);
@@ -208,6 +218,8 @@ export function OrdersPage() {
         placeholder={`Sipariş no, ${TERIM.terbiyeIsEmri.tekilKucuk} no, firma veya kumaş ara...`}
         showCancelled={showCancelled}
         setShowCancelled={setShowCancelled}
+        hideCompleted={hideCompleted}
+        setHideCompleted={setHideCompleted}
         forceFilters={cancelledFilters}
         cancelledUrlKey={SHOW_CANCELLED_PARAM}
         trailing={
@@ -258,14 +270,14 @@ export function OrdersPage() {
               <ContextMenuItem onSelect={() => form.openEdit(order)}>
                 <Pencil /> Düzenle
               </ContextMenuItem>
-              {order.status !== "COMPLETED" && order.status !== "CANCELLED" && (
-                <ContextMenuItem
-                  onSelect={() => setCancelOrder(order)}
-                  className="text-destructive focus:text-destructive"
-                >
-                  <Ban /> İptal et
-                </ContextMenuItem>
-              )}
+              {/* Seçimin içindeki satırda eylem TÜM seçime uygulanır. */}
+              <BulkCancelMenuItem
+                row={order}
+                getSelected={() => table.getSelectedRowModel().rows.map((r) => r.original)}
+                hideSingle={order.status === "COMPLETED" || order.status === "CANCELLED"}
+                noun="siparişi"
+                onCancel={setCancelTargets}
+              />
             </PermissionGate>
             <ContextMenuSeparator />
             <CopyMenuItem label="Sipariş no" value={order.orderNumber} />
@@ -273,19 +285,19 @@ export function OrdersPage() {
         )}
         selectionHint={
           canBulkCreateWorkOrder(productionEnabled)
-            ? `${TERIM.terbiyeIsEmri.cumleBasi.yalin} açmak için bir veya daha fazla sipariş seçin.`
-            : null
+            ? `${TERIM.terbiyeIsEmri.cumleBasi.yalin} açmak veya iptal etmek için bir veya daha fazla sipariş seçin.`
+            : "Toplu iptal için bir veya daha fazla sipariş seçin."
         }
-        bulkActions={
-          canBulkCreateWorkOrder(productionEnabled)
-            ? (rows) => (
-                <BulkCreateWorkOrderAction
-                  orders={rows}
-                  onDone={() => table.resetRowSelection()}
-                />
-              )
-            : undefined
-        }
+        bulkActions={(rows) => (
+          <>
+            {canBulkCreateWorkOrder(productionEnabled) && (
+              <BulkCreateWorkOrderAction orders={rows} onDone={() => table.resetRowSelection()} />
+            )}
+            <PermissionGate permission="order:write">
+              <BulkCancelBarButton rows={rows} onCancel={setCancelTargets} />
+            </PermissionGate>
+          </>
+        )}
       />
           </>
         }
@@ -308,10 +320,16 @@ export function OrdersPage() {
 
       <OrderCancelDialog
         open={Boolean(cancelOrder)}
-        onOpenChange={(open) => !open && setCancelOrder(null)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
         orderId={cancelOrder?.id ?? null}
         orderNumber={cancelOrder?.orderNumber}
-        onCancelled={() => setCancelOrder(null)}
+        onCancelled={() => setCancelTargets(null)}
+      />
+      <OrderBulkCancelDialog
+        open={Boolean(bulkCancelOrders)}
+        onOpenChange={(open) => !open && setCancelTargets(null)}
+        orders={bulkCancelOrders ?? []}
+        onDone={() => table.resetRowSelection()}
       />
 
       {form.dialogs}

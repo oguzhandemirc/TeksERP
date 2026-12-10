@@ -34,6 +34,8 @@ export const ERP_PUSH_KEY = "patron.pushBelirteci";
 
 export type ErpPushSonucu =
   | { readonly kind: "KAYITLI" }
+  /** Yalnız `atla` verilip belirteç için doğru dönünce (kendiliğinden kayıt, 24 saat içinde aynı belirteç). */
+  | { readonly kind: "DEGISMEDI" }
   | { readonly kind: "KAPALI" | "IZIN_YOK" | "REDDEDILDI" | "DESTEKLENMIYOR" | "YAPILANDIRMA_EKSIK" };
 
 export interface ErpPushBaglam {
@@ -76,7 +78,7 @@ const ret = (d: IzinDurumu): ErpPushSonucu => ({ kind: d === "DESTEKLENMIYOR" ? 
  * Kayıt: izin verilmişse belirteci fabrikaya yazar (idempotent; aynı belirteç aynı satır). `iste` yanlışsa izin
  * İSTENMEZ (açılışta sessiz tazeleme). Ağ/sunucu hatası yükselir; sessiz çağıran yutar.
  */
-export async function erpPushEtkinlestir(b: ErpPushBaglam, o: { iste: boolean }): Promise<ErpPushSonucu> {
+export async function erpPushEtkinlestir(b: ErpPushBaglam, o: { iste: boolean; atla?: (belirtec: string) => boolean }): Promise<ErpPushSonucu> {
   if (!b.acik) return { kind: "KAPALI" };
   const p = b.portlar();
   let izin = await p.izinOku();
@@ -88,6 +90,7 @@ export async function erpPushEtkinlestir(b: ErpPushBaglam, o: { iste: boolean })
   }
   const belirtec = await p.belirtecAl();
   if (!belirtec) return { kind: "YAPILANDIRMA_EKSIK" };
+  if (o.atla?.(belirtec)) return { kind: "DEGISMEDI" };
   const ad = p.cihazAdi()?.trim().slice(0, 80);
   // Ses seçimi cihaz kaydıyla gider: fabrika buluta iletir, bulut Expo iletisinde kanal + sesi bundan kurar.
   // Eski fabrika (alanı bilmeyen katı şema) için: varsayılan seçimde alan HİÇ gitmez; sapan seçim 400 PATRON_PUSH_GOVDE

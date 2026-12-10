@@ -12,6 +12,7 @@ import type { Tx } from "../lib/db";
 import { CloudError, badRequest } from "../lib/errors";
 import { LockBusyError, withTesis } from "../lib/tenant";
 import { toPlainJson } from "../lib/idempotency";
+import { monthsBefore } from "../lib/retention-horizon";
 import { PROJECTION_CATALOG } from "../catalog/projections";
 import {
   ENVELOPE_VERSION,
@@ -90,12 +91,6 @@ function packageScope(pkg: SyncPackage): string[] {
     if (parent) names.add(parent.projection);
   }
   return [...names].filter((n) => PROJECTION_CATALOG.has(n));
-}
-
-function monthsBefore(nowMs: number, months: number): Date {
-  const d = new Date(nowMs);
-  d.setUTCMonth(d.getUTCMonth() - months);
-  return d;
 }
 
 /** Saklama ufku (§9.5): budanan OLGU projeksiyonları (ve ebeveyni budanan kalemler, S45) için `şimdi − saklamaAy`. */

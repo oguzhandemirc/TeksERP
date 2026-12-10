@@ -131,7 +131,7 @@
 - **[ÇEKİRDEK]** Native push yükü içeriksiz (`nativePushPayload`); bulut kipi telefon gönderimi `BILDIRIM_NATIVE_PUSH=acik` + `gercek` + Expo belirteci, push köprüsü yalnız `acik` + Expo belirteci ister (`BILDIRIM_KIPI`den bağımsız, `sahte` kipte sahte; `native-gate.ts`); `google-services.json` repoya girmez.
 - **[ÇEKİRDEK]** Push köprüsü (`/v1/bildirim/*`, amaç `bildir`, sözleşme `docs/design/PATRON-PUSH-KOPRUSU.md`) başlık + gövdeyi yalnız İLETİR — DB'ye, bilete, günlüğe yazma; kişi değil (kurulum, belirteç özeti) bağı tut; tesis DB'si/yönlendirme açma; lisans geçerliliğini yalnız satıcı `durum`undan oku.
 - **[PROFİL]** Telefon push DERLEME kapısı: `app.config.js` `pushKapisi` yalnız `PATRON_NATIVE_PUSH=1` ∧ `google-services.json` ∧ `PATRON_EAS_PROJECT_ID` varken açılır; `NATIVE_PUSH` bu kapıya bağlıdır (literal yazma); `build-aab` izin kümesi, bildirim bileşeni ve Android bağlama dışlamasını aynı kapıdan alır; Android'de kanal izin isteminden ÖNCE kurulur.
-- **[ÇEKİRDEK]** ERP kipinde telefon push'u yalnız `patronPush` yeteneği ∧ derleme kapısıyla göster; izni yalnız açık "Telefon bildirimlerini aç" eylemiyle iste; belirteci çıkışta `/auth/logout`tan ÖNCE yalnız kaydedildiği fabrikadan bırak; tercih PUT'unda yalnız (tür, PATRON_PUSH) hücresini değiştir, öteki satırları aynen geri yolla.
+- **[ÇEKİRDEK]** ERP kipinde telefon push'u yalnız `patronPush` yeteneği ∧ derleme kapısıyla göster; izni oturum açılışında yalnız BİR KEZ (hiç sorulmamışsa) ve "Telefon bildirimlerini aç" eylemiyle iste, kaydı `src/push/otomatik-kayit.ts`ten yap (aynı belirteci 24 saat yeniden gönderme); belirteci çıkışta `/auth/logout`tan ÖNCE yalnız kaydedildiği fabrikadan bırak; tercih PUT'unda yalnız (tür, PATRON_PUSH) hücresini değiştir, öteki satırları aynen geri yolla.
 - **[ÇEKİRDEK]** Bulut kipinde kaydedilen belirteci gizli depoda tut ve çıkışta `/oturum/kapat`tan ÖNCE `POST /cihazlar/birak` ile bırak (hata/404 sessiz, çıkışı bekletme); sunucu belirteç özetiyle yalnız KENDİ hesabının etkin satırını kimliğin bütün üyeliklerinde pasife çeksin · bekçi: `test_cihaz_kaydi` §3, `test_coklu_tesis` §8d, `session.test.tsx` <sub>(arşiv:2026-11-15 push-çıkış)</sub>
 - **[ÇEKİRDEK]** Telefon bildirim sesi tek kümeden (`PUSH_SOUNDS` ↔ `src/push/sesler.ts`) ve kanal kimliği `tekserp-<sınıf>-<ses>` (`pushChannelId` ↔ `kanalKimligi`, ALARM MAX); bulut `kaydet` sesi `sesler`den ya da varsayılandan kurar; uygulama ses alanını yalnız sapınca yollar, 400 `PATRON_PUSH_GOVDE`de alansız bir kez yeniden dener; hazır düğme/grup yeni uç açmaz (`PUT /bildirim/tercihler`) · bekçi: `test_bildirim_koprusu` §13, `bildirim-ses.test.tsx` <sub>(arşiv:2026-11-14)</sub>
 
@@ -245,6 +245,8 @@ Uygulama (jest): `notifications.test.tsx`, `refresh.test.ts`, `mirror.test.ts`, 
 Yeni bekçi doğduğu commit'te bu listeye VE haritanın `## patron-bulutu` bölümüne eklenir; katalog/tetikleyici değişince `test_db_invariants` da koşulur.
 
 ## Geçersiz kılınan kurallar — bunlara UYMA
+
+- "Telefon push iznini yalnız açık 'Telefon bildirimlerini aç' eylemiyle iste" → GEÇERSİZ 2026-12-07: açılışta bir kez de sorulur (arşiv 2026-12-07 Adnan Aralık küçük hatalar).
 
 - "Hesap başına TEK tesis; e-posta yalnız ETKİN hesapta tekil" → GEÇERSİZ 2026-10-15: tek kimlik, çok tesis.
 

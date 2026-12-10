@@ -14,7 +14,7 @@ import {
   Prisma,
   WorkOrderStatus,
 } from "@prisma/client";
-import { buildHideCancelledWhere } from "../helpers/hidden-status.helper";
+import { buildHiddenStatusWhere } from "../helpers/hidden-status.helper";
 import {
   parseQueryParams,
   readIdCondition,
@@ -31,6 +31,8 @@ import { readProductionEnabled, SETTING_KEYS } from "../system-setting.service";
 import { licenseModuleError } from "../../lib/license/module-ceiling";
 import { Request } from "express";
 import { ACTIVE_ORDER_LINK } from "../helpers/order-link.helper";
+import { ACTIVE_LINE, MEASURED_LINE } from "../helpers/order-line-scope.helper";
+import { LEDGER_UNIT } from "../../constants/item-unit";
 import type { OrderServiceThis } from "./shared";
 
 // ── "İş Emri" rollup filtresi (filter[woState]) ──────────────────────────────
@@ -98,12 +100,21 @@ export interface OrderStats {
   totalCount: number;
   /** `OrderStatus` → adet. Yalnız kümede geçen durumlar anahtar taşır. */
   byStatus: Record<string, number>;
-  /** Kalemlerden toplanan istenen metraj (m). İptaller hariç. */
+  /**
+   * İstenen metraj (m) — yalnız METRE birimli kalem (`MEASURED_LINE`); iptal sipariş hariç.
+   * Aktif kalemin istenen miktarı + iptal edilmiş kalemin SEVK EDİLEN miktarı
+   * (iptal kalemin kalanı talep değildir).
+   */
   totalOrderedQty: number;
-  /** Sevk edilen metraj (m) — `OrderLine.shippedQty` defter denormu. İptaller hariç. */
+  /** Sevk edilen metraj (m, BRÜT) — `OrderLine.shippedQty` defter denormu; iptal kalem dahil, iptal sipariş hariç. */
   totalShippedQty: number;
-  /** Açık metraj (m) = istenen − sevk (0'da kırpılı). */
+  /** Açık metraj (m) = aktif metre kalemlerinde istenen − sevk (0'da kırpılı). */
   totalOpenQty: number;
+  /**
+   * Metreye KATILMAYAN aktif kalemlerin istenen miktarı, birim kodu → toplam (ör. `{ KG: 120 }`).
+   * Sevk defteri metre tuttuğu için bu kalemlerin sevki ölçülmez; boşsa `{}`.
+   */
+  unmeasuredOrderedByUnit: Record<string, number>;
   /** Termini geçmiş ve hâlâ açık sipariş adedi. */
   overdueCount: number;
   /** Önümüzdeki 7 gün içinde termini dolan açık sipariş adedi. */
@@ -140,14 +151,60 @@ export function extraWhere(req: Request): Record<string, unknown> | undefined {
     // "Nerede?" sekmeleri + fason firma/gün (tek where: liste + cursor + özet). Bozuk değer 400.
     conds.push(...(orderWhereFilterParts(readOrderWhereFilters(filters), new Date()) as Record<string, unknown>[]));
 
-    // İptal edilmiş siparişleri gizle (panel varsayılanı). `safeFilters` bu
-    // anahtarı skaler süzgeçte düşürür — burada ham filters'tan okunur.
-    const hideCancelled = buildHideCancelledWhere(filters, [OrderStatus.CANCELLED]);
-    if (hideCancelled) conds.push(hideCancelled);
+    // İptal / tamamlanan siparişleri gizle (iş emri emsali; TEK `notIn`). `safeFilters` bu
+    // anahtarları skaler süzgeçte düşürür — burada ham filters'tan okunur.
+    const hidden = buildHiddenStatusWhere(filters, { cancelled: [OrderStatus.CANCELLED], completed: [OrderStatus.COMPLETED] });
+    if (hidden) conds.push(hidden);
 
     if (conds.length === 0) return undefined;
     return conds.length === 1 ? conds[0] : { AND: conds };
   }
+
+type LineQuantityStats = Pick<
+  OrderStats,
+  "totalOrderedQty" | "totalShippedQty" | "totalOpenQty" | "unmeasuredOrderedByUnit"
+>;
+
+/** Özet şeridinin kalem miktarları; `lineOrder` liste where'i + iptal sipariş hariç. */
+async function orderLineQuantityStats(lineOrder: Prisma.OrderWhereInput): Promise<LineQuantityStats> {
+  const [activeMeterAgg, cancelledMeterAgg, unmeasuredGroups] = await Promise.all([
+    // Metre: yalnız MT kalem (KG/ADET "m"ye karışmaz). Aktif kalem → istenen + sevk.
+    prisma.orderLine.aggregate({
+      where: { order: lineOrder, ...ACTIVE_LINE, ...MEASURED_LINE },
+      _sum: { quantity: true, shippedQty: true },
+    }),
+    // İptal edilmiş metre kalemi → yalnız SEVK EDİLENİ (BRÜT sevk geçmişi silinmez; kalanı talep değil).
+    prisma.orderLine.aggregate({
+      where: { order: lineOrder, NOT: ACTIVE_LINE, ...MEASURED_LINE },
+      _sum: { shippedQty: true },
+    }),
+    // Metre dışı aktif kalemler birim başına ayrı (sevkleri ölçülmez).
+    prisma.orderLine.groupBy({
+      where: { order: lineOrder, ...ACTIVE_LINE, unit: { not: LEDGER_UNIT } },
+      by: ["unit"],
+      _sum: { quantity: true },
+    }),
+  ]);
+
+  // Decimal ile biriktir — ondalık metrajda JS float drift yapar.
+  const activeOrdered = new Prisma.Decimal(activeMeterAgg._sum.quantity ?? 0);
+  const activeShipped = new Prisma.Decimal(activeMeterAgg._sum.shippedQty ?? 0);
+  const cancelledShipped = new Prisma.Decimal(cancelledMeterAgg._sum.shippedQty ?? 0);
+  const open = activeOrdered.minus(activeShipped);
+
+  const unmeasuredOrderedByUnit: Record<string, number> = {};
+  for (const row of unmeasuredGroups) {
+    const sum = row._sum.quantity;
+    if (sum != null && !new Prisma.Decimal(sum).isZero()) unmeasuredOrderedByUnit[row.unit] = Number(sum);
+  }
+
+  return {
+    totalOrderedQty: Number(activeOrdered.plus(cancelledShipped)),
+    totalShippedQty: Number(activeShipped.plus(cancelledShipped)),
+    totalOpenQty: open.isNegative() ? 0 : Number(open),
+    unmeasuredOrderedByUnit,
+  };
+}
 
 export async function getOrderStats(this: OrderServiceThis, req: Request): Promise<ApiResponse<OrderStats>> {
     await this.gateOrderWhereFilters(req);
@@ -167,13 +224,10 @@ export async function getOrderStats(this: OrderServiceThis, req: Request): Promi
     // takvim günü sorusu değil → fabrika saat diliminden bağımsız.
     const weekAhead = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-    const [grouped, lineAgg, overdueCount, dueThisWeekCount, noWorkOrderCount, amountGroups] =
+    const [grouped, lineStats, overdueCount, dueThisWeekCount, noWorkOrderCount, amountGroups] =
       await Promise.all([
         prisma.order.groupBy({ where, by: ["status"], _count: { _all: true } }),
-        prisma.orderLine.aggregate({
-          where: { order: and({ status: { not: OrderStatus.CANCELLED } }) },
-          _sum: { quantity: true, shippedQty: true },
-        }),
+        orderLineQuantityStats(and({ status: { not: OrderStatus.CANCELLED } })),
         prisma.order.count({ where: and({ AND: [openStatuses, { deadline: { lt: now } }] }) }),
         prisma.order.count({
           where: and({ AND: [openStatuses, { deadline: { gte: now, lte: weekAhead } }] }),
@@ -196,11 +250,6 @@ export async function getOrderStats(this: OrderServiceThis, req: Request): Promi
       byStatus[row.status] = row._count._all;
     }
 
-    // Decimal ile biriktir — ondalık metrajda JS float drift yapar.
-    const ordered = new Prisma.Decimal(lineAgg._sum.quantity ?? 0);
-    const shipped = new Prisma.Decimal(lineAgg._sum.shippedQty ?? 0);
-    const open = ordered.minus(shipped);
-
     const amountByCurrency: Record<string, number> = {};
     for (const row of amountGroups) {
       const sum = row._sum.totalAmount;
@@ -214,9 +263,7 @@ export async function getOrderStats(this: OrderServiceThis, req: Request): Promi
       data: {
         totalCount,
         byStatus,
-        totalOrderedQty: Number(ordered),
-        totalShippedQty: Number(shipped),
-        totalOpenQty: open.isNegative() ? 0 : Number(open),
+        ...lineStats,
         overdueCount,
         dueThisWeekCount,
         noWorkOrderCount,

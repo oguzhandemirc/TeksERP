@@ -5,6 +5,7 @@
  * ("shipping.confirmationEnabled") AÇIKKEN dolar (kapalıyken sevkler doğrudan çıkar).
  * Decimal alanlar backend'de JSON number'a çevrildiği için Number() sarmaya gerek yok.
  */
+import type { SackStoreBoardSummary } from "@/components/data-table/list-summary-items";
 
 export type SackStoreStatus = "PLANNED";
 
@@ -46,6 +47,8 @@ export interface SackStoreListParams {
   destination?: ShipmentDestination;
   cursor?: string | null;
   limit?: number;
+  /** İlk sayfada liste altı `summary` iste. */
+  withTotal?: boolean;
 }
 
 export interface SackStoreListResponse {
@@ -56,6 +59,8 @@ export interface SackStoreListResponse {
     hasMore: boolean;
     limit: number;
   };
+  /** Yalnız ilk sayfada (`withTotal`); eski backend göndermez. */
+  summary?: SackStoreBoardSummary;
 }
 
 // ===========================================================================

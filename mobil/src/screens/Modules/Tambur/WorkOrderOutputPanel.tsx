@@ -31,7 +31,11 @@ import Toast from 'react-native-toast-message';
 
 import { tamburService } from '../../../services/tambur.service';
 import { useDeviceSettingsStore } from '../../../store/deviceSettingsStore';
-import type { Roll } from '../../../types/models';
+import type { QualityGrade, Roll } from '../../../types/models';
+import { nonFirstGradeBadge } from '../../../utils/qualityRole';
+import ReprintCopiesPanel from './ReprintCopiesPanel';
+import ReprintPrintButton from './ReprintPrintButton';
+import { useTamburReprintCopies } from './useTamburReprintCopies';
 import { formatFactory } from '../../../lib/factory-time';
 import { unprintedRolls } from './finalLabel';
 import { labelTextFixLockReason } from './labelTextFix';
@@ -81,11 +85,17 @@ function RefreshButton({ spinning, onPress }: { spinning: boolean; onPress: () =
   );
 }
 
+const NO_GRADES: readonly QualityGrade[] = [];
+
 const sleep = (ms: number) => new Promise<void>((res) => setTimeout(res, ms));
 
-/** Tek satır: saat · barkod · metre · kg · [bas] [geri al]. Etiket düzeltme satır menüsünde (dokun / uzun bas). */
-function OutputRow({ r, menuOpen, onMenu, onPrint, onUndo, onFixLabel }: {
+type RowCopies = { shown: number; source: 'user' | 'system'; onLongPress: () => void };
+
+/** Tek satır: saat · barkod · [kalite] · metre · kg · [bas ×N] [geri al]. Etiket düzeltme satır menüsünde (dokun / uzun bas). */
+function OutputRow({ r, grades, copies, menuOpen, onMenu, onPrint, onUndo, onFixLabel }: {
   r: Roll;
+  grades: readonly QualityGrade[];
+  copies: RowCopies;
   menuOpen: boolean;
   onMenu?: (open: boolean) => void;
   onPrint: (roll: Roll) => void;
@@ -93,6 +103,8 @@ function OutputRow({ r, menuOpen, onMenu, onPrint, onUndo, onFixLabel }: {
   onFixLabel?: (roll: Roll) => void;
 }) {
   const lock = labelTextFixLockReason(r.status);
+  // Kalite rozeti: 1. kalite dışındaki her kalite; topun KENDİ kodundan, etiket durumundan bağımsız.
+  const badge = nonFirstGradeBadge(grades, r.qualityGrade);
   const row = (
     <TouchableRipple
       onPress={onMenu ? () => onMenu(true) : undefined}
@@ -112,9 +124,14 @@ function OutputRow({ r, menuOpen, onMenu, onPrint, onUndo, onFixLabel }: {
             <Icon source="lock-outline" size={16} color={colors.textMuted} />
           </View>
         ) : null}
+        {badge ? (
+          <View testID={`wo-output-grade-${r.id}`} style={[s.gradePill, { backgroundColor: badge.color ?? palette.slate[200] }]}>
+            <Text style={s.gradePillText} numberOfLines={1}>{badge.code}</Text>
+          </View>
+        ) : null}
         <Text style={[s.rowQty, s.rowM]} numberOfLines={1}>{Number(r.initialQty ?? 0).toFixed(1)} m</Text>
         <Text style={[s.rowQty, s.rowKg]} numberOfLines={1} testID={`wo-output-kg-${r.id}`}>{kgCellText(r.weightKg)}</Text>
-        <IconButton icon="printer" size={26} iconColor="#1e40af" containerColor="#eef2ff" mode="contained-tonal" onPress={() => onPrint(r)} style={s.rowBtn} accessibilityLabel="Etiketi bas" />
+        <ReprintPrintButton rollId={r.id} shown={copies.shown} source={copies.source} onPress={() => onPrint(r)} onLongPress={copies.onLongPress} />
         <IconButton icon="undo-variant" size={26} iconColor="#b45309" containerColor="#fef3c7" mode="contained-tonal" onPress={() => onUndo(r)} style={s.rowBtn} accessibilityLabel="Geri al" />
       </View>
     </TouchableRipple>
@@ -138,6 +155,7 @@ function OutputRow({ r, menuOpen, onMenu, onPrint, onUndo, onFixLabel }: {
 
 export default function WorkOrderOutputPanel({
   workOrderId,
+  grades = NO_GRADES,
   onPrint,
   onUndo,
   onPrintUnprinted,
@@ -147,8 +165,11 @@ export default function WorkOrderOutputPanel({
   fill = false,
 }: {
   workOrderId: string | null;
-  /** Etiketi yeniden bas — parent'ın yazıcı akışına verir. */
-  onPrint: (roll: Roll) => void;
+  /** Kalite kataloğu (ekranın zaten çektiği) — satırdaki 1. kalite dışı rozet için; yoksa rozet çizilmez. */
+  grades?: readonly QualityGrade[];
+  /** Etiketi yeniden bas — parent'ın yazıcı akışına verir. `copies` yalnız
+   *  kullanıcının kayıtlı tekrar basma tercihi varken dolu; undefined = sistem adedi. */
+  onPrint: (roll: Roll, copies?: number) => void;
   /** Geri alma önizlemesini aç (yıkıcı-işlem kuralı: onaysız iptal yok). */
   onUndo: (roll: Roll) => void;
   /** S5 basım zamanı "iş bitince": verilirse etiketi basılmamış topları toplu basar. */
@@ -220,10 +241,28 @@ export default function WorkOrderOutputPanel({
   const collapsed = useDeviceSettingsStore((st) => st.tamburOutputCollapsed);
   const setCollapsed = useDeviceSettingsStore((st) => st.setTamburOutputCollapsed);
 
+  // TEKRAR BASMA ADEDİ: yazıcı tuşuna basılı tut → adet paneli; kaydedilen adet
+  // bu KULLANICININ sonraki her yeniden basımında geçerli (useTamburReprintActions).
+  const reprint = useTamburReprintCopies();
+  const [copiesRollId, setCopiesRollId] = useState<string | null>(null);
+  const rowY = useRef(new Map<string, number>());
+  const toggleCopiesPanel = (rollId: string) => {
+    const opening = copiesRollId !== rollId;
+    setCopiesRollId(opening ? rollId : null);
+    // Panel satırın altında açılır; aşağıdaki satırda görünmeden kalmasın.
+    const y = rowY.current.get(rollId);
+    if (opening && y != null) listRef.current?.scrollTo({ y, animated: true });
+  };
+  const saveCopies = async (roll: Roll, copies: number | null, andPrint: boolean) => {
+    if (!(await reprint.saveCopies(copies))) return; // hata tostu hook'ta; panel açık kalır
+    setCopiesRollId(null);
+    if (andPrint) onPrint(roll, copies ?? undefined);
+  };
+
   if (!workOrderId) return null;
 
   return (
-    <View style={[s.wrap, fill && s.wrapFill]}>
+    <View style={[s.wrap, fill && s.wrapFill, copiesRollId != null && !fill && s.wrapExpanded]}>
       {/* Başlık satırının TAMAMI aç/kapa tetiğidir (eldivenli parmak için
           geniş hedef); sağdaki yenile tuşu kendi dokunuşunu yutar. */}
       <TouchableRipple
@@ -270,6 +309,13 @@ export default function WorkOrderOutputPanel({
           <Text style={s.totalValue}>{totals.meters.toFixed(1)}</Text>
           <Text style={s.totalLabel}>m basılan</Text>
         </View>
+        {/* Basılı tutma görünmez bir jesttir: kullanıcı kendi adedini kaydedene dek ipucu durur. */}
+        {reprint.source === 'system' ? (
+          <View style={s.hint} testID="reprint-copies-hint">
+            <Icon source="gesture-tap-hold" size={14} color={palette.slate[500]} />
+            <Text style={s.hintText} numberOfLines={1}>Yazıcıya basılı tut: adet</Text>
+          </View>
+        ) : null}
       </View>
       )}
 
@@ -299,15 +345,28 @@ export default function WorkOrderOutputPanel({
             // ⚠️ SATIRA DOKUNMAK BASKI DEĞİL (2026-08-12 saha şikâyeti: listeye
             // her dokunuş kâğıt bastırıyordu). Baskı YALNIZ yazıcı tuşundan —
             // satırın kendisi pasif; tuşlar eldiven boyuna büyütüldü.
-            <OutputRow
-              key={r.id}
-              r={r}
-              menuOpen={menuFor === r.id}
-              onMenu={onFixLabel ? (open) => setMenuFor(open ? r.id : null) : undefined}
-              onPrint={onPrint}
-              onUndo={onUndo}
-              onFixLabel={onFixLabel}
-            />
+            <View key={r.id} onLayout={(e) => rowY.current.set(r.id, e.nativeEvent.layout.y)}>
+              <OutputRow
+                r={r}
+                grades={grades}
+                copies={{ shown: reprint.shown, source: reprint.source, onLongPress: () => toggleCopiesPanel(r.id) }}
+                menuOpen={menuFor === r.id}
+                onMenu={onFixLabel ? (open) => setMenuFor(open ? r.id : null) : undefined}
+                onPrint={(roll) => onPrint(roll, reprint.copies)}
+                onUndo={onUndo}
+                onFixLabel={onFixLabel}
+              />
+              {copiesRollId === r.id ? (
+                <ReprintCopiesPanel
+                  initial={reprint.shown}
+                  systemCopies={reprint.systemCopies}
+                  hasUserPref={reprint.source === 'user'}
+                  saving={reprint.saving}
+                  onSave={(copies, andPrint) => void saveCopies(r, copies, andPrint)}
+                  onClose={() => setCopiesRollId(null)}
+                />
+              ) : null}
+            </View>
           ))}
         </ScrollView>
       )}

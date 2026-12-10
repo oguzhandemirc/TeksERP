@@ -8,9 +8,15 @@ import type { Api } from "../api/endpoints";
 import { base64UrlToBytes } from "../lib/notification-form";
 import { NATIVE_PUSH_ETKIN, NATIVE_PUSH_SOON } from "./support";
 
+// `DEGISMEDI` yalnız `atla` verilip belirteç için doğru dönünce çıkar (ağa gidilmez; kendiliğinden kayıt —
+// `otomatik-kayit.ts`). Ekrandaki düğme `atla` vermez, hep kaydeder.
 export type RegisterOutcome =
   | { readonly kind: "KAYITLI"; readonly deviceId: string }
+  | { readonly kind: "DEGISMEDI" }
   | { readonly kind: "IZIN_YOK" | "DESTEKLENMIYOR" | "YAPILANDIRMA_EKSIK"; readonly message: string };
+
+/** Kendiliğinden kayıtta "bu belirteç bu hesapla yakın zamanda kaydedildi mi" yüklemi. */
+export type SkipToken = (belirtec: string) => boolean;
 
 const SW_PATH = "/bildirim-sw.js";
 
@@ -34,8 +40,9 @@ async function registerWeb(api: Api, vapidKey: string | null, hatirla?: Belirtec
   return { kind: "KAYITLI", deviceId: device.id };
 }
 
-export function registerThisDevice(api: Api, vapidKey: string | null, nativePush: boolean = NATIVE_PUSH_ETKIN, hatirla?: BelirtecHatirla): Promise<RegisterOutcome> {
+export function registerThisDevice(api: Api, vapidKey: string | null, nativePush: boolean = NATIVE_PUSH_ETKIN, hatirla?: BelirtecHatirla, atla?: SkipToken): Promise<RegisterOutcome> {
   if (Platform.OS === "web") return registerWeb(api, vapidKey, hatirla);
   if (!nativePush) return Promise.resolve({ kind: "DESTEKLENMIYOR", message: NATIVE_PUSH_SOON });
-  return (require("./register-native") as typeof import("./register-native")).registerNative(api, hatirla);
+  const native = (require("./register-native") as typeof import("./register-native")).registerNative;
+  return atla ? native(api, hatirla, atla) : native(api, hatirla);
 }

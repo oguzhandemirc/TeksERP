@@ -86,6 +86,8 @@ export interface OrderStats {
   totalOrderedQty: number;
   totalShippedQty: number;
   totalOpenQty: number;
+  /** Metreye katılmayan aktif kalemler, birim → istenen (2026-12-07; eski sunucu göndermez). */
+  unmeasuredOrderedByUnit?: Record<string, number>;
   noWorkOrderCount: number;
   amountByCurrency: Record<string, number>;
 }
@@ -188,9 +190,13 @@ export const orderService = {
    * Sipariş iptal preview — etkilenecek WO listesi. Operatöre confirm dialog'da
    * gösterilir. Her WO için izinli aksiyon set'i + default aksiyon döner.
    */
-  getCancelPreview: (id: string): Promise<ApiResponse<OrderCancelPreview>> =>
+  getCancelPreview: (id: string, opts?: { quiet?: boolean }): Promise<ApiResponse<OrderCancelPreview>> =>
     apiClient
-      .get<ApiResponse<OrderCancelPreview>>(`/api/orders/${id}/cancel-preview`)
+      .get<ApiResponse<OrderCancelPreview>>(
+        `/api/orders/${id}/cancel-preview`,
+        // Toplu iptal hatayı diyalogda sipariş başına listeler; N tost yağmuru olmaz.
+        opts?.quiet ? { suppressErrorToast: true } : undefined,
+      )
       .then((r) => r.data),
 
   /**
@@ -231,12 +237,15 @@ export const orderService = {
     id: string,
     workOrderActions: Array<{ workOrderId: string; action: OrderCancelAction }>,
     reason?: { reasonCode?: string | null; reasonText?: string | null },
+    opts?: { quiet?: boolean },
   ): Promise<ApiResponse<Order>> =>
     apiClient
-      .post<ApiResponse<Order>>(`/api/orders/${id}/cancel`, {
-        workOrderActions,
-        ...(reason ?? {}),
-      })
+      .post<ApiResponse<Order>>(
+        `/api/orders/${id}/cancel`,
+        { workOrderActions, ...(reason ?? {}) },
+        // Toplu iptal: her başarısızlık özet listesinde nedeniyle gösterilir.
+        opts?.quiet ? { suppressErrorToast: true } : undefined,
+      )
       .then((r) => r.data),
 
   suggestAliases: (

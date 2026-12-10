@@ -144,6 +144,7 @@ import { useHardwareScanMode } from '../../../hooks/useScanMethod';
 import RollPickerModal from '../../../components/RollPickerModal';
 import { LabelPrinter } from '../../../components/LabelPrinter';
 import { useLabelCopies } from '../../../hooks/useLabelCopies';
+import { useTamburReprintActions } from './useTamburReprintActions';
 import StandaloneLabelSheet from '../../../components/labels/StandaloneLabelSheet';
 import { StandaloneLabelPrinter } from '../../../components/labels/StandaloneLabelPrinter';
 import { isWorkSessionLost } from '../../../services/api';
@@ -591,8 +592,8 @@ export default function TamburScreen() {
   // hazır olur. Per-row "Bas" butonu bu state'i set eder.
   const [activePrintRoll, setActivePrintRoll] = useState<Roll | null>(null);
   // Etiket adedi seçicisi (yalnız STATION): kesimin OTOMATİK baskısı seçicinin
-  // değerini alır ve seçiciyi varsayılana döndürür; elle yeniden baskı adet
-  // taşımaz (sunucu istasyon varsayılanını basar).
+  // değerini alır ve seçiciyi varsayılana döndürür; elle yeniden baskı yalnız
+  // kullanıcının tekrar basma tercihini taşır (useTamburReprintActions), yoksa sunucu adedi.
   const labelCopies = useLabelCopies();
   const [printCopies, setPrintCopies] = useState<number | undefined>(undefined);
   const copiesBar = labelCopies.enabled
@@ -605,6 +606,7 @@ export default function TamburScreen() {
   const [scrapPrintConfirm, setScrapPrintConfirm] = useState<{
     roll: Roll;
     kind: 'ROLL_RAW' | 'ROLL_FINISHED' | null;
+    copies?: number;
   } | null>(null);
   /** Aktif baskı işi fire onayı taşıyor mu — sunucu kapısının açık geçişi.
    *  Onaysız gönderilirse backend 409 SCRAP_LABEL_BLOCKED döner (ikinci hat). */
@@ -627,7 +629,7 @@ export default function TamburScreen() {
   const startPrint = (
     roll: Roll,
     kind: 'ROLL_RAW' | 'ROLL_FINISHED' | null = null,
-    opts?: { auto?: boolean },
+    opts?: { auto?: boolean; copies?: number },
   ) => {
     if (isSkipLabelRoll(roll)) {
       if (opts?.auto) {
@@ -639,10 +641,11 @@ export default function TamburScreen() {
         });
         return;
       }
-      setScrapPrintConfirm({ roll, kind });
+      setScrapPrintConfirm({ roll, kind, copies: opts?.copies });
       return;
     }
-    setPrintCopies(opts?.auto ? labelCopies.take() : undefined);
+    // Adet HER slot atamasında yazılır: önceki işin adedi yeni topa sızmaz.
+    setPrintCopies(opts?.auto ? labelCopies.take() : opts?.copies);
     setPrintKind(kind);
     setActivePrintRoll(roll);
   };
@@ -1440,13 +1443,14 @@ export default function TamburScreen() {
   const queueLabel = (roll: Roll, defaultLineId: string | null = null) =>
     setPendingTargetRolls((q) => [...q, { roll, defaultLineId }]);
 
-  // "Etiketi Tekrar Bas" — varolan etiketi AYNEN bas, "kime?" SORMA.
-  // labelContext=undefined → backend topun mevcut snapshot/effective etiketini
-  // basar (yeni hedef seçilmez). Müşteri değiştirmek = "Etiket Değiştir" akışı.
-  const printAsIs = (roll: Roll) => {
-    setLabelContext(undefined);
-    startPrint(roll);
-  };
+  // TEKRAR BASMA eylemleri — çıkmış topun yeniden basımı kullanıcının kişisel
+  // adedini taşır (yoksa sunucu adedi); envanter `useTamburReprintActions` başlığında.
+  // printAsIs: varolan etiketi AYNEN bas, "kime?" SORMA (labelContext=undefined).
+  // reprintLabelStock: {stock:true} → backend müşteriyi zorla null bırakır.
+  const { printAsIs, reprintLabelStock, printStock, shownCopies } = useTamburReprintActions({
+    startPrint,
+    setLabelContext,
+  });
   // K8: teklif ≥2 ise önce şablon seçici (ön seçili = topun şablonu); farklı seçim topa yazılır, sonra basılır.
   // Eski backend (404) / hata → bugünkü gibi doğrudan basar, tost yok.
   const [reprintPick, setReprintPick] = useState<{ roll: Roll; opts: RollTemplateOptions } | null>(null);
@@ -1475,14 +1479,6 @@ export default function TamburScreen() {
         printAsIs(pick.roll);
       })
       .catch((e: unknown) => showScreenError(e, 'Etiket şablonu kaydedilemedi'));
-  };
-
-  // "Müşterisiz (Stok)" — müşteri bilgisi OLMADAN bas. labelContext={stock:true}
-  // → backend müşteriyi zorla null bırakır (snapshot/WO atlanır); önizleme/geçmiş
-  // reprint'inde tek dokunuşta müşterisiz etiket.
-  const reprintLabelStock = (roll: Roll) => {
-    setLabelContext({ stock: true });
-    startPrint(roll);
   };
 
   // ── Mutations ──
@@ -3657,9 +3653,10 @@ export default function TamburScreen() {
           fill
           workOrderId={job.stepSummary.workOrderId}
           lastMeasure={lastMeasure}
-          onPrint={(r: Roll) => {
+          grades={qualityGrades}
+          onPrint={(r: Roll, copies?: number) => {
             setLabelContext(undefined);
-            startPrint(r);
+            startPrint(r, null, { copies });
           }}
           onUndo={(r: Roll) => setPanelUndoTarget(r)}
           onFixLabel={(r: Roll) => setLabelFixRoll(r)}
@@ -3874,11 +3871,13 @@ export default function TamburScreen() {
         <WorkOrderOutputPanel
           workOrderId={activeJob.stepSummary.workOrderId}
           lastMeasure={compact ? null : lastMeasure}
-          onPrint={(r: Roll) => {
+          grades={qualityGrades}
+          onPrint={(r: Roll, copies?: number) => {
             // Kayıtlı etiket niyetiyle bas — "Kime?" TEKRAR SORULMAZ (kesim
             // akışlarındaki kuralın aynısı; hedef zaten topun üstünde).
+            // `copies` = kullanıcının tekrar basma tercihi (yoksa sunucu adedi).
             setLabelContext(undefined);
-            startPrint(r);
+            startPrint(r, null, { copies });
           }}
           onUndo={(r: Roll) => setPanelUndoTarget(r)}
           onFixLabel={(r: Roll) => setLabelFixRoll(r)}
@@ -5356,8 +5355,8 @@ export default function TamburScreen() {
         onPrintStock={(roll) => {
           // "Müşterisiz (Stok)" → doğrudan stok bas. "Kime?" sheet'i açılmaz →
           // çakışma yok → batch listesi AÇIK kalır, operatör sıradaki parçayı da
-          // tek dokunuşla müşterisiz basabilir.
-          reprintLabelStock(roll);
+          // tek dokunuşla müşterisiz basabilir. İLK basım → sistem adedi.
+          printStock(roll);
         }}
         printingRollId={activePrintRoll?.id ?? null}
       />
@@ -5722,7 +5721,7 @@ export default function TamburScreen() {
                   // SUNUCUYA da gider: backend aynı kuralı bağımsız uygular ve
                   // onaysız fire baskısını 409 ile reddeder.
                   setPrintConfirmScrap(true);
-                  setPrintCopies(undefined);
+                  setPrintCopies(job.copies);
                   setPrintKind(job.kind);
                   setActivePrintRoll(job.roll);
                 }}
@@ -5737,6 +5736,7 @@ export default function TamburScreen() {
       {/* Tambur'dan çıkmış toplar listesi — geçmişten etiket yeniden basımı */}
       <RecentOutputModal
         grades={qualityGrades}
+        reprintCopies={shownCopies}
         visible={recentOutputOpen}
         onDismiss={() => setRecentOutputOpen(false)}
         // TOPLU baskı — hedef zaten yazıldı, kuyruğa ver ve listeyi kapat.
@@ -7163,9 +7163,12 @@ function RecentOutputModal({
   onPrintStock,
   onBulkPrint,
   onUndone,
+  reprintCopies,
 }: {
   /** Kalite kataloğu — rozet rengi alt satıra buradan iner. */
   grades: readonly QualityGrade[];
+  /** "Bas" / "Müşterisiz" düğmesindeki tekrar basma adedi (×N, yalnız gösterim). */
+  reprintCopies: number;
   visible: boolean;
   onDismiss: () => void;
   /** "Bas" — mevcut etiketi aynen tekrar bas. */
@@ -7630,6 +7633,7 @@ function RecentOutputModal({
       <LabelPreviewSheet
         visible={previewRoll !== null}
         rollId={previewRoll?.id ?? null}
+        printCopies={reprintCopies}
         onDismiss={() => setPreviewRoll(null)}
         onPrint={() => {
           const r = previewRoll;
