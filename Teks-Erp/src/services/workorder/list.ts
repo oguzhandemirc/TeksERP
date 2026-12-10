@@ -36,7 +36,7 @@ import {
   RollStatus,
   Prisma,
 } from "@prisma/client";
-import { resolveProducedOutputByWorkOrder } from "../helpers/produced-output.helper";
+import { resolveProducedOutputByWorkOrder, summarizeProducedOutput } from "../helpers/produced-output.helper";
 import { computeWoInput } from "../helpers/coverage.helper";
 import { attachWorkOrderAllocationColumns } from "../helpers/order-allocation-columns.helper";
 import { readWorkOrderLocationFilters, withWorkOrderLocation } from "../helpers/workorder-location.helper";
@@ -220,9 +220,39 @@ export async function whereOptions(this: WorkOrderServiceThis, req: Request): Pr
     return loadWorkOrderPlaceOptions(await this.buildListWhere(req, params));
   }
 
-export async function findAll(this: WorkOrderServiceThis, 
+/**
+ * İş emri liste ALTI özeti — ilk sayfada (`withTotal=true`) listeyle AYNI where'den.
+ * Alan opsiyoneldir: göndermeyen (eski) istemci yanıtın değişmediğini görür.
+ */
+export interface WorkOrderListSummary {
+  /** Süzgeçteki iş emri sayısı (`totalEstimate` ile aynı sayı). */
+  count: number;
+  /** Σ hedef metre — hedefi girilmemiş iş emri katkısızdır. */
+  targetMeters: number;
+  withoutTarget: number;
+  /** Σ çıkan metre ve top — "İlerleme" sütununun çıkanıyla aynı küme (fire hariç). */
+  producedMeters: number;
+  producedRolls: number;
+}
+
+export async function summarizeWorkOrderList(where: Prisma.WorkOrderWhereInput): Promise<WorkOrderListSummary> {
+  const { fireCodes } = await loadProducedBuckets(prisma);
+  const [agg, produced] = await Promise.all([
+    prisma.workOrder.aggregate({ where, _count: { _all: true, targetQuantity: true }, _sum: { targetQuantity: true } }),
+    summarizeProducedOutput(prisma, where, fireCodes),
+  ]);
+  return {
+    count: agg._count._all,
+    targetMeters: Number(agg._sum.targetQuantity ?? 0),
+    withoutTarget: agg._count._all - agg._count.targetQuantity,
+    producedMeters: Number(produced.meters),
+    producedRolls: produced.rolls,
+  };
+}
+
+export async function findAll(this: WorkOrderServiceThis,
     req: Request
-  ): Promise<PaginatedResponse<unknown> | CursorPaginatedResponse<unknown>> {
+  ): Promise<PaginatedResponse<unknown> | (CursorPaginatedResponse<unknown> & { summary?: WorkOrderListSummary })> {
     const params = parseQueryParams(req);
     // sortBy güvenlik süzgeci — bilinmeyen kolon (500) + indekssiz keyfi sort engellenir.
     params.sortBy = resolveSortBy(params.sortBy, WO_SORTABLE_FIELDS);
@@ -325,15 +355,17 @@ export async function findAll(this: WorkOrderServiceThis,
         ? { AND: [where, dynamicCursorWhere(cursor, sortBy, sortOrder)] }
         : where;
 
-      const [items, totalEstimate] = await Promise.all([
+      // İlk sayfada (withTotal) liste ALTI özeti de döner — AYNI where; sayfaya bakmaz.
+      const [items, summary] = await Promise.all([
         prisma.workOrder.findMany({
           where: cursorWhereClause,
           orderBy: [{ [sortBy]: sortOrder }, { id: sortOrder }],
           take: limit + 1,
           select,
         }),
-        wantTotal ? prisma.workOrder.count({ where }) : Promise.resolve(undefined),
+        wantTotal ? summarizeWorkOrderList(where) : Promise.resolve(undefined),
       ]);
+      const totalEstimate = summary?.count;
 
       const hasMore = items.length > limit;
       const data = await attachMeter(await withWorkOrderLocation(
@@ -351,6 +383,7 @@ export async function findAll(this: WorkOrderServiceThis,
           limit,
           ...(totalEstimate !== undefined ? { totalEstimate } : {}),
         },
+        ...(summary !== undefined ? { summary } : {}),
       };
     }
 

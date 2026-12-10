@@ -120,6 +120,8 @@ router.get(
           sackId: z.string().uuid().optional(),
           dateFrom: isoDate.optional(),
           dateTo: isoDate.optional(),
+          // İlk sayfada liste altı `summary` (opsiyonel; göndermeyen istemci değişiklik görmez).
+          withTotal: z.enum(["true", "false"]).optional(),
         })
         .parse(req.query);
 
@@ -135,6 +137,7 @@ router.get(
           // ekstra yuvarlama YAPMAZ, yoksa istemcinin niyeti iki kez yorumlanır.
           dateFrom: q.dateFrom ? new Date(q.dateFrom) : undefined,
           dateTo: q.dateTo ? new Date(q.dateTo) : undefined,
+          withTotal: q.withTotal === "true",
         }),
       );
     } catch (e) {

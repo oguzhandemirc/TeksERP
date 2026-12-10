@@ -7,6 +7,8 @@ import { SackLabelDialog } from "@/components/labels/SackLabelDialog";
 import { Button } from "@/components/ui/button";
 import { ContextMenuItem } from "@/components/ui/context-menu";
 import { DataTable } from "@/components/data-table/DataTable";
+import { listSummaryFooter } from "@/components/data-table/ListSummaryBar";
+import { SACK_SUMMARY_HINT, sackSummaryItems } from "@/components/data-table/list-summary-items";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
 import { SavedViewsMenu } from "@/components/data-table/SavedViewsMenu";
 import { FilterRow } from "@/components/data-table/filter-row/FilterRow";
@@ -184,6 +186,7 @@ export function SacksListView({ onEditSack }: Props) {
         table={table}
         isLoading={query.isLoading}
         pagination={pagination}
+        footerSummary={listSummaryFooter(query.data, sackSummaryItems, SACK_SUMMARY_HINT)}
         emptyText="Filtrelerle eşleşen çuval yok."
         // Toolbar'daki ile AYNI ad — verilmezse seçili indirmeler "Liste (seçili)" olur.
         exportName="Çuvallar"

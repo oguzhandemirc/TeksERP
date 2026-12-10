@@ -18,6 +18,9 @@ export interface OrdersFilterRowProps {
   placeholder: string;
   showCancelled: boolean;
   setShowCancelled: (v: boolean) => void;
+  /** "Tamamlananlar gizli" kişisel tercihi (verilmezse kutu yok). */
+  hideCompleted?: boolean;
+  setHideCompleted?: (v: boolean) => void;
   forceFilters: Record<string, string>;
   /** "İptaller dahil" URL'de duruyorsa anahtarı — ✕/Temizle onu da TEK URL yazımıyla siler. */
   cancelledUrlKey?: string;
@@ -30,7 +33,7 @@ export interface OrdersFilterRowProps {
  * Süzme SUNUCUDA; çubuk yalnız URL yazar (liste · cursor · özet şeridi tek where).
  */
 export function OrdersFilterRow(p: OrdersFilterRowProps) {
-  const { filters, productionEnabled, showCancelled, setShowCancelled, forceFilters, cancelledUrlKey } = p;
+  const { filters, productionEnabled, showCancelled, setShowCancelled, forceFilters, cancelledUrlKey, hideCompleted, setHideCompleted } = p;
   const { primary, more } = useMemo(() => {
     const date = filters.find((f): f is Extract<FilterDef, { kind: "dateRange" }> => f.kind === "dateRange");
     const keyed = filters.filter((f): f is Exclude<FilterDef, { kind: "dateRange" }> => f.kind !== "dateRange");
@@ -48,8 +51,10 @@ export function OrdersFilterRow(p: OrdersFilterRowProps) {
     }
     // Etkinken "İptaller dahil" kutusu, ✕ varsayılana (gizli) döndürür. URL'deyse ✕/Temizle anahtarı siler.
     tail.push(cancelledUrlKey ? urlToggleRowFilter("iptal", "İptaller dahil", cancelledUrlKey, setShowCancelled) : localToggleRowFilter("iptal", "İptaller dahil", showCancelled, setShowCancelled));
+    // Kişisel tercih (URL'de değil): ✕ varsayılana (görünür) döndürür.
+    if (setHideCompleted) tail.push(localToggleRowFilter("tamamlanan", "Tamamlananlar gizli", hideCompleted === true, setHideCompleted));
     return { primary: head, more: tail };
-  }, [filters, productionEnabled, forceFilters, showCancelled, setShowCancelled, cancelledUrlKey]);
+  }, [filters, productionEnabled, forceFilters, showCancelled, setShowCancelled, cancelledUrlKey, hideCompleted, setHideCompleted]);
 
   return <FilterRow search={p.search} onSearchChange={p.onSearchChange} placeholder={p.placeholder} primary={primary} more={more} trailing={p.trailing} />;
 }
