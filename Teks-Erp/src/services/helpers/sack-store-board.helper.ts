@@ -61,3 +61,32 @@ export async function boardTotalsWithHold(shipmentIds: string[]): Promise<Map<st
     ]),
   );
 }
+
+/** Sevk Kapısı ALTI özeti (ilk sayfa, `withTotal=true`) — opsiyonel alan, eski istemci okumaz. */
+export interface SackStoreBoardSummary {
+  shipmentCount: number;
+  sackCount: number;
+  rollCount: number;
+  totalQty: number;
+  totalKg: number;
+}
+
+/**
+ * Board KÜMESİNİN toplamı — `where` board listesininkiyle AYNI nesne; kart sayaçlarıyla aynı
+ * yüklem (canlı yük birimi `dissolvedAt` null; kg bütün çuvallar; top/metre sevkiyata bağlı her top).
+ */
+export async function boardSummary(where: Prisma.ShipmentWhereInput): Promise<SackStoreBoardSummary> {
+  const [shipmentCount, units, kg, rolls] = await Promise.all([
+    prisma.shipment.count({ where }),
+    prisma.sack.count({ where: { shipment: { is: where }, dissolvedAt: null } }),
+    prisma.sack.aggregate({ where: { shipment: { is: where } }, _sum: { weightKg: true } }),
+    prisma.roll.aggregate({ where: { shipment: { is: where } }, _count: { _all: true }, _sum: { currentQty: true } }),
+  ]);
+  return {
+    shipmentCount,
+    sackCount: units,
+    rollCount: rolls._count._all,
+    totalQty: Number(rolls._sum.currentQty ?? 0),
+    totalKg: Number(kg._sum.weightKg ?? 0),
+  };
+}

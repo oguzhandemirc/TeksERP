@@ -65,6 +65,10 @@ export interface ShipmentListSummary {
   shipmentCount: number;
   totalMeters: number;
   totalKg: number;
+  /** Brüt top adedi — satır `_count.rolls` ile aynı sözleşme (canlı + iptal edilmemiş iade + doğrudan sevk). */
+  rollCount: number;
+  /** Canlı yük birimi adedi — satır `_count.sacks` toplamı (doğrudan sevkte yok). */
+  sackCount: number;
 }
 
 export async function listShipments(this: ShippingServiceThis, 
@@ -523,17 +527,21 @@ export async function buildShipmentListSummary(
     where: Prisma.ShipmentWhereInput,
     directWhere: Prisma.DirectShipmentWhereInput | null,
   ): Promise<ShipmentListSummary> {
-    const [shipCount, rollAgg, sackAgg, returnAgg, directAgg] = await Promise.all([
+    // Adetler satırın `_count`uyla AYNI yüklemden: brüt top = canlı + iptal edilmemiş iade
+    // (`grossRollCount`) + doğrudan sevk `rollCount`; yük birimi `LIVE_LOAD_UNIT_WHERE`.
+    const [shipCount, rollAgg, sackAgg, returnAgg, directAgg, unitCount] = await Promise.all([
       prisma.shipment.count({ where }),
-      prisma.roll.aggregate({ where: { shipment: where }, _sum: { currentQty: true } }),
+      prisma.roll.aggregate({ where: { shipment: where }, _sum: { currentQty: true }, _count: { _all: true } }),
       prisma.sack.aggregate({ where: { shipment: where }, _sum: { weightKg: true } }),
       prisma.rollReturn.aggregate({
-        where: { cancelledAt: null, fromShipment: where },
+        where: { ...LIVE_RETURN_WHERE, fromShipment: where },
         _sum: { qty: true },
+        _count: { _all: true },
       }),
       directWhere
-        ? prisma.directShipment.aggregate({ where: directWhere, _sum: { totalQty: true }, _count: { _all: true } })
+        ? prisma.directShipment.aggregate({ where: directWhere, _sum: { totalQty: true, rollCount: true }, _count: { _all: true } })
         : Promise.resolve(null),
+      prisma.sack.count({ where: { shipment: where, ...LIVE_LOAD_UNIT_WHERE } }),
     ]);
     const meters = (rollAgg._sum.currentQty ?? D0())
       .plus(returnAgg._sum.qty ?? D0())
@@ -542,5 +550,7 @@ export async function buildShipmentListSummary(
       shipmentCount: shipCount + (directAgg?._count._all ?? 0),
       totalMeters: Number(meters),
       totalKg: Number(sackAgg._sum.weightKg ?? D0()),
+      rollCount: grossRollCount(rollAgg._count._all, returnAgg._count._all) + (directAgg?._sum.rollCount ?? 0),
+      sackCount: unitCount,
     };
   }
