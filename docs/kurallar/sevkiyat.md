@@ -141,6 +141,7 @@ Sınıf: **[ÇEKİRDEK]** her kurulumda aynı · **[PROFİL]** bu fabrikanın se
 
 - **[ÇEKİRDEK]** Cihaz çözümü oturum-kapsamlı `useMachinePeripherals` → `GET /peripherals/for-session` (oturumsuz boş); tartı SCALE; `btPrinterStore` geri gelmez; 409 `WORK_SESSION_REQUIRED`.
 - **[ÇEKİRDEK]** Tartı FAIL-CLOSED: cihaz yok / bond yok / okunamadı / ≤ 0 → Türkçe toast, mutasyon ÇAĞRILMAZ.
+- **[ÇEKİRDEK]** Kantar okumasını (eşleştirme + bağlanma + okuma) toplam `SCALE_READ_TIMEOUT_MS` (8 sn, `hooks/sackWeighTimeout.ts`) ile sınırla; aşımda elle kg penceresini aç (yetki yoksa toast), geç sonucu yut · bekçi: `useSackWeigh.test.tsx` §8 <sub>(arşiv:2026-12-07 Adnan Aralık küçük hatalar)</sub>
 - **[ÇEKİRDEK]** BT tek soket: ikinci dokunuş `busyRef` ile yok sayılır, kuyruk yok; spinner `weighingSackId`; okuma tek dokunuş, diğerleri ⋮ `SackActionsSheet` (≥56dp), yıkıcıda onay.
 - **[ÇEKİRDEK]** Okutma geri bildirimini ekran ekran KOPYALAMA; tek kaynak (`signalScan` · `useScanFeedback` · `ScannerRollStrip`).
 

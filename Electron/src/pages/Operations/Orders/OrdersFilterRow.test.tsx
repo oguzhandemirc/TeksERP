@@ -131,14 +131,14 @@ describe("Görünüm — hızlı sekmeler tek açılırda", () => {
 
 describe("Termin — kutu PENCERE açar, seçenekler doğru tarih parametrelerini yazar", () => {
   const today = factoryDayKey(new Date());
-  const openTermin = () => fireEvent.click(screen.getByRole("button", { name: /Termin: Tümü/ }));
+  const openTermin = () => fireEvent.click(screen.getByRole("button", { name: /Tarih: Tümü/ }));
 
   it("pencere seçenekleri: Tümü · Bugün · Son 7 gün · Son 30 gün · Termini geçmiş · Tarih aralığı", () => {
     setup("/");
     openTermin();
     const dlg = within(screen.getByRole("dialog"));
     const names = dlg.getAllByRole("radio").map((r) => r.textContent);
-    expect(names).toEqual(["Termin", "Sipariş tarihi", "Tümü", "Bugün", "Son 7 gün", "Son 30 gün", "Termini geçmiş", "Tarih aralığı"]);
+    expect(names).toEqual(["Termin", "Sipariş tarihi", "Kayıt tarihi", "Tümü", "Bugün", "Son 7 gün", "Son 30 gün", "Termini geçmiş", "Tarih aralığı"]);
   });
 
   it("Son 7 gün tek tıkla uygulanır → dateField=deadline + fabrika günü sınırları; kutu yazısı değişir", () => {
@@ -162,15 +162,24 @@ describe("Termin — kutu PENCERE açar, seçenekler doğru tarih parametrelerin
     expect(sp.get("dateTo")).toBe(factoryDayEndIso(addDaysToKey(today, -1)));
   });
 
-  it("Sipariş tarihi seçilince 'Termini geçmiş' düşer; Bugün createdAt'e yazılır ve kutu adı alanı söyler", () => {
+  it("Sipariş tarihi seçilince 'Termini geçmiş' düşer; Bugün orderDate'e yazılır ve kutu adı alanı söyler", () => {
     const { url } = setup("/");
     openTermin();
     const dlg = within(screen.getByRole("dialog"));
     fireEvent.click(dlg.getByRole("radio", { name: "Sipariş tarihi" }));
     expect(dlg.queryByRole("radio", { name: "Termini geçmiş" })).toBeNull();
     fireEvent.click(dlg.getByRole("radio", { name: "Bugün" }));
-    expect(new URLSearchParams(url()).get("dateField")).toBe("createdAt");
+    expect(new URLSearchParams(url()).get("dateField")).toBe("orderDate");
     expect(screen.getByRole("button", { name: /Sipariş tarihi: Bugün/ })).toBeInTheDocument();
+  });
+
+  it("Kayıt tarihi seçilince Bugün createdAt'e yazılır", () => {
+    const { url } = setup("/");
+    openTermin();
+    const dlg = within(screen.getByRole("dialog"));
+    fireEvent.click(dlg.getByRole("radio", { name: "Kayıt tarihi" }));
+    fireEvent.click(dlg.getByRole("radio", { name: "Bugün" }));
+    expect(new URLSearchParams(url()).get("dateField")).toBe("createdAt");
   });
 
   it("Tarih aralığı 'Uygula' ister; boş aralıkta Uygula kapalı", () => {
@@ -183,7 +192,7 @@ describe("Termin — kutu PENCERE açar, seçenekler doğru tarih parametrelerin
 
   it("Termin ✕ üç tarih anahtarını siler", () => {
     const { url } = setup("/?dateField=deadline&dateTo=2026-01-01T00:00:00.000Z&filter[status]=APPROVED");
-    fireEvent.click(screen.getByRole("button", { name: "Termin filtresini kaldır" }));
+    fireEvent.click(screen.getByRole("button", { name: "Tarih filtresini kaldır" }));
     expect(url()).toBe("?filter[status]=APPROVED");
   });
 });

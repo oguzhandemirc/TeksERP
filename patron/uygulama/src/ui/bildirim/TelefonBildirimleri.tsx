@@ -24,7 +24,7 @@ import { SectionHeader } from "../SectionHeader";
 import { LoadingSkeleton } from "../StateViews";
 import { space } from "../tokens";
 
-const SONUC: Readonly<Record<Exclude<ErpPushSonucu["kind"], "KAYITLI">, string>> = {
+const SONUC: Readonly<Record<Exclude<ErpPushSonucu["kind"], "KAYITLI" | "DEGISMEDI">, string>> = {
   KAPALI: "Bu fabrikada telefon bildirimi kapalı.",
   IZIN_YOK: "Bildirim izni verilmedi.",
   REDDEDILDI: "Bildirim izni reddedildi. Telefon ayarlarından bu uygulamanın bildirim iznini açın.",
@@ -91,7 +91,7 @@ function Bolum({ portlar }: { portlar: () => PushPortlari }) {
     try {
       const r = await erpPushEtkinlestir({ acik: true, adres: server!, cihazci, store: gizliDepo(), portlar }, { iste: true });
       setIzin(await portlar().izinOku().catch(() => null));
-      setMesaj(r.kind === "KAYITLI" ? { tone: "off", text: "Bu telefon bildirim alacak." } : { tone: r.kind === "REDDEDILDI" ? "error" : "warn", text: SONUC[r.kind] });
+      setMesaj(r.kind === "KAYITLI" || r.kind === "DEGISMEDI" ? { tone: "off", text: "Bu telefon bildirim alacak." } : { tone: r.kind === "REDDEDILDI" ? "error" : "warn", text: SONUC[r.kind] });
     } catch (err) {
       setMesaj({ tone: "error", text: errorMessage(err) });
     } finally {
