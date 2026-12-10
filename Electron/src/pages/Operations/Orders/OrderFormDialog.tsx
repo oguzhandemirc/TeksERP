@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useDirtyCloseGuard } from "@/components/forms/useDirtyCloseGuard";
 import { Controller, useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -85,9 +86,16 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
     defaultValues: orderFormDefaults,
   });
 
+  // Kirlilik: RHF `isDirty` ya da kalem listesi açılıştakinden (JSON tabanı) farklı.
+  const [initialLinesJson, setInitialLinesJson] = useState("[]");
+  const dirty = form.formState.isDirty || JSON.stringify(form.watch("lines") ?? []) !== initialLinesJson;
+  const { requestClose, confirmDialog } = useDirtyCloseGuard(open, dirty, onOpenChange);
+
   useEffect(() => {
     if (!open) return;
-    form.reset(order ? orderToFormValues(order) : orderFormDefaults);
+    const initial = order ? orderToFormValues(order) : orderFormDefaults;
+    form.reset(initial);
+    setInitialLinesJson(JSON.stringify(initial.lines ?? []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, order?.id]);
 
@@ -105,7 +113,7 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
   }, [order]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={requestClose}>
       {/* ⑤ Boyut SABİT (h-[88vh], max-w-6xl): başlık + üst alanlar sabit, kalem listesi kendi kaydırıcısında,
           alt düğmeler sabit — kalem sayısı değişince modal büyüyüp küçülmez. */}
       <DialogContent className="flex h-[88vh] max-w-6xl flex-col gap-0 overflow-hidden p-0">
@@ -175,7 +183,7 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
           </div>
 
           <DialogFooter className="shrink-0 border-t border-border/70 bg-card px-6 py-3">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button type="button" variant="outline" onClick={() => requestClose(false)}>
               Vazgeç
             </Button>
             <Button type="submit" disabled={isSubmitting} className="min-w-36">
@@ -190,6 +198,8 @@ export function OrderFormDialog({ open, onOpenChange, order, onSubmit, isSubmitt
           </DialogFooter>
         </form>
       </DialogContent>
+      {/* Onay ayrı (iç içe) Radix diyaloğu; kapanışı yalnız onaylanırsa ana forma iletilir. */}
+      {confirmDialog}
     </Dialog>
   );
 }

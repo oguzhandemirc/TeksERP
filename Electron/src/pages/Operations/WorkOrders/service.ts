@@ -39,18 +39,27 @@ export const workOrderService = {
       .then((r) => r.data),
 
   /** İptal önizleme: stoğa dönecek toplar + void olacak kart sayısı. */
-  getCancelImpact: (id: string) =>
+  getCancelImpact: (id: string, opts?: { quiet?: boolean }) =>
     apiClient
-      .get<ApiResponse<WorkOrderCancelImpact>>(`/api/work-orders/${id}/cancel-impact`)
+      .get<ApiResponse<WorkOrderCancelImpact>>(
+        `/api/work-orders/${id}/cancel-impact`,
+        // Toplu iptal hatayı diyalogda iş emri başına listeler; N tost yağmuru olmaz.
+        opts?.quiet ? { suppressErrorToast: true } : undefined,
+      )
       .then((r) => r.data),
 
   /**
    * Karar vererek iptal. `DELETE /:id` (gövdesiz, eski mobil) DOKUNULMADAN durur —
    * karar listesi ve gerekçe yalnız bu uçtan geçer.
    */
-  cancelWithDecisions: (id: string, payload: CancelWorkOrderPayload) =>
+  cancelWithDecisions: (id: string, payload: CancelWorkOrderPayload, opts?: { quiet?: boolean }) =>
     apiClient
-      .post<ApiResponse<WorkOrder>>(`/api/work-orders/${id}/cancel`, payload)
+      .post<ApiResponse<WorkOrder>>(
+        `/api/work-orders/${id}/cancel`,
+        payload,
+        // Toplu iptal: her başarısızlık özet listesinde nedeniyle gösterilir.
+        opts?.quiet ? { suppressErrorToast: true } : undefined,
+      )
       .then((r) => r.data),
 
   /** Açık fason sevklerini TEK onayla iptal et → toplar depoya döner. */
