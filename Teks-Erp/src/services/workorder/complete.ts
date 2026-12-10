@@ -51,6 +51,9 @@ import {
 import { withBarcodeRetry } from "../../utils/barcode-retry";
 import { TERIM } from "../../constants/terim";
 import { CLOSE_BLOCKED_STATUSES, CLOSE_DISPOSITION_MAX_ROLLS, CLOSE_IN_FLIGHT_STATUSES, type WorkOrderServiceThis } from "./shared";
+import { outstandingItemOfOpenDispatch } from "../helpers/fason-open-dispatch.helper";
+import { measuredQtyTrail } from "../helpers/workorder-finish-meters.helper";
+import { applyFinishFlipBackTx, applyFinishMetersTx, type FinishEngineOptions } from "./finish-engine";
 
 // =============================================================================
 // KAPANIŞ DİSPOZİSYONU (WIP disposition) — manuel kapatmada istasyonda kalan top
@@ -98,6 +101,8 @@ export interface CompleteWorkOrderInput {
   dispositions?: CloseDispositionInput[];
   /** TRANSFER varsa: yeni iş emri siparişe bağlı kalsın mı ("keep") yoksa stok mu. */
   transferOrderMode?: "stock" | "keep";
+  /** İş emrini bitir — YALNIZ `workorder-finish.service` geçirir, HTTP gövdesinden gelmez. */
+  finish?: FinishEngineOptions;
 }
 
 export async function getCompletePreview(id: string) {
@@ -363,6 +368,8 @@ export async function completeWorkOrder(this: WorkOrderServiceThis,
         let transferredBypassRepointed = 0;
 
         if (stepIds.length > 0) {
+          // İŞ EMRİNİ BİTİR: fasondan içeri alınan toplar claim'li döner; GUARD 2 kapsamı birebir doğrular.
+          if (data.finish) await applyFinishFlipBackTx(tx, data.finish);
           // Guard'lar claim'den SONRA (cancel deseni): tripleyince tüm tx (claim dahil)
           // geri sarılır → WO IN_PROGRESS kalır, mal "kapalı WO'da takılı" limbosuna
           // düşmez.
@@ -395,11 +402,12 @@ export async function completeWorkOrder(this: WorkOrderServiceThis,
           // GUARD 1b — statüsü IN_PRODUCTION olsa da açık fason sevkine bağlı toplar
           // fason izindedir (rescueStuckRoll'un guard'ıyla aynı).
           if (inFlight.length > 0) {
+            // Bitir yolunda süzgeç tek kaynaktan: içeri alınan kalanın kalemi `remainderClosedAt` ile
+            // kapandı (sevk iptal değil); eski dar yüklem onu "açık sevkte" sayıp kapatmayı kilitlerdi.
             const openDispatchCount = await tx.subcontractorDispatchItem.count({
-              where: {
-                rollId: { in: inFlight.map((r) => r.id) },
-                dispatch: { cancelledAt: null },
-              },
+              where: data.finish
+                ? { AND: [outstandingItemOfOpenDispatch(), { rollId: { in: inFlight.map((r) => r.id) } }] }
+                : { rollId: { in: inFlight.map((r) => r.id) }, dispatch: { cancelledAt: null } },
             });
             if (openDispatchCount > 0) {
               throw AppError.conflict(
@@ -449,6 +457,9 @@ export async function completeWorkOrder(this: WorkOrderServiceThis,
             }
             for (const q of rows) qualityById.set(q.id, q);
           }
+
+          // Ölçülmemiş topun metresi dispozisyondan ÖNCE (giriş satırı yeni metreyle doğar).
+          if (data.finish) await applyFinishMetersTx(tx, { stepIds, meters: data.finish.meters, userId });
 
           // 1) DEVİR — üretim yeni (devam) iş emrinde sürsün.
           const transferRolls = dispositions
@@ -510,6 +521,7 @@ export async function completeWorkOrder(this: WorkOrderServiceThis,
                 })),
                 qualityById,
                 generateBarcodes: true,
+                ...(data.finish ? { scrapTrail: { reasonCode: data.finish.scrapReasonCode } } : {}),
               })),
             );
           }
@@ -600,6 +612,8 @@ export async function completeWorkOrder(this: WorkOrderServiceThis,
             ? { transferredTo: transferredWorkOrderNumber }
             : {}),
           reason,
+          ...(data.finish ? { reasonCode: a.action === "SCRAP" ? data.finish.scrapReasonCode : cancelReasonCode } : {}),
+          ...measuredQtyTrail(data.finish, a.rollId),
         },
       });
     }

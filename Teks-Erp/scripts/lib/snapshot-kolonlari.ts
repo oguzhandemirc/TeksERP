@@ -295,12 +295,36 @@ WHERE r.status = 'TAMBUR_CONSUMED' AND r."preTamburCloseQty" IS NULL AND r."stat
     alan: "initialQty",
     sinif: "DONMUS_ILERI",
     adayDegil: "şerhi 'Initial measurement' — imza taşımıyor; kural top-duzeltme.md metraj satırında yaşar",
-    yazan: [SVC + "helpers/kursun-meter-stock.helper.ts", SVC + "inventory/initial-entry.ts", SVC + "inventory/kursun.ts", SVC + "inventory/manual-properties.ts", SVC + "inventory/open-fabric.ts", SVC + "subcontractor/direct-ship.ts", SVC + "subcontractor/receive.ts", SVC + "tambur-undo.service.ts", SVC + "tambur/finalize.ts", SVC + "tambur/open-fabric-cut.ts", SVC + "tambur/open-fabric-finalize.ts", SVC + "tambur/warehouse-cut-finalize.ts", SVC + "tambur/warehouse-cut.ts"],
-    neden: "üretim anı giriş metrajı; yalnız AŞIM yönünde ve sapma defteri satırı eşliğinde büyür (tambur-undo restoreBumpTx; H1b kurşun APPLY artı yönü `initialQtyRaise` taşıyan OVERAGE ile, ters yolda geri iner)",
+    yazan: [SVC + "helpers/kursun-meter-stock.helper.ts", SVC + "inventory/initial-entry.ts", SVC + "inventory/kursun.ts", SVC + "inventory/manual-properties.ts", SVC + "inventory/open-fabric.ts", SVC + "subcontractor/direct-ship.ts", SVC + "subcontractor/receive.ts", SVC + "tambur-undo.service.ts", SVC + "tambur/finalize.ts", SVC + "tambur/open-fabric-cut.ts", SVC + "tambur/open-fabric-finalize.ts", SVC + "tambur/warehouse-cut-finalize.ts", SVC + "tambur/warehouse-cut.ts", SVC + "workorder/finish-engine.ts"],
+    neden: "üretim anı giriş metrajı; yalnız AŞIM yönünde ve sapma defteri satırı eşliğinde büyür (tambur-undo restoreBumpTx; H1b kurşun APPLY artı yönü `initialQtyRaise` taşıyan OVERAGE ile, ters yolda geri iner; iş emrini bitir ölçülmemiş metre aşımı WO_FINISH_MEASURE OVERAGE + `initialQtyRaise`)",
     bekci: [
       { dosya: "test_consistency.ts", bolum: "33", ne: "initialQty = giriş metrajı + Σ canlı TAMBUR aşımı" },
       { dosya: "test_stock_ledger_tambur_undo.ts", bolum: "12", ne: "depo kesimi geri alınınca initialQty 100→100, aşımda bump + OVERAGE" },
       { dosya: "test_kursun_metre_stok.ts", bolum: "4", ne: "APPLY 100→101 ⇒ initialQty 101 + initialQtyRaise 1; reopen geri indirir" },
+    ],
+  },
+  {
+    model: "Roll",
+    alan: "exitQualityGrade",
+    sinif: "DONMUS_ILERI",
+    yazan: [],
+    neden:
+      "üretimden ÇIKIŞ anındaki kalite kodu; tek yazar `helpers/roll-exit-freeze.helper.ts` (`frozenExitData` yayılımı — AST " +
+      "yayılımı izlemez, yazıcı kümesi boş ölçülür): son adım finalize · Tambur kesim çocuğu · son adım fason doğuşu. Kalite " +
+      "düzeltmesi dokunmaz; '' = kalitesiz çıktı, NULL = donmamış eski kayıt (geri doldurma `scripts/backfill_roll_exit_quality.ts`)",
+    bekci: [
+      { dosya: "test_roll_exit_freeze.ts", bolum: "2", ne: "doğuş yolları yazar, kalite düzeltmesi dokunmaz" },
+    ],
+  },
+  {
+    model: "Roll",
+    alan: "exitWidth",
+    sinif: "DONMUS_ILERI",
+    adayDegil: "kardeş `exitQualityGrade` şerhinin altında; aynı dondurma",
+    yazan: [],
+    neden: "üretimden ÇIKIŞ anındaki en; `exitQualityGrade` ile aynı tek yazar ve aynı yollar, en düzeltmesi dokunmaz",
+    bekci: [
+      { dosya: "test_roll_exit_freeze.ts", bolum: "2", ne: "doğuş yolları eni dondurur, en düzeltmesi dokunmaz" },
     ],
   },
   {

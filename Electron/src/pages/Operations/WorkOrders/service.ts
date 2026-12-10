@@ -14,8 +14,9 @@ import type {
   RollAttributeTarget,
   FasonQuickPreview,
 } from "./types";
+import type { FinishPayload, FinishPreview } from "./finish-wizard";
 
-const base = createCrudService<WorkOrder>("/api/work-orders");
+const base =createCrudService<WorkOrder>("/api/work-orders");
 
 export const workOrderService = {
   ...base,
@@ -142,6 +143,19 @@ export const workOrderService = {
   complete: (id: string, payload: CompleteWorkOrderPayload = {}) =>
     apiClient
       .post<ApiResponse<WorkOrder>>(`/api/work-orders/${id}/complete`, payload)
+      .then((r) => r.data),
+
+  /** Bitirme önizlemesi — karar grupları + dokunulmaz toplar (yan etkisiz). */
+  getFinishPreview: (id: string) =>
+    apiClient.get<ApiResponse<FinishPreview>>(`/api/work-orders/${id}/finish-preview`).then((r) => r.data),
+
+  /**
+   * Bitir (iptal | kapatma). Hata tostu SİHİRBAZDA: `FINISH_SCOPE_CHANGED` genel tost yerine
+   * önizlemeyi yenileyip kısa bilgi verir.
+   */
+  finish: (id: string, payload: FinishPayload) =>
+    apiClient
+      .post<ApiResponse<WorkOrder>>(`/api/work-orders/${id}/finish`, payload, { suppressErrorToast: true })
       .then((r) => r.data),
 
   /** Frontend uyarısı için: değişiklik kaç rulo etkiler? */

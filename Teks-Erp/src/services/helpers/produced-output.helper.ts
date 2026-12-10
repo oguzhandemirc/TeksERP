@@ -7,19 +7,20 @@
 // =============================================================================
 import { Prisma, RollEntrySource, RollStatus } from "@prisma/client";
 
+/** (b) dalının nihai-ürün statüleri — çıkış kolonu geri doldurma betiği de bunu okur. */
+export const PRODUCED_FINAL_STATUSES: readonly RollStatus[] = [
+  RollStatus.WAREHOUSE,
+  RollStatus.A1_STOCK,
+  RollStatus.SCRAP,
+  RollStatus.SHIPPED,
+  RollStatus.AT_KARTELA,
+  RollStatus.KARTELA_CONSUMED,
+];
+
 /** b) dalı — çocuğa bölünmeden nihai statüye ulaşmış SPLIT-olmayan çıktı. */
 const FINALIZED_OUTPUT_BRANCH: Prisma.RollWhereInput = {
   entrySource: { not: RollEntrySource.TAMBUR_SPLIT },
-  status: {
-    in: [
-      RollStatus.WAREHOUSE,
-      RollStatus.A1_STOCK,
-      RollStatus.SCRAP,
-      RollStatus.SHIPPED,
-      RollStatus.AT_KARTELA,
-      RollStatus.KARTELA_CONSUMED,
-    ],
-  },
+  status: { in: [...PRODUCED_FINAL_STATUSES] },
 };
 
 /**

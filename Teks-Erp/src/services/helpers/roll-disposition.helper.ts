@@ -149,6 +149,10 @@ export interface ApplyRollDispositionsArgs {
   qualityById?: Map<string, { id: string; code: string }>;
   /** Satılabilir hedefte barkodsuz topa barkod üret (çağıran `withBarcodeRetry` sarar). */
   generateBarcodes?: boolean;
+  /** İş emrini bitir: barkod üretilecek hedefler (verilmezse satılabilir hedefler). Boyalı top ham stoğa barkodsuz dönmesin diye `STOCK`. */
+  barcodeTargets?: RollStatus[];
+  /** İş emrini bitir: FİRE kararı da iz kolonlarını yazar (`inventory.softDelete(SCRAP)` sözleşmesi); kod ROLL_SCRAP kataloğundan, tx dışında doğrulandı. */
+  scrapTrail?: { reasonCode: string | null };
 }
 
 /** Aynı hedefe giden topların tek `updateMany`'de toplanması için grup anahtarı. */
@@ -242,15 +246,15 @@ export async function applyRollDispositionsTx(
 
     // 2) STATÜ — ATOMİK CLAIM. Beklenen durum `IN_PRODUCTION` + serbest (çuval/sevk
     //    yok). Eşzamanlı bir işlem araya girdiyse count uyuşmaz → 409 + rollback.
-    const cancelTrail =
-      action === "CANCELLED"
-        ? {
-            cancelledAt: new Date(),
-            cancelledById: userId ?? null,
-            cancelReason: reason.slice(0, 500),
-            cancelReasonCode: args.reasonCode ?? null,
-          }
-        : {};
+    const writesTrail = action === "CANCELLED" || (action === "SCRAP" && args.scrapTrail !== undefined);
+    const cancelTrail = writesTrail
+      ? {
+          cancelledAt: new Date(),
+          cancelledById: userId ?? null,
+          cancelReason: reason.slice(0, 500),
+          cancelReasonCode: action === "SCRAP" ? (args.scrapTrail?.reasonCode ?? null) : (args.reasonCode ?? null),
+        }
+      : {};
     const claim = await tx.roll.updateMany({
       where: { id: { in: ids }, status: RollStatus.IN_PRODUCTION, shipmentId: null, sackId: null },
       data: {
@@ -311,7 +315,7 @@ export async function applyRollDispositionsTx(
     // 2b) `preCancelStatus` — geri almanın döneceği raf. Gözlenen statüden yazılır,
     //     `IN_PRODUCTION` SABİTLENMEZ: ileride başka statüyü kabul eden bir çağıran
     //     eklenirse sabit değer yalan söylerdi (`preShipStatus` dersinin aynısı).
-    if (action === "CANCELLED") {
+    if (writesTrail) {
       const byPrev = new Map<RollStatus, string[]>();
       for (const id of ids) {
         const prev = byId.get(id)!.status;
@@ -330,7 +334,7 @@ export async function applyRollDispositionsTx(
     // 3) BARKOD — satılabilir hedefte barkodsuz top kalmaz ("her kumaşa etiket").
     //    Tek per-top adım; çağıran tx'i `withBarcodeRetry` ile sarmalı (P2002).
     const needsBarcode =
-      args.generateBarcodes === true && SELLABLE_DISPOSITION_STATUSES.includes(target);
+      args.generateBarcodes === true && (args.barcodeTargets ?? SELLABLE_DISPOSITION_STATUSES).includes(target);
     const generated = new Map<string, string>();
     if (needsBarcode) {
       const unbarcoded = ids.filter((id) => byId.get(id)!.barcode == null);

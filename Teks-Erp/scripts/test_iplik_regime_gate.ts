@@ -228,6 +228,13 @@ const MUAF: ReadonlyArray<{ dosya: string; neden: string }> = [
       "`panoGates` (pano-kaynak.ts) pano kutularının kaynak grafını (pano-kutu-akis.ts) taşır. Uç iplik hareketi OKUMAZ: brüt sevk, ciro ve sipariş karnesi " +
       "üretim çekirdeğidir. Router kapısı KONULAMAZ: sevk/sipariş kartları iplik kapalı kurulumda da görünür.",
   },
+  {
+    dosya: "routes/workorder-finish.routes.ts",
+    neden:
+      "İŞ EMRİNİ BİTİR sihirbazı (çekirdek, `workorder.routes.ts` içine mount, 2026-12-07). İplik dokunuşu GEÇİŞLİDİR: `SubcontractorService` cephesi " +
+      "sevk/iptal yollarıyla `subcontractor-yarn.service`e, `InventoryService` iptali `purchase-order.service` okumasına uzanır. Kg defterine yazan tek " +
+      "yazar `applyYarnMovementTx` kendi kapısını taşır (§4d); router kapısı KONULAMAZ: üretim kapanışı iplik kapalı kurulumda da çalışır.",
+  },
 ];
 
 /**

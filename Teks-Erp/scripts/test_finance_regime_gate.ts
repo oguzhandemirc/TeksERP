@@ -359,6 +359,13 @@ const MUAF: ReadonlyArray<{ dosya: string; neden: string }> = [
       "`panoGates` (pano-kaynak.ts) pano kutularının kaynak grafını taşır. Uç kasa/banka ya da cari tablosu OKUMAZ: brüt sevk (`_shipped`), ciro (sevk günü fiyatı, " +
       "`collectMoneyRows`) ve sipariş karnesi üretim çekirdeğidir. Router kapısı KONULAMAZ: sevk/sipariş kartları ön muhasebe kapalı kurulumda da görünür.",
   },
+  {
+    dosya: "routes/workorder-finish.routes.ts",
+    neden:
+      "İŞ EMRİNİ BİTİR sihirbazı (çekirdek, `workorder.routes.ts` içine mount, 2026-12-07). Finans dokunuşu GEÇİŞLİDİR: fason kalanı içeri alma " +
+      "`SubcontractorService` cephesinden geçer, cephe `subcontractor/receipt-cancel`i import eder (kabulün alış faturasını ENGEL olarak SORAR). " +
+      "Bitir akışı fatura tablosuna ne yazar ne okur; router kapısı KONULAMAZ: üretim kapanışı ön muhasebe kapalı kurulumda da çalışır.",
+  },
 ];
 
 // ⚠️ AST yardımcıları (`oku` · `yerelImportlar` · `mountEdilenler` ·

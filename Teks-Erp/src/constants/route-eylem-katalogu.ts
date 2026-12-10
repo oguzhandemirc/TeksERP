@@ -183,6 +183,7 @@ export const ROUTE_EYLEM_KATALOGU: Readonly<Record<string, UcEylemi>> = {
   get "PUT /api/work-orders/:id"() { return e(`${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} düzenledi`, `${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} düzenlemeye çalıştı`); },
   get "POST /api/work-orders/:id/complete"() { return e(`${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} tamamladı`, `${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} tamamlamaya çalıştı`); },
   get "POST /api/work-orders/:id/cancel"() { return e(`${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} iptal etti`, `${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} iptal etmeye çalıştı`); },
+  get "POST /api/work-orders/:id/finish"() { return e(`${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} bitirdi`, `${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} bitirmeye çalıştı`); },
   get "PATCH /api/work-orders/:id/steps/:stepId/planned-machine"() { return e(`${TERIM.terbiyeIsEmri.tekilKucuk} adımının plan makinesini değiştirdi`, `${TERIM.terbiyeIsEmri.tekilKucuk} adımının plan makinesini değiştirmeye çalıştı`); },
   "PUT /api/station-capabilities/:stationId/kursun": e("kurşun istasyonunun gramaj/fiyat ayarını değiştirdi", "kurşun istasyonunun gramaj/fiyat ayarını değiştirmeye çalıştı"),
   get "POST /api/work-orders/:id/split"() { return e(`${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} böldü`, `${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} bölmeye çalıştı`); },

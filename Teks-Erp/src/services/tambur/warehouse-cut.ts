@@ -60,6 +60,7 @@ import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.hel
 import { rollLabelKindOf } from "../helpers/roll-stage.helper";
 import { rollBriefForAudit } from "../helpers/audit-roll-brief.helper";
 import { qtyText } from "../helpers/qty-text.helper";
+import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
 export async function cutWarehouseRoll(this: TamburServiceThis, 
     ...args: Parameters<TamburService["cutWarehouseRollInner"]>
@@ -322,6 +323,7 @@ export async function cutWarehouseRollInner(
         status: childStatus,
         qualityGrade: resolvedQualityGrade,
         qualityGradeId: resolvedQualityGradeId,
+        ...frozenExitData(resolvedQualityGrade, cutWidth.width), // ÇIKIŞ ANI donmuş kalite + en
         parentRollId: parent.id,
         // EMANET sahipliği doğum niteliğidir: müşterinin kumaşından kesilen parça da onundur (H10).
         ownerCustomerId: parent.ownerCustomerId ?? null,

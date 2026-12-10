@@ -40,7 +40,7 @@ const parseQty = (raw: string): number | null => {
 /**
  * "Fason Kabul" — iş emri detayından İNCE AYARLI kabul (2026-08-19, kısmi teslimat).
  *
- * Hızlı kabul panelinden (WorkOrderCompleteDialog içindeki FasonQuickReceivePanel)
+ * Eski hızlı kabul panelinden (2026-12'de bitirme sihirbazıyla kalktı)
  * farkı: top BAZINDA kontrol — hangi toplar geldi (checkbox), her toptan KAÇ METRE
  * geldi (kısmi kabul: gelen < kalan → top fasonda BEKLEMEDE kalır, kalan ikinci
  * teslimatta aynı iş emrinden kabul edilir ve YENİ parti numarası alır), dönen

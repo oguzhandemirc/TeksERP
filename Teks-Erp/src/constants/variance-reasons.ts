@@ -95,6 +95,11 @@ export const VARIANCE_SOURCES = {
    * `RollMeterReading.id`. Okuma damgalanınca (düzeltme · yeniden açma · geri taşıma) satır terslenir.
    */
   KURSUN_EXIT_MEASURE: "KURSUN_EXIT_MEASURE",
+  /**
+   * İŞ EMRİNİ BİTİR: ölçülmemiş (0 m) top ham stoğa dönerken girilen metre (`finish-engine`
+   * `applyFinishMetersTx`). OVERAGE + `initialQtyRaise`; iptal terminal olduğundan ayrı tersi yok.
+   */
+  WO_FINISH_MEASURE: "WO_FINISH_MEASURE",
 } as const;
 
 export type VarianceSource = (typeof VARIANCE_SOURCES)[keyof typeof VARIANCE_SOURCES];

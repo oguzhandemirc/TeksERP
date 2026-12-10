@@ -2,10 +2,9 @@
 // Diyaloglar menünün DIŞINDA (çağıranda) durur; buradaki her öğe yalnız `onAction(id)` çağırır.
 import type { ComponentType, ReactNode } from "react";
 import {
-  Ban,
-  CheckCircle2,
   ChevronDown,
   FileText,
+  Flag,
   History,
   Pencil,
   Link2,
@@ -58,13 +57,8 @@ const ACTIONS: Record<SheetActionId, ActionDef> = {
     flatClass: "border-transparent bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500",
   },
   events: { label: "Hareketler", icon: History },
-  complete: {
-    label: "Kapat",
-    icon: CheckCircle2,
-    flatVariant: "default",
-    flatClass: "border-transparent bg-success text-success-foreground hover:bg-success/90",
-  },
-  cancel: { label: "İptal Et", icon: Ban, flatVariant: "destructive" },
+  // Kapatma + iptal tek düğmede; yolu sihirbaz sorar.
+  finish: { label: "Bitir", icon: Flag, flatVariant: "destructive" },
 };
 
 const DESTRUCTIVE_ITEM = "text-destructive focus:bg-destructive/10 focus:text-destructive";

@@ -59,6 +59,7 @@ import { resolveRollLabelTexts } from "../helpers/label-batch-no.helper";
 import { applyTamburCapabilitiesTx, closeOrphanRollErrors, liveCutChildIdsTx } from "./shared";
 import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.helper";
 import { qtyText } from "../helpers/qty-text.helper";
+import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
 export async function finalizeOpenFabric(
     openFabricRollId: string,
@@ -344,6 +345,7 @@ export async function finalizeOpenFabric(
             status: RollStatus.WAREHOUSE,
             qualityGrade: childQualityGrade,
             qualityGradeId: childQualityGradeId,
+            ...frozenExitData(childQualityGrade, remainingWidth.width), // ÇIKIŞ ANI donmuş kalite + en
             producedInStepId: tamburStepId,
             parentRollId: parent.id,
             // EMANET sahipliği doğum niteliğidir: müşterinin kumaşından kesilen parça da onundur (H10).

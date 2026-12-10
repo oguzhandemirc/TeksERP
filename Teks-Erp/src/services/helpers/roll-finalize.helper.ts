@@ -14,6 +14,7 @@ import { warehouseStampTx } from "./warehouse.helper";
 import { postStockMove, qtyYazilabilir } from "./warehouse-ledger.helper";
 import { STOCK_MOVE_REASON } from "../../constants/stock-move-reasons";
 import { reserveRollBarcodesInOrderTx, type RollBarcodeType } from "./roll-barcode.helper";
+import { frozenExitData } from "./roll-exit-freeze.helper";
 
 export type TxClient = Prisma.TransactionClient;
 
@@ -174,6 +175,8 @@ export async function finalizeRollsAtLastStep(
       id: true, barcode: true, qualityGrade: true, qualityGradeId: true,
       // Defter satırı için: mal hangi depoya, ne kadar giriyor.
       warehouseId: true, currentQty: true,
+      // Çıkış anı donmuş kalite + en için (aynı okuma, ek sorgu yok).
+      width: true,
     },
   });
   const { statusByCode, idByCode } = await loadQualityTargetMaps(
@@ -228,6 +231,8 @@ export async function finalizeRollsAtLastStep(
         form: RollForm.ACIK,
         ...stampedWarehouse,
         ...(barcodeGenerated ? { barcode } : {}),
+        // ÇIKIŞ ANI — bu finalize yeni bir üretim çıkışıdır; kalite/en burada donar.
+        ...frozenExitData(r.qualityGrade, r.width),
         ...(resolvedQualityGradeId && resolvedQualityGradeId !== r.qualityGradeId
           ? { qualityGradeId: resolvedQualityGradeId }
           : {}),

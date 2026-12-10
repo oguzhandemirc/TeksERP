@@ -3,6 +3,7 @@
 import { matchesPermission } from "@/types/auth";
 import { SYSTEM_PRINT_HISTORY_ACCESS } from "@/lib/permissions";
 import { canUnlinkOrder } from "./unlink-order";
+import { canFinishWorkOrder } from "./finish-wizard";
 import type { WorkOrder } from "./types";
 
 export type HeaderActionId =
@@ -14,8 +15,7 @@ export type HeaderActionId =
   | "changeWidth"
   | "documents"
   | "events"
-  | "complete"
-  | "cancel";
+  | "finish";
 
 export type HeaderGroupId = "uretim" | "degistir" | "kayitlar" | "durum";
 
@@ -35,7 +35,7 @@ export const HEADER_ACTION_GROUPS: readonly HeaderGroup[] = [
   { id: "uretim", label: "Üretim", actions: ["addBatch", "fasonReceive", "linkOrder", "unlinkOrder"] },
   { id: "degistir", label: "Değiştir", actions: ["changeColor", "changeWidth"] },
   { id: "kayitlar", label: "Kayıtlar", actions: ["documents", "events"] },
-  { id: "durum", label: "Durum", actions: ["complete", "cancel"], destructive: ["cancel"] },
+  { id: "durum", label: "Durum", actions: ["finish"], destructive: ["finish"] },
 ];
 
 export type HeaderActionVisibility = Record<HeaderActionId, boolean>;
@@ -66,9 +66,8 @@ export function headerActionVisibility(wo: WoForActions, permissions: readonly s
     changeWidth: canChangePlan,
     documents: true,
     events: true,
-    // Manuel kapatma yalnız üretimdeki (IN_PROGRESS) WO'ya sunulur.
-    complete: write && wo.status === "IN_PROGRESS",
-    cancel: write && !isClosed(wo.status),
+    // İptal + kapatma TEK kapıdan (bitirme sihirbazı yolu sorar) — açık kayıtta.
+    finish: write && canFinishWorkOrder(wo),
   };
 }
 
@@ -94,9 +93,9 @@ export const SHEET_ACTION_GROUPS: readonly ActionGroup<SheetActionId, SheetGroup
   {
     id: "diger",
     label: "Diğer",
-    actions: ["fasonReceive", "documents", "events", "printHistory", "complete", "cancel"],
-    separateFrom: ["complete", "cancel"],
-    destructive: ["cancel"],
+    actions: ["fasonReceive", "documents", "events", "printHistory", "finish"],
+    separateFrom: ["finish"],
+    destructive: ["finish"],
   },
 ];
 

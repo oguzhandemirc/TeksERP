@@ -379,6 +379,7 @@ export const EVENT_ACTION_LABELS: Record<string, string> = {
   DENETIM_ONARIM: "Denetim bulgusu onarıldı (betik)",
   MASTER_DATA_NAME_NORMALIZE: "Ana veri adları normalize edildi (betik)",
   ROLL_FOLD_AND_REASON_BACKFILL: "Top kat/sebep alanları geriye dönük dolduruldu (betik)",
+  ROLL_EXIT_QUALITY_BACKFILL: "Top çıkış kalitesi/eni geriye dönük dolduruldu (betik)",
   ROLL_LABEL_CUSTOMER_BACKFILL: "Top etiket müşterisi geriye dönük dolduruldu (betik)",
   ROLL_PRODUCTION_TIMESTAMPS_BACKFILL: "Top üretim damgaları geriye dönük dolduruldu (betik)",
   ROLL_WAREHOUSE_BACKFILL: "Top depo bağı geriye dönük dolduruldu (betik)",

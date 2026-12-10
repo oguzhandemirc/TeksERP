@@ -135,7 +135,7 @@ Backend: `test_roll_defect_single_gateway`, `test_dort_puan_hesap`, `test_kk1_mu
 
 Kurallarda anılan ek: `test_station_capability`, `test_route_step_targets`, `test_property_station_binding`, `test_fason_receipt_color_width`, `test_kursun_bypass`, `test_kursun_regime_lock`, `test_e2e_full_flow`, `test_fason_partial_receive`, `test_rota_hata_karari_uyarisi`, `test_label_open_defects`, `test_sevk_belge_altin`, `test_defter_ters_yol`, `test_semantik_sayi_esitligi`, `test_tambur_istasyon_yetenegi`, `test_property_targetable`, `test_property_value_selection`
 
-İstemci: `WorkOrderCompleteDialog.test.tsx`, `shortCutQuality.test.ts`, `visibleStationKinds.test`, `stationKindDefaults.test`, `stationKindVisibility.test`, `LabTestsHubTile.test.tsx`, `hub-off-hint.test.ts`, `Quality/Inspections/InspectionDialogs.test.tsx`, `Quality/Inspections/*.test.ts(x)`, mobil `components/inspection/*.test.ts(x)`, `InspectionPanel.source.test.ts`, `KK1/kk1InspectionHost.test.ts`, `Muayene/*.test.ts(x)`, `Muayene/InspectionScreen.test.tsx`, `stationScreens.test.ts`, `useVisibleScreens.test.ts`, `KursunQc/stationPanels.test.ts`
+İstemci: `WorkOrderFinishWizard.test.tsx`, `shortCutQuality.test.ts`, `visibleStationKinds.test`, `stationKindDefaults.test`, `stationKindVisibility.test`, `LabTestsHubTile.test.tsx`, `hub-off-hint.test.ts`, `Quality/Inspections/InspectionDialogs.test.tsx`, `Quality/Inspections/*.test.ts(x)`, mobil `components/inspection/*.test.ts(x)`, `InspectionPanel.source.test.ts`, `KK1/kk1InspectionHost.test.ts`, `Muayene/*.test.ts(x)`, `Muayene/InspectionScreen.test.tsx`, `stationScreens.test.ts`, `useVisibleScreens.test.ts`, `KursunQc/stationPanels.test.ts`
 
 ## Arşiv notları (tam metin, gerekçe ve ölçüm)
 

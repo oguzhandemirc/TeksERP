@@ -11,8 +11,7 @@ import { WorkOrderDocumentsDialog } from "./WorkOrderDocumentsDialog";
 import { WorkOrderEventsSheet } from "./WorkOrderEventsSheet";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
 import { FasonSevkPrintDialog } from "./FasonSevkPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
-import { WorkOrderCompleteDialog } from "./WorkOrderCompleteDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
 import { LinkOrderDialog } from "./LinkOrderDialog";
 import { ChangeTargetDialog } from "./ChangeTargetDialog";
 import { AddBatchDialog } from "./AddBatchDialog";
@@ -76,8 +75,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
   const [travelerCardOpen, setTravelerCardOpen] = useState(false);
   const [printDispatchId, setPrintDispatchId] = useState<string | null>(null);
   const [inProgressConfirmOpen, setInProgressConfirmOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
   const [addBatchOpen, setAddBatchOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
   const openTarget = useOpenTarget();
@@ -135,8 +133,7 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
         onOpenChange(false);
         openTarget(printHistoryHref(wo.id));
       },
-      complete: () => setCompleteOpen(true),
-      cancel: () => setCancelOpen(true),
+      finish: () => setFinishOpen(true),
     };
     open[id]();
   };
@@ -331,21 +328,12 @@ export function WorkOrderDetailSheet({ workOrder, open, onOpenChange, onEdit }: 
           onOpenChange={(o) => !o && setPrintDispatchId(null)}
         />
 
-        <WorkOrderCancelDialog
-          open={cancelOpen}
-          onOpenChange={setCancelOpen}
-          workOrderId={wo?.id ?? null}
-          batchNumber={wo?.workOrderNumber}
-          onCancelled={() => onOpenChange(false)}
-          onSwitchToClose={() => setCompleteOpen(true)}
-        />
-
-        <WorkOrderCompleteDialog
-          open={completeOpen}
-          onOpenChange={setCompleteOpen}
+        <WorkOrderFinishWizard
+          open={finishOpen}
+          onOpenChange={setFinishOpen}
           workOrderId={wo?.id ?? null}
           workOrderNumber={wo?.workOrderNumber}
-          onCompleted={() => onOpenChange(false)}
+          onFinished={() => onOpenChange(false)}
         />
 
         <ConfirmDialog

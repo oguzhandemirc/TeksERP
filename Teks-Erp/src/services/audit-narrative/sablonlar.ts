@@ -146,6 +146,7 @@ const OLAY_SABLONLARI: Record<string, Sablon> = {
   "ROLL:MANUAL_MOVE": olay("belirtme", "elle taşıdı"),
   get "ROLL:ROLL_DETACHED_FROM_WO"() { return olay("belirtme", `${TERIM.terbiyeIsEmri.cekimKucuk.ayrilma} ayırdı`); },
   "ROLL:CANCEL_RESTORED": olay("belirtme", "iptalden geri getirdi"),
+  "ROLL:SUBCONTRACTOR_REMAINDER_RETURNED": olay("ilgi", "fason kalanını içeri aldı"),
   "ROLL:LABEL_TEXT_FIX": olay("ilgi", "etiket adını/rengini/parti nosunu düzeltti"),
   "ROLL:SHADE_SET": olay("ilgi", "ton grubunu değiştirdi"),
   "ROLL:ROLL_LABEL_EDIT": olay("ilgi", "etiketini elle düzenledi"),

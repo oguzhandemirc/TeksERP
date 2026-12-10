@@ -36,7 +36,7 @@ import { RestoreConfirmGate } from "./RestoreConfirmGate";
  * panoya kopyalar. Panel açısından dönüşü olmayan nokta komutun panoya çıkmasıdır,
  * bu yüzden kapı KOPYALAMAYI kilitler.
  *
- * İskelet WorkOrderCompleteDialog'dan: sabit header/footer + tek kaydırılan gövde.
+ * İskelet: sabit header/footer + tek kaydırılan gövde.
  */
 export function RestoreDialog({
   name,

@@ -13,8 +13,7 @@ import { useTabsStore } from "@/store/tabs";
 import { WorkOrderDocumentsDialog } from "./WorkOrderDocumentsDialog";
 import { WorkOrderEventsSheet } from "./WorkOrderEventsSheet";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
-import { WorkOrderCompleteDialog } from "./WorkOrderCompleteDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
 import { FasonSevkPrintDialog } from "./FasonSevkPrintDialog";
 import { FasonReceiveDialog } from "./FasonReceiveDialog";
 import { LinkOrderDialog } from "./LinkOrderDialog";
@@ -51,8 +50,7 @@ export function WorkOrderDetailHeader({
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const [eventsOpen, setEventsOpen] = useState(false);
   const [travelerCardOpen, setTravelerCardOpen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [completeOpen, setCompleteOpen] = useState(false);
+  const [finishOpen, setFinishOpen] = useState(false);
   const [inProgressConfirmOpen, setInProgressConfirmOpen] = useState(false);
   const [printDispatchId, setPrintDispatchId] = useState<string | null>(null);
   // Dar kapılar (2026-08-17): yan panelle AYNI üç aksiyon — iki yüzey ayrışırsa
@@ -96,8 +94,7 @@ export function WorkOrderDetailHeader({
       changeWidth: () => setChangeMode("width"),
       documents: () => setDocumentsOpen(true),
       events: () => setEventsOpen(true),
-      complete: () => setCompleteOpen(true),
-      cancel: () => setCancelOpen(true),
+      finish: () => setFinishOpen(true),
     };
     open[id]();
   };
@@ -238,25 +235,13 @@ export function WorkOrderDetailHeader({
           setDocumentsOpen(true);
         }}
       />
-      <WorkOrderCancelDialog
-        open={cancelOpen}
-        onOpenChange={setCancelOpen}
-        workOrderId={wo?.id ?? null}
-        batchNumber={wo?.workOrderNumber}
-        onCancelled={() => {
-          if (wo) qc.invalidateQueries({ queryKey: ["work-order-detail", wo.id] });
-        }}
-        // Fason dönüşü mal yüzünden iptal kapalıysa tek çıkış KAPATMA'dır —
-        // kullanıcıyı menüye geri göndermek yerine doğrudan oraya taşı.
-        onSwitchToClose={() => setCompleteOpen(true)}
-      />
-      <WorkOrderCompleteDialog
-        open={completeOpen}
-        onOpenChange={setCompleteOpen}
+      <WorkOrderFinishWizard
+        open={finishOpen}
+        onOpenChange={setFinishOpen}
         workOrderId={wo?.id ?? null}
         workOrderNumber={wo?.workOrderNumber}
-        onCompleted={() => {
-          if (wo) qc.invalidateQueries({ queryKey: ["work-order-detail", wo.id] });
+        onFinished={() => {
+          if (wo) void qc.invalidateQueries({ queryKey: ["work-order-detail", wo.id] });
         }}
       />
       <ConfirmDialog

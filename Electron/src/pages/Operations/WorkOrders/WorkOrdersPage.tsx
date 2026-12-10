@@ -2,7 +2,7 @@ import { workOrderTypeLabels } from "@/types/enums";
 import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { FileStack, PanelRight, Pencil, Plus, Printer } from "lucide-react";
+import { FileStack, Flag, PanelRight, Pencil, Plus, Printer } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,8 @@ import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
 import { TravelerCardPrintDialog } from "./TravelerCardPrintDialog";
-import { WorkOrderCancelDialog } from "./WorkOrderCancelDialog";
+import { WorkOrderFinishWizard } from "./WorkOrderFinishWizard";
+import { canFinishWorkOrder } from "./finish-wizard";
 import { WorkOrderBulkCancelDialog } from "./WorkOrderBulkCancelDialog";
 import { BulkCancelBarButton, BulkCancelMenuItem } from "@/components/operations/BulkCancelMenuItem";
 import { WorkOrderBulkDocsDialog } from "./WorkOrderBulkDocsDialog";
@@ -85,7 +86,7 @@ export function WorkOrdersPage() {
   const targetQuantityEnabled = useTargetQuantityEnabled();
   const [selected, setSelected] = useState<WorkOrder | null>(null);
   const [printWo, setPrintWo] = useState<WorkOrder | null>(null);
-  // İptal hedefi: 1 iş emri → top kararlı tekil diyalog; >1 → önizlemeli toplu diyalog.
+  // İptal hedefi: 1 iş emri → bitirme sihirbazı; >1 → önizlemeli toplu iptal diyaloğu.
   const [cancelTargets, setCancelTargets] = useState<WorkOrder[] | null>(null);
   const cancelWo = cancelTargets?.length === 1 ? cancelTargets[0]! : null;
   const bulkCancelWos = cancelTargets && cancelTargets.length > 1 ? cancelTargets : null;
@@ -223,11 +224,19 @@ export function WorkOrdersPage() {
               <ContextMenuItem onSelect={() => handleEdit(wo)}>
                 <Pencil /> Düzenle
               </ContextMenuItem>
-              {/* Seçimin içindeki satırda eylem TÜM seçime uygulanır. */}
+              {canFinishWorkOrder(wo) && (
+                <ContextMenuItem
+                  onSelect={() => setCancelTargets([wo])}
+                  className="text-destructive focus:text-destructive"
+                >
+                  <Flag /> Bitir
+                </ContextMenuItem>
+              )}
+              {/* Tekil iptal bitirme sihirbazında; burada yalnız seçimin tamamına toplu iptal. */}
               <BulkCancelMenuItem
                 row={wo}
                 getSelected={() => table.getSelectedRowModel().rows.map((r) => r.original)}
-                hideSingle={wo.status === "COMPLETED" || wo.status === "CANCELLED" || wo.status === "SUPERSEDED"}
+                hideSingle
                 noun={TERIM.terbiyeIsEmri.cekimKucuk.belirtme}
                 onCancel={setCancelTargets}
               />
@@ -254,12 +263,12 @@ export function WorkOrdersPage() {
         workOrders={bulkDocsFor ?? []}
         onDone={() => table.resetRowSelection()}
       />
-      <WorkOrderCancelDialog
+      <WorkOrderFinishWizard
         open={Boolean(cancelWo)}
         onOpenChange={(open) => !open && setCancelTargets(null)}
         workOrderId={cancelWo?.id ?? null}
-        batchNumber={cancelWo?.workOrderNumber}
-        onCancelled={() => setCancelTargets(null)}
+        workOrderNumber={cancelWo?.workOrderNumber}
+        onFinished={() => setCancelTargets(null)}
       />
       <WorkOrderBulkCancelDialog
         open={Boolean(bulkCancelWos)}
