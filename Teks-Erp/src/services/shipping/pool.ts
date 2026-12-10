@@ -36,7 +36,7 @@ import {
   dynamicCursorWhere,
   buildNextDynamicCursor,
 } from "../../utils/cursor";
-import { boardTotalsWithHold } from "../helpers/sack-store-board.helper";
+import { boardSummary, boardTotalsWithHold, type SackStoreBoardSummary } from "../helpers/sack-store-board.helper";
 import { LIVE_SACK_WHERE } from "../helpers/sack-retire.helper";
 
 export async function listPool(params: { customerId?: string; search?: string }): Promise<ApiResponse<unknown>> {
@@ -187,7 +187,7 @@ export async function listCustomerPoolSacks(customerId: string): Promise<ApiResp
     return { success: true, data: { customer, sacks: data, groups, truncated, limit: POOL_SACK_CAP } };
   }
 
-export async function listSackStoreBoard(params: { status?: string; search?: string; destination?: string; cursor?: string; limit?: number }): Promise<CursorPaginatedResponse<unknown>> {
+export async function listSackStoreBoard(params: { status?: string; search?: string; destination?: string; cursor?: string; limit?: number; withTotal?: boolean }): Promise<CursorPaginatedResponse<unknown> & { summary?: SackStoreBoardSummary }> {
     const limit = Math.min(Math.max(1, params.limit ?? 30), 100);
     const where: Prisma.ShipmentWhereInput = { status: ShipmentStatus.PLANNED };
     if (params.destination === "DOMESTIC" || params.destination === "EXPORT") {
@@ -219,10 +219,19 @@ export async function listSackStoreBoard(params: { status?: string; search?: str
     const nextCursor = hasMore ? buildNextDynamicCursor(pageRows[pageRows.length - 1] as unknown as Record<string, unknown>, "createdAt") : null;
 
     // D4-I4: toplamlar + cari kilidi tek sorguda (`boardTotalsWithHold`; eski iki groupBy ile aynı yüklem).
-    const totals = await boardTotalsWithHold(ids);
+    // İlk sayfada (withTotal, cursor yok) liste ALTI özeti — cursor'suz AYNI where.
+    const [totals, summary] = await Promise.all([
+      boardTotalsWithHold(ids),
+      params.withTotal && !cursor ? boardSummary(where) : Promise.resolve(undefined),
+    ]);
     const data = pageRows.map((s) => {
       const t = totals.get(s.id);
       return { id: s.id, shipmentNo: s.shipmentNo, status: s.status, destination: s.destination, procedureCode: s.procedureCode, createdAt: s.createdAt, plateNumber: s.plateNumber, driverName: s.driverName, carrier: s.carrier, customer: s.customer, branch: s.branch, sackCount: t?.sackCount ?? 0, cartCount: t?.cartCount ?? 0, bulkCount: t?.bulkCount ?? 0, cartLabels: t?.cartLabels ?? [], rollCount: t?.rollCount ?? 0, totalKg: t?.totalKg ?? 0, totalQty: t?.totalQty ?? 0, held: t?.held ?? false, holdScopes: t?.holdScopes ?? [], holdText: t?.holdText ?? null };
     });
-    return { success: true, data, pagination: { nextCursor, hasMore, limit } };
+    return {
+      success: true,
+      data,
+      pagination: { nextCursor, hasMore, limit, ...(summary ? { totalEstimate: summary.shipmentCount } : {}) },
+      ...(summary ? { summary } : {}),
+    };
   }

@@ -35,7 +35,8 @@ import {
 } from "./workorder-batch-drop.service";
 import { generateWorkOrderNumber as generateWorkOrderNumberImpl, assertWorkOrderNumberUnique as assertWorkOrderNumberUniqueImpl, checkWorkOrderNumber as checkWorkOrderNumberImpl, create as createImpl, createFresh as createFreshImpl, prepareCreate as prepareCreateImpl, insertPreparedTx as insertPreparedTxImpl, finishCreate as finishCreateImpl, woReplay as woReplayImpl } from "./workorder/create";
 import { quickStartReplay as quickStartReplayImpl, quickStart as quickStartImpl, quickStartFresh as quickStartFreshImpl } from "./workorder/quick-start";
-import { buildListWhere as buildListWhereImpl, whereOptions as whereOptionsImpl, findAll as findAllImpl, withProductionMeters as withProductionMetersImpl } from "./workorder/list";
+import type { WorkOrderListSummary } from "./workorder/list";
+import { buildListWhere as buildListWhereImpl,whereOptions as whereOptionsImpl, findAll as findAllImpl, withProductionMeters as withProductionMetersImpl } from "./workorder/list";
 import { findById as findByIdImpl } from "./workorder/detail";
 import { getBranches as getBranchesImpl, getBatchTimeline as getBatchTimelineImpl } from "./workorder/branches";
 import { getCancelImpact as getCancelImpactImpl, prepareFasonCancelDecision as prepareFasonCancelDecisionImpl } from "./workorder/cancel-impact";
@@ -232,7 +233,7 @@ export class WorkOrderService {
    */
   async findAll(
     req: Request
-  ): Promise<PaginatedResponse<unknown> | CursorPaginatedResponse<unknown>> {
+  ): Promise<PaginatedResponse<unknown> | (CursorPaginatedResponse<unknown> & { summary?: WorkOrderListSummary })> {
     return findAllImpl.call(this as unknown as WorkOrderServiceThis, req);
   }
 
@@ -262,7 +263,14 @@ export class WorkOrderService {
     (T & {
       producedMeters: number;
       inputMeters: number;
+      /** ESKİ alan (eski istemci + bulut `siparisMetre`): bağlı kalemlerin `quantity` toplamı, birim AYRIMSIZ. */
       orderedMeters: number;
+      /** Yalnız MT bağlı aktif kalemlerin istenen toplamı. */
+      orderedMeasuredMeters: number;
+      /** Yalnız MT bağlı kalemlerin AÇIK (bakiye) toplamı — `lineOpenQty`. */
+      orderedOpenMeters: number;
+      /** Metre dışı (KG/ADET) bağlı kalem sayısı — yukarıdaki iki sayıya girmez. */
+      orderedUnmeasuredLines: number;
       /** Bağlı siparişlerin DISTINCT müşterileri (bağlanma sırası, ≤5) + toplam; bağsız İE'de top sahipleri — liste "Müşteri" kolonu. */
       customers: { id: string; name: string }[];
       customerCount: number;

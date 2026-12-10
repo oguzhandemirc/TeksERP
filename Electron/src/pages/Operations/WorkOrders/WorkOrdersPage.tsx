@@ -7,6 +7,8 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/data-table/DataTable";
+import { listSummaryFooter } from "@/components/data-table/ListSummaryBar";
+import { workOrderSummaryHint, workOrderSummaryItems } from "@/components/data-table/list-summary-items";
 import { ContextMenuItem, ContextMenuSeparator } from "@/components/ui/context-menu";
 import { RowOpenItems, CopyMenuItem } from "@/components/data-table/row-menu-items";
 import { DataTableTools } from "@/components/data-table/DataTableTools";
@@ -22,7 +24,7 @@ import { customerService } from "@/pages/Customers/service";
 import { useOpenTarget } from "@/components/layout/tabs/use-tab-target";
 import { useTabsStore } from "@/store/tabs";
 import { workOrderColumns } from "./columns";
-import { ALLOCATION_COLUMN_ID } from "./allocation-column";
+import { WO_LEGACY_HIDDEN_COLUMNS } from "./allocation-column";
 import { workOrderService } from "./service";
 import { WorkOrderDetailSheet } from "./WorkOrderDetailSheet";
 import { WorkOrdersFilterRow, workOrderPersistConfig } from "./WorkOrdersFilterRow";
@@ -106,10 +108,9 @@ export function WorkOrdersPage() {
     defaultPageSize: 50,
     forceFilters,
     persistFilters: PERSIST,
-    initialVisibility: {
-      targetQuantity: targetQuantityEnabled,
-      [ALLOCATION_COLUMN_ID]: false,
-    },
+    initialVisibility: { targetQuantity: targetQuantityEnabled },
+    // "Planlanan pay" önce varsayılan kapalıydı; artık açık — eski saklı `false` bir kez düşer.
+    legacyHiddenDefaults: WO_LEGACY_HIDDEN_COLUMNS,
   });
 
   // "Şu an hangi fasonda" bileşen içinde kurulur: TERIM okuma anında çözülür (modül düzeyinde
@@ -179,6 +180,7 @@ export function WorkOrdersPage() {
         markEntity="workOrder"
         isLoading={query.isLoading}
         pagination={pagination}
+        footerSummary={listSummaryFooter(query.data, workOrderSummaryItems, workOrderSummaryHint)}
         emptyText={`${TERIM.terbiyeIsEmri.cumleBasi.yalin} bulunamadı.`}
         onRowClick={setSelected}
         exportName={TERIM.terbiyeIsEmri.cogul}

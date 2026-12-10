@@ -81,7 +81,9 @@ export function CreateAllocationSection({ lines, state }: { lines: readonly Pick
               <tr>
                 <th className="p-2 text-left font-medium">Sipariş / Müşteri</th>
                 <th className="p-2 text-left font-medium">Kumaş / Renk</th>
-                <th className="p-2 text-right font-medium">Sipariş metresi</th>
+                <th className="p-2 text-right font-medium" title="Siparişin henüz sevk edilmemiş metresi. Örnek: 1000 istendi, 350 sevk edildi → 650 m açık.">
+                  Açık metre
+                </th>
                 <th className="p-2 text-right font-medium text-primary" title={`Bu ${TERIM.terbiyeIsEmri.cekimKucuk.ilgi} metresinden bu siparişe ayrılan (plan). Boş = pay yok.`}>
                   Planlanan pay (m)
                 </th>
@@ -95,9 +97,14 @@ export function CreateAllocationSection({ lines, state }: { lines: readonly Pick
                     <div className="text-xs text-muted-foreground">{l.customerName}</div>
                   </td>
                   <td className="p-2 text-xs">{[l.itemName, l.itemColorName].filter(Boolean).join(" · ")}</td>
+                  {/* Ana sayı AÇIK (istenen − sevk); metre dışı kalemde büyük sayı "—", miktar küçük satırda. */}
                   <td className="p-2 text-right tabular-nums">
-                    <div className="font-medium">{fmtM(Number(l.quantity))} m</div>
-                    <div className="text-[11px] text-muted-foreground">{l.openQty == null ? "metre ölçülmüyor" : `açık ${fmtM(l.openQty)} m`}</div>
+                    <div className={l.openQty == null ? "font-medium text-muted-foreground" : "font-medium"}>
+                      {l.openQty == null ? "—" : `${fmtM(l.openQty)} m`}
+                    </div>
+                    <div className="whitespace-nowrap text-[11px] text-muted-foreground">
+                      {fmtM(Number(l.quantity))} istendi{l.openQty == null ? " · metre dışı" : ""}
+                    </div>
                   </td>
                   <td className="p-2">
                     {l.openQty == null ? (

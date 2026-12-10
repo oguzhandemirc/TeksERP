@@ -746,8 +746,13 @@ export class ShippingService {
    * İrsaliye yeniden dondurulur (v+1): belge artık farklı bir sipariş kümesini
    * anlatıyor, eski sürüm tarihsel kayıt olarak durur.
    */
-  async setShipmentOrders(shipmentId: string, orderIdsIn: string[], userId?: string): Promise<ApiResponse<unknown>> {
-    return setShipmentOrdersImpl.call(this as unknown as ShippingServiceThis, shipmentId, orderIdsIn, userId);
+  async setShipmentOrders(
+    shipmentId: string,
+    orderIdsIn: string[],
+    userId?: string,
+    opts: { expectedOrderIds?: string[] } = {},
+  ): Promise<ApiResponse<unknown>> {
+    return setShipmentOrdersImpl.call(this as unknown as ShippingServiceThis, shipmentId, orderIdsIn, { ...opts, userId });
   }
 
   /** PLANNED sevkiyata depodan çuval(lar) ekle (tahsisler yeniden hesaplanır). */
@@ -1208,7 +1213,7 @@ export class ShippingService {
   // =========================================================================
 
   /** Sevk Kapısı board LİSTESİ — onay bekleyen PLANNED sevkiyatlar; hafif + cursor. */
-  async listSackStoreBoard(params: { status?: string; search?: string; destination?: string; cursor?: string; limit?: number }): Promise<CursorPaginatedResponse<unknown>> {
+  async listSackStoreBoard(params: Parameters<typeof listSackStoreBoardImpl>[0]): ReturnType<typeof listSackStoreBoardImpl> {
     return listSackStoreBoardImpl(params);
   }
 

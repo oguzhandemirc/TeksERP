@@ -12,6 +12,7 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { useDataTable } from "@/hooks/useDataTable";
 import { RowMarkFilter, useRowMarkFilter } from "@/components/data-table/row-marks/RowMarkFilter";
 import { SHOW_CANCELLED_PARAM, useHideCancelledInUrl } from "@/hooks/useHideCancelled";
+import { orderHideFilters, orderStatsScopeLabel } from "./order-stats-scope";
 import { usePricingEnabled, useFeatureFlags } from "@/hooks/usePricingEnabled";
 import { RecordSplit } from "@/components/record/RecordSidePanel";
 import { OrdersFilterRow } from "./OrdersFilterRow";
@@ -19,7 +20,7 @@ import { ORDER_FILTERS, orderPersistConfig } from "./orders-filter-defs";
 import { DataTableTools, type ExtraExportOption } from "@/components/data-table/DataTableTools";
 import { SavedViewsMenu } from "@/components/data-table/SavedViewsMenu";
 import { StockLineExportDialog } from "./stock-line-export/StockLineExportDialog";
-import { buildOrderColumns, ORDER_DEFAULT_VISIBILITY } from "./columns";
+import { buildOrderColumns, ORDER_DEFAULT_VISIBILITY, ORDER_LEGACY_HIDDEN_COLUMNS } from "./columns";
 import { resolveOrderFilters, canBulkCreateWorkOrder } from "./orders-regime";
 import { orderService } from "./service";
 import { OrderCancelDialog } from "./OrderCancelDialog";
@@ -67,7 +68,15 @@ export function OrdersPage() {
     [productionEnabled],
   );
 
-  const { showCancelled, setShowCancelled, forceFilters: cancelledFilters } = useHideCancelledInUrl();
+  const { showCancelled, setShowCancelled, forceFilters: cancelledOnly } = useHideCancelledInUrl();
+  const { prefs, setPreference, ready: prefsReady } = usePreferences();
+  // "Tamamlananlar gizli" kişisel tercih; varsayılan KAPALI = bugünkü davranış.
+  const hideCompleted = prefs.orders?.hideCompleted === true;
+  const setHideCompleted = (v: boolean) => {
+    // `prefsReady` gelmeden yazma: boş cache'e yazılan yama bütün tercihleri ezer (statsView dersi).
+    if (prefsReady) setPreference({ orders: { ...prefs.orders, hideCompleted: v } });
+  };
+  const cancelledFilters = useMemo(() => orderHideFilters(cancelledOnly, hideCompleted), [cancelledOnly, hideCompleted]);
   // "İşaretliler" süzgeci: kişinin işaretli kimlikleri `filter[id]` olarak liste + özet şeridine (sunucuda).
   const markFilter = useRowMarkFilter("order");
   const forceFilters = useMemo(() => ({ ...cancelledFilters, ...markFilter.filters }), [cancelledFilters, markFilter.filters]);
@@ -82,11 +91,11 @@ export function OrdersPage() {
     persistFilters,
     enabled: markFilter.ready,
     initialVisibility: ORDER_DEFAULT_VISIBILITY,
+    legacyHiddenDefaults: ORDER_LEGACY_HIDDEN_COLUMNS,
   });
 
   // ── Özet şeridi ── (kayıtlı süzgeç geri yüklenene dek beklenir: çift istek yok)
   const statsQuery = useOrderStats(forceFilters, filtersReady && markFilter.ready);
-  const { prefs, setPreference, ready: prefsReady } = usePreferences();
   const statsView: OrderStatsView = prefs.orders?.statsView ?? "onerilen";
   const setStatsView = (v: OrderStatsView) =>
     // ⚠️ `prefsReady` gelmeden YAZMA: cache boşken setPreference
@@ -117,10 +126,7 @@ export function OrdersPage() {
    * siparişleri sayar. Kullanıcı tarih seçtiğinde bunun görünmesi şart:
    * envanterdeki `scopeLabel` dersi ("hangi kümeyi sayıyorum?").
    */
-  const statsScopeLabel =
-    searchParams.get("dateFrom") || searchParams.get("dateTo")
-      ? "SEÇİLİ TARİH ARALIĞI"
-      : "TÜM SİPARİŞLER";
+  const statsScopeLabel = orderStatsScopeLabel(searchParams, { hideCompleted, showCancelled });
 
   // SY-K2: "Üretim planı" sekmesi URL'de (`?view=plan`) — kayıtlı görünüm sekmeyi de saklar.
   const view = readOrdersView(searchParams);
@@ -207,6 +213,8 @@ export function OrdersPage() {
         placeholder={`Sipariş no, ${TERIM.terbiyeIsEmri.tekilKucuk} no, firma veya kumaş ara...`}
         showCancelled={showCancelled}
         setShowCancelled={setShowCancelled}
+        hideCompleted={hideCompleted}
+        setHideCompleted={setHideCompleted}
         forceFilters={cancelledFilters}
         cancelledUrlKey={SHOW_CANCELLED_PARAM}
         trailing={

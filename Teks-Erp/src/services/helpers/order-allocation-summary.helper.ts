@@ -8,13 +8,18 @@
 //   • Durum (NONE/SHORT/FULL/OVER) teslim toleransıyla (`order.deliveryTolerancePct`)
 //     yalnız GÖRÜNÜM içindir; pay tavanı (`assertAllocationWithinBasisTx`) bundan okumaz.
 // Liste where/cursor/özetine GİRMEZ: sayfa satırlarına sayfa başına sabit sorguyla eklenir.
+//
+// ÖRTÜK TEK SİPARİŞ PAYI (2026-12-07): iş emrinin TAM BİR açık bağı var, o bağda elle pay
+// yok (`allocatedQty` = 0), kalem aktif + MT, tavan > 0 → etkin pay = min(tavan, kalem
+// miktarı) (fazla üretim stokta kalır). TÜRETİLİR, SAKLANMAZ (`loadImplicitAllocations`);
+// okuma yüzleri etkin payı okur, tavan kapısı ve yazma yolu yalnız saklananı.
 // =============================================================================
 
 import { Prisma } from "@prisma/client";
 import type prisma from "../../lib/prisma";
 import { computeWoInput, type WoInput } from "./coverage.helper";
 import { ACTIVE_ORDER_LINK, ORDER_LINK_FROZEN_STATUSES } from "./order-link.helper";
-import { ACTIVE_LINE, MEASURED_LINE } from "./order-line-scope.helper";
+import { ACTIVE_LINE, isActiveLine, isMeasuredLine, MEASURED_LINE } from "./order-line-scope.helper";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -24,10 +29,12 @@ export type AllocationBasisKind = "INPUT" | "TARGET" | "NONE";
 export interface AllocationSummary {
   basis: number | null;
   basisKind: AllocationBasisKind;
-  /** Σ açık bağ `allocatedQty`. */
+  /** Σ açık bağ `allocatedQty` — örtük payda (`implicit`) türetilen etkin pay. */
   allocated: number;
   /** basis − allocated (tavan yoksa null). Tavan sonradan düştüyse negatif olabilir. */
   remaining: number | null;
+  /** true = tek sipariş, elle pay yok → `allocated` TÜRETİLDİ (saklanmadı). */
+  implicit: boolean;
 }
 
 export interface AllocationBasis {
@@ -81,21 +88,86 @@ export async function sumAllocatedByWorkOrder(db: Db, workOrderIds: string[]): P
   return out;
 }
 
-export function toAllocationSummary({ basis, basisKind }: AllocationBasis, allocated: Prisma.Decimal): AllocationSummary {
+export function toAllocationSummary(
+  { basis, basisKind }: AllocationBasis,
+  allocated: Prisma.Decimal,
+  implicit = false,
+): AllocationSummary {
   return {
     basis: basis ? Number(basis) : null,
     basisKind,
     allocated: Number(allocated),
     remaining: basis ? Number(basis.minus(allocated)) : null,
+    implicit,
   };
 }
 
-/** İş emri kümesinin özeti (liste: sayfa başına iki sorgu); detay bunun tek elemanlısıdır. */
+/** Tek siparişe bağlı iş emrinin örtük payı: hangi bağ, kaç metre. */
+export interface ImplicitAllocation {
+  orderLineId: string;
+  qty: Prisma.Decimal;
+}
+
+/**
+ * ÖRTÜK TEK SİPARİŞ PAYI — tek tanım. Koşulu tutmayan iş emri haritada YOKTUR.
+ * Pay sipariş miktarıyla sınırlıdır: tavan kalemi aşarsa fazlası stok, paya girmez.
+ */
+export async function loadImplicitAllocations(
+  db: Db,
+  workOrderIds: string[],
+  bases?: Map<string, AllocationBasis>,
+): Promise<Map<string, ImplicitAllocation>> {
+  const out = new Map<string, ImplicitAllocation>();
+  const ids = [...new Set(workOrderIds)];
+  if (ids.length === 0) return out;
+  // İptal/devredilmiş iş emrine pay türetilmez (sipariş tarafı da onu saymaz).
+  const links = await db.workOrderToOrderLine.findMany({
+    where: { workOrderId: { in: ids }, ...ACTIVE_ORDER_LINK, workOrder: { status: { notIn: [...ORDER_LINK_FROZEN_STATUSES] } } },
+    select: {
+      workOrderId: true,
+      orderLineId: true,
+      allocatedQty: true,
+      orderLine: { select: { unit: true, cancelledAt: true, quantity: true } },
+    },
+  });
+  const byWo = new Map<string, typeof links>();
+  for (const l of links) byWo.set(l.workOrderId, [...(byWo.get(l.workOrderId) ?? []), l]);
+  const candidates = new Map<string, (typeof links)[number]>();
+  for (const [wo, ls] of byWo) {
+    if (ls.length !== 1) continue;
+    const l = ls[0]!;
+    if (D(l.allocatedQty).gt(0) || !isMeasuredLine(l.orderLine) || !isActiveLine(l.orderLine)) continue;
+    candidates.set(wo, l);
+  }
+  if (candidates.size === 0) return out;
+  const known = bases ?? (await readAllocationBases(db, [...candidates.keys()]));
+  for (const [wo, l] of candidates) {
+    const b = known.get(wo);
+    if (!b?.basis || !b.basis.gt(0)) continue;
+    const qty = Prisma.Decimal.min(b.basis, D(l.orderLine.quantity));
+    if (qty.gt(0)) out.set(wo, { orderLineId: l.orderLineId, qty });
+  }
+  return out;
+}
+
+/** Bağın ETKİN payı: örtük payın bağıysa türetilen, değilse saklanan `allocatedQty`. */
+export function effectiveAllocatedQty(
+  link: { orderLineId: string; allocatedQty: Prisma.Decimal.Value },
+  implicit: ImplicitAllocation | undefined,
+): Prisma.Decimal {
+  return implicit && implicit.orderLineId === link.orderLineId ? implicit.qty : D(link.allocatedQty);
+}
+
+/** İş emri kümesinin özeti (liste: sayfa başına sabit sorgu); detay bunun tek elemanlısıdır. */
 export async function summarizeAllocations(db: Db, workOrderIds: string[]): Promise<Map<string, AllocationSummary>> {
   const bases = await readAllocationBases(db, workOrderIds);
   const sums = await sumAllocatedByWorkOrder(db, workOrderIds);
+  const implicit = await loadImplicitAllocations(db, workOrderIds, bases);
   const out = new Map<string, AllocationSummary>();
-  for (const [id, b] of bases) out.set(id, toAllocationSummary(b, sums.get(id) ?? D(0)));
+  for (const [id, b] of bases) {
+    const imp = implicit.get(id);
+    out.set(id, imp ? toAllocationSummary(b, imp.qty, true) : toAllocationSummary(b, sums.get(id) ?? D(0)));
+  }
   return out;
 }
 
@@ -140,13 +212,23 @@ export async function summarizeOrderAllocations(
   if (ids.length === 0) return out;
   const lines = await db.orderLine.findMany({
     where: { orderId: { in: ids }, ...ACTIVE_LINE, ...MEASURED_LINE },
-    select: { orderId: true, quantity: true, workOrderLinks: { where: COUNTED_ORDER_ALLOCATION_LINK, select: { allocatedQty: true } } },
+    select: {
+      id: true,
+      orderId: true,
+      quantity: true,
+      workOrderLinks: { where: COUNTED_ORDER_ALLOCATION_LINK, select: { workOrderId: true, allocatedQty: true } },
+    },
   });
+  // Örtük pay yalnız elle payı olmayan bağın iş emrinde aranır (tek tanım, saklanmaz).
+  const zeroWos = lines.flatMap((l) => l.workOrderLinks.filter((k) => !D(k.allocatedQty).gt(0)).map((k) => k.workOrderId));
+  const implicit = await loadImplicitAllocations(db, zeroWos);
   const acc = new Map<string, { allocated: Prisma.Decimal; measured: Prisma.Decimal }>();
   for (const l of lines) {
     const a = acc.get(l.orderId) ?? { allocated: D(0), measured: D(0) };
     a.measured = a.measured.plus(l.quantity);
-    for (const k of l.workOrderLinks) a.allocated = a.allocated.plus(k.allocatedQty);
+    for (const k of l.workOrderLinks) {
+      a.allocated = a.allocated.plus(effectiveAllocatedQty({ orderLineId: l.id, allocatedQty: k.allocatedQty }, implicit.get(k.workOrderId)));
+    }
     acc.set(l.orderId, a);
   }
   for (const id of ids) {

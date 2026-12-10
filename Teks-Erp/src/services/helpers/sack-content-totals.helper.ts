@@ -42,3 +42,19 @@ export async function loadSackContentTotals(
   }
   return out;
 }
+
+/**
+ * Süzülmüş çuval KÜMESİNİN hayaletsiz top adedi + Σ `currentQty` (liste altı özeti) —
+ * `loadSackContentTotals` satır sayacının küme ikizi; yüklem ve birleşim sırası aynı.
+ */
+export async function sumSackContentTotals(
+  sackWhere: Prisma.SackWhereInput,
+  rollFilter: Prisma.RollWhereInput = {},
+): Promise<SackContentTotals> {
+  const agg = await prisma.roll.aggregate({
+    where: { sack: { is: sackWhere }, ...PRESENT_ROLL_WHERE, ...rollFilter },
+    _count: { _all: true },
+    _sum: { currentQty: true },
+  });
+  return { rollCount: agg._count._all, totalQty: agg._sum.currentQty ?? D0() };
+}
