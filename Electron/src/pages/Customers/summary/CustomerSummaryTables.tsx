@@ -34,11 +34,11 @@ const ORDER_COLS: Column<Order>[] = [
   { header: "Sevk durumu", render: (o) => <ShipCell o={o} /> },
 ];
 
-export function RecentOrdersTable({ rows }: { rows: Order[] }) {
-  return <SummaryTable rows={rows} columns={ORDER_COLS} rowKey={(o) => o.id} />;
+export function RecentOrdersTable({ rows, onOpen }: { rows: Order[]; onOpen?: (o: Order) => void }) {
+  return <SummaryTable rows={rows} columns={ORDER_COLS} rowKey={(o) => o.id} onRowClick={onOpen} />;
 }
 
-type OpenLineRow = { order: OpenOrder["order"]; line: OpenOrderLine };
+export type OpenLineRow = { order: OpenOrder["order"]; line: OpenOrderLine };
 
 const OPEN_COLS: Column<OpenLineRow>[] = [
   { header: "Sipariş no", render: (r) => <span className="font-mono">{r.order.orderNumber}</span> },
@@ -54,12 +54,12 @@ const OPEN_COLS: Column<OpenLineRow>[] = [
 /** En çok bu kadar kalem satırı çizilir; fazlası "Tümünü gör"de. */
 export const OPEN_LINE_CAP = 15;
 
-export function OpenOrdersTable({ orders }: { orders: OpenOrder[] }) {
+export function OpenOrdersTable({ orders, onOpen }: { orders: OpenOrder[]; onOpen?: (r: OpenLineRow) => void }) {
   const all = orders.flatMap((o) => o.lines.map((line) => ({ order: o.order, line })));
   const shown = all.slice(0, OPEN_LINE_CAP);
   return (
     <>
-      <SummaryTable rows={shown} columns={OPEN_COLS} rowKey={(r) => r.line.lineId} />
+      <SummaryTable rows={shown} columns={OPEN_COLS} rowKey={(r) => r.line.lineId} onRowClick={onOpen} />
       {all.length > shown.length && <p className="text-[11px] text-muted-foreground">+{all.length - shown.length} kalem daha</p>}
     </>
   );
@@ -75,8 +75,8 @@ const SHIP_COLS: Column<ShipmentListItem>[] = [
   { header: "İade", render: (s) => (s._count.returns > 0 ? `${s._count.returns} top` : "—"), align: "right" },
 ];
 
-export function ShipmentsTable({ rows }: { rows: ShipmentListItem[] }) {
-  return <SummaryTable rows={rows} columns={SHIP_COLS} rowKey={(s) => `${s.kind}:${s.id}`} />;
+export function ShipmentsTable({ rows, onOpen }: { rows: ShipmentListItem[]; onOpen?: (s: ShipmentListItem) => void }) {
+  return <SummaryTable rows={rows} columns={SHIP_COLS} rowKey={(s) => `${s.kind}:${s.id}`} onRowClick={onOpen} />;
 }
 
 const RETURN_COLS: Column<ReturnRow>[] = [

@@ -85,7 +85,7 @@ export async function scanIntoSack(this: ShippingServiceThis,
           if (moved.count !== 1) throw AppError.conflict("Top bu sırada taşınmış/çıkarılmış — tekrar deneyin");
           await this.markSackContentChangedTx(tx, [fromSackId, data.sackId]);
         });
-        await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_MOVE", sackId: data.sackId, fromSackId, barcode: roll.barcode } });
+        await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_MOVE", sackId: data.sackId, fromSackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
         return { success: true, data: { kind: "ROLL", rollId: roll.id, sackId: data.sackId, currentQty: roll.currentQty, ...extras }, message: "Top bu çuvala taşındı" };
       }
       // Serbest depo topu — çuvala ekle (atomik claim).
@@ -104,7 +104,7 @@ export async function scanIntoSack(this: ShippingServiceThis,
         if (claimed.count === 0) throw AppError.conflict("Top az önce başka bir akışa girdi — tekrar deneyin.");
         await this.markSackContentChangedTx(tx, [data.sackId]);
       });
-      await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_SCAN", sackId: data.sackId, barcode: roll.barcode } });
+      await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_SCAN", sackId: data.sackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
       return { success: true, data: { kind: "ROLL", rollId: roll.id, sackId: data.sackId, currentQty: roll.currentQty, ...extras }, message: "Top çuvala eklendi" };
     }
 
@@ -190,7 +190,7 @@ export async function removeRollFromSack(this: ShippingServiceThis,
   ): Promise<ApiResponse<unknown>> {
     const roll = await prisma.roll.findUnique({
       where: { id: data.rollId },
-      select: { id: true, sackId: true, shipmentId: true, sack: { select: { shipmentId: true } } },
+      select: { id: true, sackId: true, shipmentId: true, barcode: true, currentQty: true, sack: { select: { shipmentId: true } } },
     });
     if (!roll) throw AppError.notFound("Top bulunamadı");
     if (!roll.sackId) throw AppError.badRequest("Top bir çuvalda değil");
@@ -204,7 +204,7 @@ export async function removeRollFromSack(this: ShippingServiceThis,
       if (removed.count !== 1) throw AppError.conflict("Top bu sırada çıkarılmış/taşınmış — tekrar deneyin");
       await this.markSackContentChangedTx(tx, [sackId]);
     });
-    await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: data.rollId, newData: { kind: "SACK_UNSCAN", sackId: null } });
+    await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: data.rollId, newData: { kind: "SACK_UNSCAN", sackId: null, fromSackId: sackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
     return { success: true, data: {}, message: "Top çuvaldan çıkarıldı (depoya döndü)" };
   }
 
@@ -238,7 +238,7 @@ export async function moveRollToSack(this: ShippingServiceThis,
   ): Promise<ApiResponse<unknown>> {
     const roll = await prisma.roll.findUnique({
       where: { id: data.rollId },
-      select: { id: true, barcode: true, sackId: true, shipmentId: true, sack: { select: { shipmentId: true } } },
+      select: { id: true, barcode: true, currentQty: true, sackId: true, shipmentId: true, sack: { select: { shipmentId: true } } },
     });
     if (!roll) throw AppError.notFound("Top bulunamadı");
     if (!roll.sackId || !roll.sack) throw AppError.badRequest("Top bir çuvalda değil");
@@ -259,7 +259,7 @@ export async function moveRollToSack(this: ShippingServiceThis,
       if (moved.count !== 1) throw AppError.conflict("Top bu sırada taşınmış/çıkarılmış — tekrar deneyin");
       await this.markSackContentChangedTx(tx, [fromSackId, data.sackId]);
     });
-    await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_MOVE", sackId: data.sackId, fromSackId, barcode: roll.barcode } });
+    await AuditService.log({ userId, action: "UPDATE", tableName: "ROLL", recordId: roll.id, newData: { kind: "SACK_MOVE", sackId: data.sackId, fromSackId, barcode: roll.barcode, lengthMeters: Number(roll.currentQty) } });
     return { success: true, data: { rollId: roll.id, sackId: data.sackId }, message: "Top taşındı" };
   }
 
