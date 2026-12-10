@@ -18,6 +18,7 @@
 // =============================================================================
 import { Prisma, RollEntrySource, type PrismaClient } from "@prisma/client";
 import { PRODUCED_FINAL_STATUSES } from "../../src/services/helpers/produced-output.helper";
+import { hedefDbEngeli } from "./hedef-db-kapisi";
 
 export const EXIT_BACKFILL_BATCH = 1000;
 
@@ -92,6 +93,9 @@ export async function planExitBatch(
 /** Partiyi tek ifadeyle yazar; yalnız hâlâ boş olan kolonu doldurur. Yazılan satır sayısı döner. */
 export async function writeExitBatch(db: PrismaClient, fills: ExitFill[]): Promise<number> {
   if (fills.length === 0) return 0;
+  // Ham yazımın kendi hedef kapısı: üretim adlı DB'ye yalnız BEKCI_PROD_ONAY=1 ile (CLI'nin --hedef/--onay teyidine EK).
+  const engel = hedefDbEngeli();
+  if (engel) throw new Error(`Yazma YOK — ${engel}`);
   return db.$executeRaw`
     UPDATE "rolls" AS r
        SET "exitQualityGrade" = v.q, "exitWidth" = v.w

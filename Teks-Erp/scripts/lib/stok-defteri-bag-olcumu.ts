@@ -226,6 +226,12 @@ export const MIKTAR_MUAF: readonly (KapisizYol & { neden: string })[] = [
     ad: "fason kısmi sevk çocuğu (AT_SUBCONTRACTOR doğar)",
     neden: "çocuk stok kümesi dışında doğar; fason kabulü onu satırıyla içeri alır",
   },
+  {
+    dosya: "src/services/workorder/finish-engine.ts",
+    fonksiyon: "applyFinishMetersTx",
+    ad: "iş emrini bitir — ölçülmemiş topa metraj (IN_PRODUCTION, kurşun ölçümü emsali)",
+    neden: "claim WHERE'i status=IN_PRODUCTION; top stok kümesi dışı — fark RollVariance'a yazılır, sonraki dispozisyon/finalize satırını yeni metreyle yazar",
+  },
 ];
 
 /** Eski kapının bugün yazdığı olay aileleri (V'nin aile bazlı bilgi satırı). */

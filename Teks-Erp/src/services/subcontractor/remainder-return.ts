@@ -48,13 +48,17 @@ export async function returnRemainderInside(
       },
       data: { remainderClosedAt: new Date() },
     });
+    // İç içe şablon SQL metnine girmez: ham UPDATE ölçümü SET'i ilk ters tırnakta keser.
+    const movementNote = `REMAINDER_RETURNED: ${data.reasonText}`.slice(0, 400);
     await tx.$executeRaw`
       UPDATE "roll_movements" rm
       SET "qtyOut"    = COALESCE(rm."qtyIn", r."currentQty"),
           "weightOut" = COALESCE(rm."weightIn", r."weightKg"),
           -- tz-ok: "exitedAt" timestamptz — düz now() doğru anı yazar.
           "exitedAt"  = now(),
-          "notes"     = ${`REMAINDER_RETURNED: ${data.reasonText}`.slice(0, 400)}
+          "notes"     = ${movementNote},
+          -- tz-ok: "updatedAt" timestamptz — patron bulutu filigranı bu kolondan okur.
+          "updatedAt" = now()
       FROM "rolls" r
       WHERE rm."rollId" = r."id"
         AND rm."workOrderStepId" = ${data.stepId}::uuid

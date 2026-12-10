@@ -26,6 +26,7 @@ import { SubcontractorService } from "../src/services/subcontractor.service";
 import { TravelerCardService } from "../src/services/traveler-card.service";
 import { runExitBackfill, writeExitBatch } from "./lib/roll-exit-backfill";
 import { walkTs } from "./lib/ts-tarama";
+import { roleGrade } from "./fixture-quality-grade";
 import { ensureTestDyeHouse } from "./fixture-subcontractor";
 import { fixtureWarehouseId } from "./fixture-warehouse";
 import { ensureTestAdmin } from "./fixture-test-user";
@@ -85,6 +86,9 @@ async function main(): Promise<void> {
     const boya = await prisma.station.findFirst({ where: { code: "BOYA_FASON" }, select: { id: true } });
     const dyeHouse = await ensureTestDyeHouse();
     const whId = await fixtureWarehouseId();
+    // Kalite kodu kurulumun kataloğundan, rolden çözülür (literal yok — test_quality_code_literal).
+    const g1 = (await roleGrade("FIRST")).code;
+    const g2 = (await roleGrade("SECOND")).code;
     check("fixture hazır (TEST-ADMIN + TAMBUR_1 + BOYA_FASON + fason firma)", Boolean(admin && ic && boya && dyeHouse));
     if (!admin || !ic || !boya) return;
     const userId = admin.id;
@@ -127,9 +131,9 @@ async function main(): Promise<void> {
       const after = await exitOf(r.id);
       check("§1 finalize: kalitesiz çıktı '' ile dondu, en 245", after.exitQualityGrade === "" && Number(after.exitWidth) === 245, `${JSON.stringify(after.exitQualityGrade)} ${String(after.exitWidth)} ${after.status}`);
       // Kalite/en düzeltmesi canlı kolonları değiştirir; donmuş kolonlar AYNI kalır (yazar yok — §2b).
-      await prisma.roll.update({ where: { id: r.id }, data: { qualityGrade: "A1", width: 230 } });
+      await prisma.roll.update({ where: { id: r.id }, data: { qualityGrade: g1, width: 230 } });
       const fixed = await exitOf(r.id);
-      check("§1 düzeltme sonrası çıkış kolonu değişmedi", fixed.exitQualityGrade === "" && Number(fixed.exitWidth) === 245 && fixed.qualityGrade === "A1");
+      check("§1 düzeltme sonrası çıkış kolonu değişmedi", fixed.exitQualityGrade === "" && Number(fixed.exitWidth) === 245 && fixed.qualityGrade === g1);
     }
 
     // ── §3 FASON KABULÜ ───────────────────────────────────────────────────────
@@ -167,21 +171,21 @@ async function main(): Promise<void> {
         rollIds.push(x.id);
         return x.id;
       };
-      const ids = [await mk("A1", 300), await mk(null, 280)];
+      const ids = [await mk(g1, 300), await mk(null, 280)];
       const dry = await runExitBackfill(prisma, { apply: false, scopeIds: ids, sampleSize: 10 });
       const stillEmpty = await prisma.roll.count({ where: { id: { in: ids }, exitQualityGrade: null } });
       check("§4 dry-run: 2 aday planlandı, hiçbir şey yazılmadı", dry.planned === 2 && dry.written === 0 && stillEmpty === 2, `${dry.planned}/${dry.written}/${stillEmpty}`);
       const applied = await runExitBackfill(prisma, { apply: true, scopeIds: ids });
       const a = await exitOf(ids[0]);
       const n = await exitOf(ids[1]);
-      check("§4 apply: topun bugünkü değerinden doldu (A1/300 · ''/280)", applied.written === 2 && a.exitQualityGrade === "A1" && Number(a.exitWidth) === 300 && n.exitQualityGrade === "" && Number(n.exitWidth) === 280, `${applied.written} ${a.exitQualityGrade}/${String(a.exitWidth)} ${JSON.stringify(n.exitQualityGrade)}/${String(n.exitWidth)}`);
-      await prisma.roll.update({ where: { id: ids[0] }, data: { qualityGrade: "B" } });
+      check("§4 apply: topun bugünkü değerinden doldu (1. kalite/300 · ''/280)", applied.written === 2 && a.exitQualityGrade === g1 && Number(a.exitWidth) === 300 && n.exitQualityGrade === "" && Number(n.exitWidth) === 280, `${applied.written} ${a.exitQualityGrade}/${String(a.exitWidth)} ${JSON.stringify(n.exitQualityGrade)}/${String(n.exitWidth)}`);
+      await prisma.roll.update({ where: { id: ids[0] }, data: { qualityGrade: g2 } });
       const again = await runExitBackfill(prisma, { apply: true, scopeIds: ids });
       const a2 = await exitOf(ids[0]);
-      check("§4 ikinci koşu: aday 0, dolu kolon ezilmedi (idempotent)", again.planned === 0 && again.written === 0 && a2.exitQualityGrade === "A1", `${again.planned}/${again.written} ${a2.exitQualityGrade}`);
+      check("§4 ikinci koşu: aday 0, dolu kolon ezilmedi (idempotent)", again.planned === 0 && again.written === 0 && a2.exitQualityGrade === g1, `${again.planned}/${again.written} ${a2.exitQualityGrade}`);
       // Yarış penceresi: plan alındıktan sonra canlı yazım doldurursa yazım onu EZMEZ (IS NULL koşulu).
-      const overwrite = await writeExitBatch(prisma, [{ id: ids[0], barcode: null, exitQualityGrade: "ZZ", exitWidth: "1", source: "TOP" }]);
-      check("§4 dolu kolona yazım 0 satır (IS NULL koşulu)", overwrite === 0 && (await exitOf(ids[0])).exitQualityGrade === "A1", String(overwrite));
+      const overwrite = await writeExitBatch(prisma, [{ id: ids[0], barcode: null, exitQualityGrade: g2, exitWidth: "1", source: "TOP" }]);
+      check("§4 dolu kolona yazım 0 satır (IS NULL koşulu)", overwrite === 0 && (await exitOf(ids[0])).exitQualityGrade === g1, String(overwrite));
     }
   } finally {
     const recIds = (await prisma.subcontractorReceipt.findMany({ where: { workOrderId: { in: woIds } }, select: { id: true } })).map((r) => r.id);

@@ -5,6 +5,7 @@
 //   Pakette: node dist/tools/backfill_roll_exit_quality.cjs … (aynı argümanlar)
 // KAPI: `--apply` iki teyit ister — `--onay=<N>` (N = kuru koşumdaki TOPLAM, birebir) ve
 // `--hedef=<db-adı>` (DATABASE_URL'den çözülen adla birebir); biri tutmazsa yazma YOK.
+// Hedef üretim adı taşıyorsa (`YAZILMASI_YASAK_DB`) yazım çekirdeği ayrıca `BEKCI_PROD_ONAY=1` ister.
 // `--liste`: kuru koşumda örnek yerine etkilenecek HER kaydı basar.
 // =============================================================================
 // Migration `20261207130958_roll_exit_quality_width` iki kolonu BOŞ ekler; yeni kod onları

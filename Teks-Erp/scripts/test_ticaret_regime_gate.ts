@@ -216,6 +216,13 @@ const MUAF: ReadonlyArray<{ dosya: string; neden: string }> = [
       "`panoGates` (pano-kaynak.ts) pano kutularının kaynak grafını taşır. Uç alış siparişi/mal kabul OKUMAZ: brüt sevk (`_shipped`), ciro (`collectMoneyRows`) " +
       "ve sipariş karnesi satış çekirdeğidir. Router kapısı KONULAMAZ: kartlar ticaret modülü kapalı kurulumda da görünür.",
   },
+  {
+    dosya: "routes/workorder-finish.routes.ts",
+    neden:
+      "İŞ EMRİNİ BİTİR sihirbazı (çekirdek, `workorder.routes.ts` içine mount, 2026-12-07). purchaseOrder izi `routes/inventory.routes.ts` muafıyla " +
+      "AYNI daldır: depodan sevk edilmiş topun fire kararı `InventoryService.softDelete`e gider; PO rollup senkronu yalnız `Roll.goodsReceiptId` doluysa " +
+      "koşar ve o fişi yazan tek yol `requireTicaretEnabled` kapılıdır. Router kapısı KONULAMAZ: üretim kapanışı ticaret kapalı kurulumda da çalışır.",
+  },
 ];
 
 /**
