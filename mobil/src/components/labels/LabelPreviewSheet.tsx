@@ -44,6 +44,9 @@ interface Props {
   onPrintStock?: () => void;
   /** D4-F4 "Müşteri etiketini okut" — verilirse (izin + emanet top) düğme çıkar; parent bağla modalını açar. */
   onBindCustomerCode?: () => void;
+  /** Tekrar basma adedi (Tambur kişisel tercihi ya da sistem adedi) — verilirse
+   *  "Bas"/"Müşterisiz" düğmesinde `×N`. Yalnız gösterim; adedi parent gönderir. */
+  printCopies?: number;
 }
 
 /** Renk satırında kademe de söylenir: Tambur önizlemesiyle aynı top aynı rozeti taşısın. */
@@ -57,7 +60,8 @@ export function sourceInfo(
   return { short: 'Standart', label: 'Standart ad' };
 }
 
-export function LabelPreviewSheet({ visible, rollId, onDismiss, onPrint, onNewLabel, onPrintStock, onBindCustomerCode }: Props) {
+export function LabelPreviewSheet({ visible, rollId, onDismiss, onPrint, onNewLabel, onPrintStock, onBindCustomerCode, printCopies }: Props) {
+  const copiesSuffix = printCopies != null ? ` ×${printCopies}` : '';
   const { width: winW, height: winH } = useWindowDimensions();
   // Telefonda (dar) modal neredeyse tam en; tablette dengeli/orta genişlik.
   const phone = winW < 600;
@@ -234,7 +238,7 @@ export function LabelPreviewSheet({ visible, rollId, onDismiss, onPrint, onNewLa
                   textColor="#0f766e"
                   onPress={handlePrintStock}
                 >
-                  Müşterisiz (Stok)
+                  {`Müşterisiz (Stok)${copiesSuffix}`}
                 </Button>
               )}
               {canPrint && (
@@ -244,7 +248,7 @@ export function LabelPreviewSheet({ visible, rollId, onDismiss, onPrint, onNewLa
                   buttonColor="#1e40af"
                   onPress={handlePrint}
                 >
-                  Bas
+                  {`Bas${copiesSuffix}`}
                 </Button>
               )}
             </View>
