@@ -13,6 +13,7 @@ import { allProjectionNames, ROOT_PROJECTIONS, type RootProjection } from "../ca
 import { allReportProjections } from "../catalog/reports";
 import { recordAudit } from "../lib/audit";
 import type { Tx } from "../lib/db";
+import { monthsBefore } from "../lib/retention-horizon";
 import { listReadyFacilities, withCentral, withTesis } from "../lib/tenant";
 import type { CloudContext } from "./context";
 import { closeAndPurgeIdentities } from "./identity-purge";
@@ -97,12 +98,6 @@ async function scrubReceipts(tx: Tx, tesisId: string, accountId: string): Promis
     n += (await tx.operationReceipt.updateMany({ where: { id: r.id, tesisId }, data: { response: temiz as Prisma.InputJsonValue } })).count;
   }
   return n;
-}
-
-function monthsBefore(nowMs: number, months: number): Date {
-  const d = new Date(nowMs);
-  d.setUTCMonth(d.getUTCMonth() - months);
-  return d;
 }
 
 /** Tesis başına iş: hata günlüğe düşer, öteki tesisler sürer (tesis DB'si bakımda/göçü geride olabilir). */
