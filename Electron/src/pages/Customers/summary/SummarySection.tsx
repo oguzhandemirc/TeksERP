@@ -76,8 +76,16 @@ export interface Column<T> {
   className?: string;
 }
 
+interface SummaryTableProps<T> {
+  rows: T[];
+  columns: Column<T>[];
+  rowKey: (r: T) => string;
+  /** Verilirse satır tıklanır (kayda gidiş); verilmezse düz tablo. */
+  onRowClick?: (r: T) => void;
+}
+
 /** Sıkı, tek satırlık, tam genişlik tablo. */
-export function SummaryTable<T>({ rows, columns, rowKey }: { rows: T[]; columns: Column<T>[]; rowKey: (r: T) => string }) {
+export function SummaryTable<T>({ rows, columns, rowKey, onRowClick }: SummaryTableProps<T>) {
   return (
     <Table className="text-xs" containerClassName="rounded-md border">
       <TableHeader>
@@ -91,7 +99,11 @@ export function SummaryTable<T>({ rows, columns, rowKey }: { rows: T[]; columns:
       </TableHeader>
       <TableBody>
         {rows.map((r) => (
-          <TableRow key={rowKey(r)}>
+          <TableRow
+            key={rowKey(r)}
+            className={onRowClick ? "cursor-pointer hover:bg-accent/40" : undefined}
+            onClick={onRowClick ? () => onRowClick(r) : undefined}
+          >
             {columns.map((c) => (
               <TableCell
                 key={c.header}

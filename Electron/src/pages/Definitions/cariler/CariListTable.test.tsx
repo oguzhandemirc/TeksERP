@@ -20,10 +20,11 @@ const ROWS: CariRowItem[] = [
   },
 ];
 
-function Harness({ rows = ROWS, compact = false, selectedKey = null, onSelect = () => {}, onEdit = () => {} }: {
+function Harness({ rows = ROWS, compact = false, selectedKey = null, onSelect = () => {}, onEdit = () => {}, onOverview = () => {} }: {
   rows?: CariRowItem[]; compact?: boolean; selectedKey?: string | null; onSelect?: (r: CariRowItem) => void; onEdit?: (r: CariRowItem) => void;
+  onOverview?: (r: CariRowItem) => void;
 }) {
-  const table = useCariTable(rows, compact, { onEdit, onOpenFull: () => {} });
+  const table = useCariTable(rows, compact, { onEdit, onOpenFull: () => {}, onOverview });
   return <CariListTable table={table} selectedKey={selectedKey} onSelect={onSelect} />;
 }
 
@@ -75,6 +76,20 @@ describe("Cariler — ortak DataTable", () => {
       vi.advanceTimersByTime(300);
     });
     expect(onEdit).toHaveBeenCalledWith(ROWS[0]);
+    expect(onSelect).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("göz düğmesi satırı seçmeden geniş Cari özetini açar", () => {
+    vi.useFakeTimers();
+    const onSelect = vi.fn();
+    const onOverview = vi.fn();
+    renderWithProviders(<Harness onSelect={onSelect} onOverview={onOverview} />);
+    fireEvent.click(screen.getByRole("button", { name: "BURSA TEKSTİL — cari özeti" }));
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(onOverview).toHaveBeenCalledWith(ROWS[1]);
     expect(onSelect).not.toHaveBeenCalled();
     vi.useRealTimers();
   });

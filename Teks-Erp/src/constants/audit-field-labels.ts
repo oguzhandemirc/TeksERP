@@ -410,6 +410,7 @@ export const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   batchId: "Parti",
   rollId: "Top",
   sackId: "Çuval",
+  fromSackId: "Kaynak çuval",
   shipmentId: "Sevkiyat",
   userId: "Kullanıcı",
   operatorId: "Operatör",
