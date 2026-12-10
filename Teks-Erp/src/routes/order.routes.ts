@@ -49,7 +49,8 @@ export const orderService = new OrderService({
   // `Seq Scan on work_orders` TEK KEZ koşuyor (loops=1), sipariş satırı başına
   // değil. Yani maliyet eklenir, çarpılmaz.
   codeSearchFields: ["orderNumber", "lines.some.workOrderLinks.some.workOrder.workOrderNumber"],
-  dateFields: ["createdAt", "deadline"],
+  // orderDate (2026-12-07): panelin "Sipariş tarihi" süzgeci listedeki Sipariş Tarihi sütununa bakar.
+  dateFields: ["createdAt", "deadline", "orderDate"],
   defaultInclude: {
     customer: true,
     branch: { select: { id: true, name: true, code: true, city: true, district: true } },

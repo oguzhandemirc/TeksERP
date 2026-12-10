@@ -153,7 +153,7 @@ ya da kayıt düşerse yineleme yeniden gönderir (çift bildirim olasılığı 
 - Derleme kapısı `app.config.js` `pushKapisi`: `PATRON_NATIVE_PUSH=1` ∧ uygulama köküne konmuş `google-services.json` ∧
   `PATRON_EAS_PROJECT_ID`; kapalıyken paket bugünküyle aynı (`build-aab` izin kümesi/bileşen/dışlama `scripts/lib/push-kapisi.cjs`).
 - ERP kipi: yetenek `/auth/me` `patronPush` (yoksa her şey gizli). Bildirimler ekranında "Telefon bildirimlerini aç"
-  (izin yalnız burada), tür başına "Telefon bildirimi" anahtarı (yalnız PATRON_PUSH hücresi). Belirteç oturum başına
+  (2026-12-07'den beri izin ayrıca oturum açılışında bir kez — hiç sorulmamışsa; `otomatik-kayit.ts`), tür başına "Telefon bildirimi" anahtarı (yalnız PATRON_PUSH hücresi). Belirteç oturum başına
   `POST /api/bildirim/cihaz`; çıkışta yalnız kaydedildiği fabrikadan `DELETE` (çevrimdışı sessiz).
 - Dokunuş: `/teklifler|/sevkiyat|/uretim/<id>` uygulamada `/kayit/<küme>/<id>`e çevrilir (küme sunulmuyorsa liste);
   bunu bilmeyen eski uygulama ve güvensiz/eksik rota → `/bildirimler`; `bildirimId` satırı vurgulanır ve okundu sayılır. **Sınır:** yükte tesis

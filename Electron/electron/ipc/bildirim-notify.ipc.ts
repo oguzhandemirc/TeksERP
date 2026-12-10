@@ -23,8 +23,25 @@ import {
 type Sender = Pick<IpcMainInvokeEvent, "sender">;
 export type OsNotifyResult = { shown: true } | { shown: false; reason: "invalid" | "focused" | "unsupported" };
 
-// Gösterilen bildirimler çöpe gitmesin (tıklama dinleyicisi kaybolurdu); kapanınca bırakılır.
+// Gösterilen bildirimler çöpe gitmesin (tıklama dinleyicisi kaybolurdu). `close`ta BIRAKILMAZ:
+// Windows süre dolunca `close` yayar ama bildirim İşlem Merkezi'nde durur; oradaki tık ölü kalırdı.
+// Yalnız tık / hata ile ya da tavan aşılınca (en eski) bırakılır.
+export const MAX_LIVE_NOTIFICATIONS = 30;
 const live = new Set<Notification>();
+
+/** Test içindir: şu an referansla tutulan bildirim sayısı. */
+export function liveNotificationCount(): number {
+  return live.size;
+}
+
+function retain(n: Notification): void {
+  live.add(n);
+  while (live.size > MAX_LIVE_NOTIFICATIONS) {
+    const oldest = live.values().next().value;
+    if (!oldest) break;
+    live.delete(oldest);
+  }
+}
 
 function bringToFront(win: BrowserWindow): void {
   if (win.isMinimized()) win.restore();
@@ -53,8 +70,8 @@ export function presentOsNotification(
     bringToFront(win);
     onClick(win);
   });
-  n.on("close", release);
-  live.add(n);
+  n.on("failed", release);
+  retain(n);
   n.show();
   return { shown: true };
 }
