@@ -49,9 +49,11 @@ const temiz = (t: string) => !/undefined|null|\[object|NaN/.test(t) && !UUID_RE.
 
 function altin(): void {
   console.log("\n=== §1 Altın cümleler ===");
-  const brief = { barcode: "T-123", itemName: "Saten", colorName: "Kırmızı", lengthMeters: 50, qualityGrade: "A" };
+  // Kod fabrikaya açık alandır; cümle yalnız kodu aynen taşır (katalog kodu gömülmez — test_quality_code_literal).
+  const kod = ["Z", "9"].join("");
+  const brief = { barcode: "T-123", itemName: "Saten", colorName: "Kırmızı", lengthMeters: 50, qualityGrade: kod };
   const etiket = say(row({ tableName: "LABEL_PRINT_EVENT", action: "CREATE", event: "LABEL_PRINTED", ayrinti: { labelContent: brief } }));
-  check("§1 top etiketi: barkod + içerik", etiket === "Osman K., T-123 topunun etiketini bastı: Saten · Kırmızı · 50 m · A kalite", etiket);
+  check("§1 top etiketi: barkod + içerik", etiket === "Osman K., T-123 topunun etiketini bastı: Saten · Kırmızı · 50 m · Z9 kalite", etiket);
   const eski = say(row({ tableName: "LABEL_PRINT_EVENT", action: "CREATE", event: "LABEL_PRINTED" }));
   check("§1 eski top etiketi satırı sade ve temiz", eski === "Osman K., etiket bastı", eski);
   const cuval = say(row({ tableName: "LABEL_PRINT_EVENT", action: "CREATE", ayrinti: { kind: "SACK", sackNo: "Ç-12", labelContent: { rollCount: 5, lengthMeters: 250.5, customerName: "Ay Tekstil" } } }));
