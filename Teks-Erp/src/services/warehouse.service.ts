@@ -50,8 +50,9 @@ import { MOVEMENT_DESC } from "./helpers/warehouse-ledger.helper";
 //
 // ⚠️ SAYFA TOPLAMI YOK (iplik dökümündeki "yürüyen bakiye yok" kuralının ikizi):
 // döküm cursor'lu ve kısmidir; elimizdeki sayfadan "bu depoya N m girdi" yazmak
-// görünmeyen satırları yok saymak olurdu. Gerçekten gerekirse çözüm istemcide
-// toplamak değil, backend'in filtre bazlı aggregate döndürmesidir.
+// görünmeyen satırları yok saymak olurdu. Çözüm istemcide toplamak değil,
+// backend'in filtre bazlı aggregate'idir: ilk sayfada `summary` (2026-12-07,
+// `summarizeMovements`) — giren/çıkan hareket + metre, listeyle aynı süzgeçten.
 // =============================================================================
 
 /** Defter satırının, BAKAN DEPOYA göre yönü. */
@@ -86,6 +87,71 @@ export interface WarehouseMovementListParams {
   sackId?: string;
   dateFrom?: Date;
   dateTo?: Date;
+  /** İlk sayfada (cursor yok) liste altı `summary` de döner. */
+  withTotal?: boolean;
+}
+
+/**
+ * Döküm ALTI özeti (ilk sayfa, `withTotal=true`) — opsiyonel alan. Yön satırın `direction`ıyla
+ * AYNI kuraldan; `count` hareket SATIRIdır. Depo verilmemişse yön yoktur → `in`/`out` null.
+ */
+export interface WarehouseMovementSummary {
+  count: number;
+  totalQty: number;
+  in: { count: number; qty: number } | null;
+  out: { count: number; qty: number } | null;
+}
+
+/** Döküm süzgeci (cursor HARİÇ) — liste ve özet TEK kurucudan; AND dizisi (OR'lar ezilmesin). */
+function movementFilterWhere(params: WarehouseMovementListParams): Prisma.WarehouseMovementWhereInput[] {
+  const and: Prisma.WarehouseMovementWhereInput[] = [];
+  if (params.warehouseId) {
+    and.push({
+      OR: [{ fromWarehouseId: params.warehouseId }, { toWarehouseId: params.warehouseId }],
+    });
+  }
+  if (params.eventType) and.push({ eventType: params.eventType });
+  if (params.rollId) and.push({ rollId: params.rollId });
+  if (params.sackId) and.push({ sackId: params.sackId });
+  if (params.dateFrom || params.dateTo) {
+    and.push({
+      createdAt: {
+        ...(params.dateFrom ? { gte: params.dateFrom } : {}),
+        ...(params.dateTo ? { lte: params.dateTo } : {}),
+      },
+    });
+  }
+  return and;
+}
+
+/**
+ * `warehouseMovementDirection`ın where İKİZİ: IN = to=depo ∧ from≠depo (NULL dahil).
+ * ⚠️ `NOT {fromWarehouseId: w}` YAZMA: SQL'de `NOT (NULL = w)` NULL'dur ve depo dışından gelen
+ * (from=NULL) girişi düşürür; açık `OR null` şart. Bekçi: test_list_summary §4.
+ */
+function movementDirectionWhere(dir: WarehouseMovementDirection, warehouseId: string): Prisma.WarehouseMovementWhereInput {
+  const [self, other] =
+    dir === "IN" ? (["toWarehouseId", "fromWarehouseId"] as const) : (["fromWarehouseId", "toWarehouseId"] as const);
+  return { [self]: warehouseId, OR: [{ [other]: null }, { [other]: { not: warehouseId } }] };
+}
+
+async function summarizeMovements(
+  and: Prisma.WarehouseMovementWhereInput[],
+  warehouseId: string | undefined,
+): Promise<WarehouseMovementSummary> {
+  const agg = (extra?: Prisma.WarehouseMovementWhereInput) =>
+    prisma.warehouseMovement.aggregate({
+      where: { AND: extra ? [...and, extra] : and },
+      _count: { _all: true },
+      _sum: { qty: true },
+    });
+  const [all, inn, out] = await Promise.all([
+    agg(),
+    warehouseId ? agg(movementDirectionWhere("IN", warehouseId)) : Promise.resolve(null),
+    warehouseId ? agg(movementDirectionWhere("OUT", warehouseId)) : Promise.resolve(null),
+  ]);
+  const pack = (a: typeof all | null) => (a ? { count: a._count._all, qty: Number(a._sum.qty ?? 0) } : null);
+  return { count: all._count._all, totalQty: Number(all._sum.qty ?? 0), in: pack(inn), out: pack(out) };
 }
 
 class WarehouseService extends BaseService {
@@ -246,30 +312,18 @@ class WarehouseService extends BaseService {
     success: true;
     data: unknown[];
     nextCursor: string | null;
+    summary?: WarehouseMovementSummary;
   }> {
     const limit = Math.min(200, Math.max(1, params.limit ?? 50));
 
-    const and: Prisma.WarehouseMovementWhereInput[] = [];
-    if (params.warehouseId) {
-      and.push({
-        OR: [{ fromWarehouseId: params.warehouseId }, { toWarehouseId: params.warehouseId }],
-      });
-    }
-    if (params.eventType) and.push({ eventType: params.eventType });
-    if (params.rollId) and.push({ rollId: params.rollId });
-    if (params.sackId) and.push({ sackId: params.sackId });
-    if (params.dateFrom || params.dateTo) {
-      and.push({
-        createdAt: {
-          ...(params.dateFrom ? { gte: params.dateFrom } : {}),
-          ...(params.dateTo ? { lte: params.dateTo } : {}),
-        },
-      });
-    }
+    const and = movementFilterWhere(params);
+    // İlk sayfada (withTotal, cursor yok) liste ALTI özeti — cursor'suz AYNI where.
+    const summaryPromise =
+      params.withTotal && !params.cursor ? summarizeMovements([...and], params.warehouseId) : Promise.resolve(undefined);
     const cur = decodeCursor(params.cursor);
     if (cur) and.push(cursorWhere(cur));
 
-    const rows = await prisma.warehouseMovement.findMany({
+    const [rows, summary] = await Promise.all([prisma.warehouseMovement.findMany({
       where: and.length > 0 ? { AND: and } : {},
       orderBy: MOVEMENT_DESC,
       take: limit + 1,
@@ -306,11 +360,12 @@ class WarehouseService extends BaseService {
         stockCount: { select: { id: true, countNo: true } },
         user: { select: { id: true, fullName: true, username: true } },
       },
-    });
+    }), summaryPromise]);
 
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     return {
+      ...(summary ? { summary } : {}),
       success: true,
       // Yön SUNUCUDA türetilir (dosya başlığı) — istemci `eventType`ten kendi
       // kuralını uydurmasın. `isReversal` de aynı sınıftır: tespit BAĞDAN gelir,

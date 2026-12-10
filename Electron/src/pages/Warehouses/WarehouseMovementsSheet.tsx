@@ -27,6 +27,8 @@
 // =============================================================================
 import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { ListSummaryBar } from "@/components/data-table/ListSummaryBar";
+import { MOVEMENT_SUMMARY_HINT, movementSummaryItems } from "@/components/data-table/list-summary-items";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -94,12 +96,14 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
         // değerde parametre hiç gitmez.
         dateFrom: dayStartIso(filter.dateFrom),
         dateTo: dayEndIso(filter.dateTo),
+        withTotal: pageParam === undefined,
       }),
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: Boolean(warehouseId),
   });
 
   const rows = q.data?.pages.flatMap((p) => p.data) ?? [];
+  const mvSummary = q.data?.pages[0]?.summary;
   const filtered = isFiltered(filter);
 
   return (
@@ -243,6 +247,7 @@ export function WarehouseMovementsSheet({ warehouse, onClose }: Props) {
             {rows.length > 0 && (
               <div className="mt-2 flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                 <span>{pageFooterText(rows.length, q.hasNextPage)}</span>
+                {mvSummary && <ListSummaryBar inline items={movementSummaryItems(mvSummary)} hint={MOVEMENT_SUMMARY_HINT} />}
                 {q.hasNextPage && (
                   <Button
                     variant="outline"

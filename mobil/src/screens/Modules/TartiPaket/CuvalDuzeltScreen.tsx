@@ -305,7 +305,19 @@ export default function CuvalDuzeltScreen() {
                   icon={sackWeigh.busy ? 'progress-clock' : 'scale'}
                   disabled={sackWeigh.busy}
                   onPress={() =>
-                    roll.sack && void sackWeigh.weigh({ id: roll.sack.id, label: sackLabel(roll.sack) })
+                    roll.sack &&
+                    void sackWeigh.weigh(
+                      { id: roll.sack.id, label: sackLabel(roll.sack) },
+                      {
+                        onScaleUnavailable: () =>
+                          roll.sack &&
+                          setManualWeighTarget({
+                            id: roll.sack.id,
+                            label: sackLabel(roll.sack),
+                            weightKg: roll.sack.weightKg,
+                          }),
+                      },
+                    )
                   }
                   style={styles.actionBtn}
                 >

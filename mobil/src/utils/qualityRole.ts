@@ -94,5 +94,20 @@ export function gradeColor(
   return grades.find((g) => g.code === code)?.color ?? null;
 }
 
+/**
+ * SUNUM — "bu top 1. kalite DEĞİLSE rozetinde ne yazayım?" (Tambur "Bu işten
+ * çıkanlar" satırı). Rolü `FIRST` olan kodda rozet YOK; diğer her kod (2. kalite,
+ * fire, rolsüz kademe) rozet alır, renk katalogdan. Katalog boşken `null`:
+ * yüklenene kadar 1. kalite toplarda yanlış rozet yanıp sönmesin.
+ */
+export function nonFirstGradeBadge(
+  grades: readonly QualityGradeLike[],
+  code: string | null | undefined,
+): { code: string; color: string | null } | null {
+  if (!code || grades.length === 0) return null;
+  if (roleOfCode(grades, code) === 'FIRST') return null;
+  return { code, color: gradeColor(grades, code) };
+}
+
 /** Ekranların elindeki tam `QualityGrade` dizisi de bu şekle uyar. */
 export type { QualityGrade };

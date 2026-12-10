@@ -34,6 +34,9 @@ const h = vi.hoisted(() => {
     click() {
       this.handlers.get("click")?.();
     }
+    emit(ev: string) {
+      this.handlers.get(ev)?.();
+    }
   }
   const win = {
     focused: true,
@@ -149,6 +152,24 @@ describe("OS bildirimi", () => {
     h.shown[0]!.click();
     expect(h.win.calls).toEqual(["restore", "show", "focus"]);
     expect(h.win.sent).toEqual([["bildirim:open", { bildirimId: ID, yol: REQ.yol }]]);
+  });
+  it("Windows İşlem Merkezi: close sonrası referans TUTULUR, sonraki tık yine açar; tık/failed bırakır", () => {
+    const before = ipc.liveNotificationCount();
+    notify(REQ);
+    const n = h.shown[0]!;
+    n.emit("close");
+    expect(ipc.liveNotificationCount()).toBe(before + 1);
+    n.click();
+    expect(ipc.liveNotificationCount()).toBe(before);
+    expect(h.win.sent).toEqual([["bildirim:open", { bildirimId: ID, yol: REQ.yol }]]);
+    notify(REQ);
+    h.shown[1]!.emit("failed");
+    expect(ipc.liveNotificationCount()).toBe(before);
+  });
+  it("tutulan bildirim tavanı aşılmaz (en eski bırakılır)", () => {
+    for (let i = 0; i < ipc.MAX_LIVE_NOTIFICATIONS + 5; i++) notify(REQ);
+    expect(ipc.liveNotificationCount()).toBe(ipc.MAX_LIVE_NOTIFICATIONS);
+    for (const n of h.shown) n.emit("failed");
   });
   it("geçersiz istek → invalid, desteklenmiyor → unsupported", () => {
     expect(notify({ ...REQ, yol: "https://x" })).toEqual({ shown: false, reason: "invalid" });

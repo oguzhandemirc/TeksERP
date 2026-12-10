@@ -109,6 +109,7 @@ Sınıf: **[ÇEKİRDEK]** her kurulumda aynı · **[PROFİL]** bu fabrikanın se
 - **[ÇEKİRDEK]** Yeni Tambur istasyonunu muayenesiz doğur (`inspectionDefaultForKind(TAMBUR)=false`, panel formu aynı); mevcut satıra dokunma, muayeneli düzen yöneticinin bilinçli seçimidir. <sub>(arşiv:2026-11-09 Tambur muayene varsayılanı)</sub>
 - **[ÇEKİRDEK]** Geniş tablette "Etiket önizlemesi" kesimde doğacak çocuğun etiketini `POST /tambur/label-preview`ten çizer (HTML render elemanları, yazıcı dilinden bağımsız, yazmaz); dokunulan alan kesimin AYNI state'ine yazar (`labelPreviewMap`), uç hatasında son görüntü + uyarı, kesimi ENGELLEMEZ (bekçi `test_tambur_etiket_onizleme`). <sub>(arşiv:2026-11-10 Tambur ekranı + etiket önizlemesi)</sub>
 - **[ÇEKİRDEK]** Metre şeridini (`TamburMeterTrail`, `GET /rolls/:id/meter-trail`) başlık bandının kimlik sütununa koy; aşım uyarısı bilgidir, kesimi ENGELLEMEZ; uç hatasında (404/403/ağ) şerit sessizce gizlenir; saf hesap `Tambur/meterTrail.ts`. <sub>(arşiv:2026-11-10 Beyan ↔ ölçülen metre)</sub>
+- **[ÇEKİRDEK]** Çıkanlar satırında 1. kalite dışı kaliteyi rolden rozetle (`nonFirstGradeBadge`); çıkmış topu yeniden basan her yol adedi yalnız `useTamburReprintActions`/`useTamburReprintCopies`ten alır (kullanıcı tercihi `/auth/preferences` `tambur.reprintCopies`, yoksa `copies` gönderme); kesim auto baskısı ve ilk basım kişisel adedi ALMAZ (bekçi `tamburPrintCopies.guard.test.ts`). <sub>(arşiv:2026-12-07 Tambur çıkanlar rozet + kopya)</sub>
 
 ### Yasaklar
 

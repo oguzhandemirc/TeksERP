@@ -2,6 +2,7 @@
 // (≥ 768) solda kalıcı ray. Bildirime dokunma ve ERP telefon push kaydı oturum hazırken çalışır.
 import { Redirect, Stack } from "expo-router";
 import { useDestekYoklama } from "../../src/destek/gorunurluk";
+import { useBulutOtomatikKayit } from "../../src/push/otomatik-kayit";
 import { useNotificationTaps } from "../../src/push/taps";
 import { useErpPushKaydi } from "../../src/push/useErpPush";
 import { useSession } from "../../src/state/session";
@@ -18,6 +19,8 @@ export default function AppLayout() {
   const t = useTokens();
   useNotificationTaps(phase === "hazir");
   useErpPushKaydi(phase === "hazir");
+  // Bulut kipi telefon bildirim kaydı kendiliğinden (izin sorulmamışsa bir kez sorar; reddedilmişse hiçbir şey yapmaz).
+  useBulutOtomatikKayit(phase === "hazir");
   // Destek: durum → (açıksa) seyrek rozet yoklaması; kapalı/eski bulut/ERP kipi/hata → hiçbir destek girişi yok.
   useDestekYoklama(api, phase === "hazir" && facility ? `${facility.tesis.id}:${facility.hesap.id}` : null);
   if (phase === "yukleniyor") return <Loading />;

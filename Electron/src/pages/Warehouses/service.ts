@@ -36,6 +36,8 @@ export async function listWarehouseMovements(params: {
   /** Mutlak an (ISO). Gün sınırı İSTEMCİNİNDİR — `dayStartIso`/`dayEndIso`. */
   dateFrom?: string;
   dateTo?: string;
+  /** İlk sayfada liste altı `summary` iste. */
+  withTotal?: boolean;
 }): Promise<WarehouseMovementListResponse> {
   const res = await apiClient.get("/api/warehouses/movements", {
     params: {
@@ -47,6 +49,7 @@ export async function listWarehouseMovements(params: {
       ...(params.sackId ? { sackId: params.sackId } : {}),
       ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
       ...(params.dateTo ? { dateTo: params.dateTo } : {}),
+      ...(params.withTotal ? { withTotal: "true" } : {}),
     },
   });
   return res.data as WarehouseMovementListResponse;

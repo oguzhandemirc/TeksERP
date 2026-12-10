@@ -765,7 +765,14 @@ export default function PaketlemeScreen() {
                             size={22}
                             iconColor={colors.textSecondary}
                             disabled={sackWeigh.busy}
-                            onPress={() => void sackWeigh.weigh({ id: s.id, label: sackCode(s) })}
+                            onPress={() =>
+                              void sackWeigh.weigh(
+                                { id: s.id, label: sackCode(s) },
+                                canEnterManualWeight
+                                  ? { onScaleUnavailable: () => setManualWeighTarget({ id: s.id, label: sackCode(s), weightKg: s.weightKg }) }
+                                  : undefined,
+                              )
+                            }
                             accessibilityLabel="Çuvalı tart (kantardan oku ve kaydet)"
                           />
                           <IconButton
