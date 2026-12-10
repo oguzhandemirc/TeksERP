@@ -89,7 +89,7 @@ router.get("/katalog", c.getCatalog);
  *       - { in: query, name: "filter[tablet]", required: false, schema: { type: string, enum: ["true", "false"] }, description: "Satırın tablet kanalı (sessiz saat sunucuda çözülmüş)" }
  *       - { in: query, name: "filter[kanal]", required: false, schema: { type: string, enum: [TABLET_SES] }, description: "Katalogda bu kanalı taşıyan türler" }
  *     responses:
- *       200: { description: "{items, nextCursor, sayi, epoch, rev, alarmRev}; satırda ozet, kanalTablet, sesli (kanalTablet ∧ kişinin ses ayarı)" }
+ *       200: { description: "{items, nextCursor, sayi, epoch, rev, alarmRev}; satırda ozet, kanalTablet, sesli (kanalTablet ∧ kişinin ses ayarı), sesliMasaustu (kanalMasaustu ∧ kişinin ses ayarı)" }
  *       400: { description: Geçersiz sekme/imleç/süzgeç }
  *       409: { description: Gelen kutusu kapalı (BILDIRIM_KAPALI) }
  */

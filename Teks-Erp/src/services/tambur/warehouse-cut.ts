@@ -58,6 +58,7 @@ import type { TamburService } from "../tambur.service";
 import { applyTamburCapabilitiesTx, cutReplay, type TamburServiceThis } from "./shared";
 import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.helper";
 import { rollLabelKindOf } from "../helpers/roll-stage.helper";
+import { rollBriefForAudit } from "../helpers/audit-roll-brief.helper";
 import { qtyText } from "../helpers/qty-text.helper";
 import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
@@ -585,6 +586,8 @@ export async function cutWarehouseRollInner(
     };
     });
 
+    // Kesilen parçanın içeriği (Aktivite): tx DIŞINDA tek okuma, best-effort.
+    const childRoll = await rollBriefForAudit(result.child.id);
     await AuditService.log({
       userId,
       action: "CREATE",
@@ -592,6 +595,7 @@ export async function cutWarehouseRollInner(
       recordId: result.child.id,
       newData: {
         kind: isRawParent ? "TAMBUR_CUT_RAW" : "TAMBUR_CUT_FROM_WAREHOUSE",
+        ...(childRoll ? { childRoll } : {}),
         parentRollId: parent.id,
         parentBarcode: parent.barcode,
         cutLength: data.cutLength,

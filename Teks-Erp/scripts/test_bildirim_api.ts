@@ -16,7 +16,9 @@
 //   §7 süzgeç: filter[tur] görme kümesiyle kesişir; çıplak `tur` ve bilinmeyen tür 400
 //   §8 katalog: yalnız görülebilir türler
 //   §9 satır süzgeçleri (N4-TABLET): filter[ozet] / filter[tablet] / filter[kanal] SUNUCUDA; `sayi` aynı where'den;
-//      satırda `ozet`, `kanalTablet`, `sesli` (= kanalTablet ∧ kişinin ses ayarı); bozuk değer 400
+//      satırda `ozet`, `kanalTablet`, `sesli` (= kanalTablet ∧ kişinin ses ayarı); bozuk değer 400;
+//      §9i/§9j panel sesi `sesliMasaustu` (= kanalMasaustu ∧ kişinin ses ayarı, 2026-12-07 baloncuk)
+//   Sonda (2026-12-07): `sesliMasaustu` ses ayarından bağımsız yapıldı → 45 ✅ / 1 ❌ (§9j); geri alındı.
 //   Sonda (2026-10-26, N4-TABLET): `rowFlagWhere` boş dizi döndürdü (istemci süzmek zorunda kalırdı) →
 //      40 ✅ / 4 ❌ (§9a, §9b, §9c, §9f); geri alındı (md5 eşit).
 //
@@ -48,14 +50,14 @@ const TAG = `bapi-${Date.now().toString(36)}`;
 const fx = new BildirimFikstur(TAG);
 const T0 = Date.now();
 
-async function satir(userId: string, kind: string, dkOnce: number, ek: Partial<{ klass: string; readAt: Date; ozet: boolean; kanalTablet: boolean }> = {}): Promise<string> {
+async function satir(userId: string, kind: string, dkOnce: number, ek: Partial<{ klass: string; readAt: Date; ozet: boolean; kanalTablet: boolean; kanalMasaustu: boolean }> = {}): Promise<string> {
   const an = new Date(T0 - dkOnce * 60_000);
   const r = await prisma.notificationInbox.create({
     data: {
       userId, kind, klass: ek.klass ?? "BILDIRIM", subjectType: "order", subjectId: null,
       groupKey: `${TAG}:${randomUUID()}`, count: 1, firstAt: an, lastAt: an, lastOutboxId: randomUUID(),
       payload: { belgeNo: `S-${dkOnce}`, musteri: "Deneme" }, reason: "IZIN", readAt: ek.readAt ?? null,
-      ozet: ek.ozet ?? false, kanalTablet: ek.kanalTablet ?? false,
+      ozet: ek.ozet ?? false, kanalTablet: ek.kanalTablet ?? false, kanalMasaustu: ek.kanalMasaustu ?? false,
     },
     select: { id: true },
   });
@@ -215,7 +217,7 @@ async function govde(): Promise<void> {
 async function satirSuzgecleri(): Promise<void> {
   const c = await fx.kullanici("c", ["order:read"]);
   const ozetId = await satir(c.id, "siparis.patron-siparisi", 1, { ozet: true });
-  const tabletId = await satir(c.id, "siparis.termin-gecti", 2, { kanalTablet: true });
+  const tabletId = await satir(c.id, "siparis.termin-gecti", 2, { kanalTablet: true, kanalMasaustu: true });
   const duz = await satir(c.id, "siparis.patron-siparisi", 3);
   const liste = async (q: string) => (await fx.istek(c.token, "GET", `/api/bildirim?${q}`)).json?.data;
   const ids = (d: { items?: { id: string }[] } | undefined) => (d?.items ?? []).map((i) => i.id);
@@ -232,9 +234,11 @@ async function satirSuzgecleri(): Promise<void> {
   const tbSatir = (hepsi?.items ?? []).find((i: { id: string }) => i.id === tabletId);
   const duzSatir = (hepsi?.items ?? []).find((i: { id: string }) => i.id === duz);
   check("§9e satırda ozet/kanalTablet/sesli alanları", tbSatir?.kanalTablet === true && tbSatir?.sesli === true && duzSatir?.sesli === false && typeof duzSatir?.ozet === "boolean");
+  check("§9i sesliMasaustu = kanalMasaustu ∧ ses ayarı (masaüstü kanalı kapalı satır sessiz)", tbSatir?.sesliMasaustu === true && duzSatir?.sesliMasaustu === false);
   await prisma.notificationUserSetting.upsert({ where: { userId: c.id }, create: { userId: c.id, sound: false }, update: { sound: false } });
   const sessiz = (await liste("filter[tablet]=true"))?.items?.[0];
   check("§9f kişinin ses ayarı kapalı → sesli=false (kanalTablet aynen)", sessiz?.kanalTablet === true && sessiz?.sesli === false);
+  check("§9j kişinin ses ayarı kapalı → sesliMasaustu=false (panel de susar)", sessiz?.sesliMasaustu === false);
   check("§9g bozuk filter[ozet] değeri 400", (await fx.istek(c.token, "GET", "/api/bildirim?filter[ozet]=evet")).status === 400);
   check("§9h tanınmayan filter[kanal] 400", (await fx.istek(c.token, "GET", "/api/bildirim?filter[kanal]=MASAUSTU")).status === 400);
 }

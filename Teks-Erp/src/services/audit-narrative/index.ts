@@ -18,6 +18,7 @@ import { resolveChangeValues } from "../helpers/audit-value-resolver";
 import { recordKey, resolveRecordNumbers } from "../helpers/audit-record-resolver.helper";
 import { type Anlati, type NarrativeRow, type Baglam, type Degisim, type Parca, sablonBul } from "./sablonlar";
 import { fallbackNarrative } from "./yedek";
+import { detailRefChanges } from "./ayrinti";
 
 export type { Anlati, NarrativeRow, Parca } from "./sablonlar";
 
@@ -94,6 +95,7 @@ export function narrateRow(s: NarrativeRow, coz: Cozulmus): Anlati {
     modul,
     degisimler: degisimler(s, coz.degerler),
     olay: s.event && !bulunan?.olayKarsilandi ? eventActionLabel(s.event) : null,
+    degerler: coz.degerler,
   };
   return metneCevir(bulunan ? bulunan.sablon(s, b) : fallbackNarrative(s, b));
 }
@@ -102,7 +104,10 @@ export function narrateRow(s: NarrativeRow, coz: Cozulmus): Anlati {
 export async function anlatimCoz(rows: readonly NarrativeRow[]): Promise<Cozulmus> {
   const [numaralar, degerler] = [
     await resolveRecordNumbers(rows.filter((r) => r.recordId).map((r) => ({ tableName: r.tableName, recordId: r.recordId }))),
-    await resolveChangeValues(rows.map((r) => (Array.isArray(r.changes) ? r.changes : null)) as never),
+    await resolveChangeValues([
+      ...rows.map((r) => (Array.isArray(r.changes) ? r.changes : null)),
+      ...rows.map((r) => detailRefChanges(r.ayrinti)),
+    ] as never),
   ];
   return { numaralar, degerler };
 }

@@ -9,6 +9,8 @@
 import type { TermCases } from "../../constants/terim";
 import { kayitCekimi } from "../../constants/audit-isimler";
 import { TERIM } from "../../constants/terim";
+import type { AuditDetail } from "./ayrinti";
+import { DETAIL_TEMPLATES } from "./ayrinti-sablonlar";
 
 export type ParcaTuru = "kisi" | "kayit" | "deger" | "metin";
 export interface Parca {
@@ -31,6 +33,8 @@ export interface NarrativeRow {
   changes?: unknown;
   /** `newData.event` — olay işareti (yoksa null). */
   event?: string | null;
+  /** `newData`ın sabit anahtarlı alt kümesi (`ayrinti.ts`); `kind` şablon anahtarıdır. */
+  ayrinti?: AuditDetail | null;
 }
 
 export interface Degisim {
@@ -49,6 +53,8 @@ export interface Baglam {
   degisimler: Degisim[];
   /** Şablonsuz olayın Türkçe etiketi (şablon olayı kendisi söylüyorsa null). */
   olay: string | null;
+  /** UUID → ad (çözülmüş; ayrıntıdaki çuval kimlikleri dahil). */
+  degerler: ReadonlyMap<string, string>;
 }
 
 export type Sablon = (s: NarrativeRow, b: Baglam) => Parca[];
@@ -181,8 +187,7 @@ const OLAY_SABLONLARI: Record<string, Sablon> = {
   // Cari hesap birleştirme (D4-K3d)
   "CARI_ACCOUNT:CARI_MERGE": olay("belirtme", "virmanla asıl hesaba birleştirdi"),
   "CARI_ACCOUNT:CARI_MERGE_REVERT": olay("ilgi", "birleştirmesini geri aldı"),
-  // Etiket basımı (kaydın numarası yok: yalnız eylem)
-  "LABEL_PRINT_EVENT:LABEL_PRINTED": (_s, b) => [b.kisi, m(", etiket bastı")],
+  // Etiket basımı: top/çuval etiketi içerikli şablonu `ayrinti-sablonlar.ts`te
   "LABEL_PRINT_EVENT:CREATE": (_s, b) => [b.kisi, m(", etiket basımını kaydetti")],
   // Basılı belge (kayıt şablonsuz basıldı: sistem şablonu)
   "PRINTED_DOCUMENT:SYSTEM_TEMPLATE_PRINT": olay("belirtme", "sistem şablonuyla bastı"),
@@ -205,16 +210,21 @@ function katalogKur(): Readonly<Record<string, Sablon>> {
     out[`${t}:UPDATE`] = duzenledi;
     out[`${t}:DELETE`] = sildi;
   }
-  return { ...out, ...OLAY_SABLONLARI };
+  return { ...out, ...OLAY_SABLONLARI, ...DETAIL_TEMPLATES };
 }
 
 export const SABLONLAR: Readonly<Record<string, Sablon>> = katalogKur();
 
-/** Anahtar önceliği: tablo:olay > tablo:işlem; yoksa null (yedek). */
+/** Anahtar önceliği: tablo:olay > tablo:tür (`newData.kind`) > tablo:işlem; yoksa null (yedek). */
 export function sablonBul(s: NarrativeRow): { anahtar: string; sablon: Sablon; olayKarsilandi: boolean } | null {
   if (s.event) {
     const k = `${s.tableName}:${s.event}`;
     if (SABLONLAR[k]) return { anahtar: k, sablon: SABLONLAR[k]!, olayKarsilandi: true };
+  }
+  const kind = s.ayrinti?.kind;
+  if (typeof kind === "string" && SABLONLAR[`${s.tableName}:${kind}`]) {
+    const k = `${s.tableName}:${kind}`;
+    return { anahtar: k, sablon: SABLONLAR[k]!, olayKarsilandi: false };
   }
   const k = `${s.tableName}:${s.action}`;
   return SABLONLAR[k] ? { anahtar: k, sablon: SABLONLAR[k]!, olayKarsilandi: false } : null;

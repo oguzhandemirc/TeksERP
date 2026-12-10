@@ -37,22 +37,39 @@ function audioCtor(): AudioCtor | null {
 
 let shared: AudioContext | null = null;
 
+/** Bildirim (BİLDİRİM sınıfı) tonu: yumuşak inen "ding-dong", alarmdan kulakla ayrışsın diye daha kısık ve tek. */
+export const NOTICE_TONE: readonly Beep[] = [
+  { freq: 1318.5, at: 0, dur: 0.25 },
+  { freq: 987.8, at: 0.17, dur: 0.38 },
+];
+const NOTICE_PEAK = 0.08;
+const ALARM_PEAK = 0.3;
+
 /** Tonu çalar; çalındıysa true. `ctor` testte sahte bağlam vermek içindir. */
 export function playAlarmTone(tier: number, ctor: AudioCtor | null = audioCtor()): boolean {
+  return playBeeps(alarmToneOf(tier), ALARM_PEAK, ctor);
+}
+
+/** Panel bildirim baloncuğu / OS bildirimi sesi (aynı üreteç, ikinci ses yolu yok). */
+export function playNoticeTone(ctor: AudioCtor | null = audioCtor()): boolean {
+  return playBeeps(NOTICE_TONE, NOTICE_PEAK, ctor);
+}
+
+function playBeeps(beeps: readonly Beep[], peak: number, ctor: AudioCtor | null): boolean {
   if (!ctor) return false;
   try {
     shared ??= new ctor();
     const ctx = shared;
     if (ctx.state === "suspended") void ctx.resume().catch(() => undefined);
     const t0 = ctx.currentTime + 0.02;
-    for (const b of alarmToneOf(tier)) {
+    for (const b of beeps) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
       osc.frequency.setValueAtTime(b.freq, t0 + b.at);
       // Tık sesi olmasın: kısa yükseliş + üstel sönüm.
       gain.gain.setValueAtTime(0.0001, t0 + b.at);
-      gain.gain.exponentialRampToValueAtTime(0.3, t0 + b.at + 0.015);
+      gain.gain.exponentialRampToValueAtTime(peak, t0 + b.at + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + b.at + b.dur);
       osc.connect(gain);
       gain.connect(ctx.destination);

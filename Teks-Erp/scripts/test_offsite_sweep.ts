@@ -498,10 +498,27 @@ exit 64
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+// ── §4 Hız sınırı (Adnan sahası 2026-12-04: sınırsız yükleme fabrika hattını doldurdu) ──
+// Sonda (2026-12-07): copy argümanlarından `...bwlimitArgs()` çıkarıldı → 64 ✅ / 1 ❌ (§4e); geri alındı.
+async function bwlimit(): Promise<void> {
+  console.log("\n--- §4 Yükleme hız sınırı ---");
+  const { bwlimitArgs } = await import("../src/services/helpers/offsite-backup.helper");
+  check("§4a boş env = bugünkü davranış (sınır yok)", bwlimitArgs("").length === 0 && bwlimitArgs(undefined).length === 0);
+  check("§4b '100k' → --bwlimit 100k", JSON.stringify(bwlimitArgs("100k")) === JSON.stringify(["--bwlimit", "100k"]));
+  check("§4c '1.5M' kabul", bwlimitArgs("1.5M")[1] === "1.5M");
+  check("§4d tanınmayan/sıfır değer yok sayılır (yedek durmaz)", [" abc", "0", "10k;rm", "-5k", "100kb"].every((v) => bwlimitArgs(v).length === 0));
+  const src = fs.readFileSync(path.join(__dirname, "../src/services/helpers/offsite-backup.helper.ts"), "utf8");
+  check("§4e copy çağrısı sınırı taşır", /"copy",[\s\S]{0,200}\.\.\.bwlimitArgs\(\)/.test(src));
+  const eco = fs.readFileSync(path.join(__dirname, "../ecosystem.config.js"), "utf8");
+  // pm2 yolu donmuştur (D6, test_sunucu_betikleri §24): yeni anahtar ecosystem'e girmez; yokluğu = sınırsız.
+  check("§4f ecosystem anahtarı taşımaz (donmuş pm2 yolu; yok = bugünkü davranış)", !/BACKUP_RCLONE_BWLIMIT/.test(eco));
+}
+
 async function main(): Promise<void> {
   console.log("=== Offsite yedek süpürücüsü sözleşmesi ===");
   sourceContract();
   await behaviour();
+  await bwlimit();
   console.log(`\n=== Sonuç: ${pass} geçti, ${fail} başarısız ===`);
   process.exitCode = fail > 0 ? 1 : 0;
 }

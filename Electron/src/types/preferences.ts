@@ -113,7 +113,11 @@ export interface AppPreferences {
    * (MASAUSTU kanalı); bu anahtar BİR SÜRÜM birleşimle okunur, ilk yazımda tabloya taşınır ve yalnız
    * seçili kalanlarla budanır (`lib/bildirim/masaustu-tercih.ts`). Sonraki sürümde okuyucusu kalkar.
    */
-  bildirim?: { masaustuTurler?: string[] };
+  bildirim?: {
+    masaustuTurler?: string[];
+    /** Pencere öndeyken her yeni bildirim uygulama içi baloncukla gösterilir (varsayılan AÇIK; yalnız `false` kapatır). */
+    baloncuk?: boolean;
+  };
   /**
    * Rapor Merkezi (Raporlar v2) — favori rapor anahtarları ("sales/termin") ve kişinin rapor açılış kaydı
    * (`opened`: anahtar · açılış sayısı · son açılış; en çok 20, `_v2/opened.ts`). Tablo YOK, blob alanı.

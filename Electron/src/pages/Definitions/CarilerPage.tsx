@@ -30,6 +30,8 @@ import { useCariEditing } from "./cariler/CariEditDialogs";
 import { CariRoleStrip } from "./cariler/CariRoleStrip";
 import { CariListTable, useCariTable } from "./cariler/CariListTable";
 import { CariSidePanel } from "./cariler/CariSidePanel";
+import { CariOverviewDialog } from "./cariler/CariOverviewDialog";
+import type { CariRowItem } from "./cariler/cari-row";
 
 export function CarilerPage() {
   const navigate = useNavigate();
@@ -48,7 +50,9 @@ export function CarilerPage() {
   editRef.current = editing.openEdit;
   const onEdit = useCallback((r: Parameters<typeof editing.openEdit>[0]) => editRef.current(r), []);
   const onOpenFull = useCallback((r: { id: string }) => navigate(cariRecordPath(r.id)), [navigate]);
-  const table = useCariTable(rows, Boolean(sel.selected), { onEdit, onOpenFull });
+  // Geniş "Cari özeti": satırdaki göz düğmesi + yan panel; satır tıkı yan paneli açmaya devam eder.
+  const [overview, setOverview] = useState<CariRowItem | null>(null);
+  const table = useCariTable(rows, Boolean(sel.selected), { onEdit, onOpenFull, onOverview: setOverview });
   const showTable = !list.loading && !list.isError && rows.length > 0;
 
   const body = list.loading ? (
@@ -115,10 +119,12 @@ export function CarilerPage() {
               onNext={sel.next}
               onOpenFull={sel.selected.kind === "CUSTOMER" ? () => navigate(cariRecordPath(sel.selected!.id)) : null}
               onEdit={() => sel.selected && editing.openEdit(sel.selected)}
+              onOverview={sel.selected.kind === "CUSTOMER" ? () => setOverview(sel.selected) : null}
             />
           )
         }
       />
+      <CariOverviewDialog row={overview} onOpenChange={(o) => !o && setOverview(null)} />
       {editing.dialogs}
     </PageShell>
   );

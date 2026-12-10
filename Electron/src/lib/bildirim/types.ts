@@ -29,6 +29,8 @@ export interface NotificationItem {
   okunduAn: string | null;
   erteleBitis: string | null;
   cozulduAn: string | null;
+  /** Panel sesi: satırın masaüstü kanalı (sessiz saat dahil) ∧ kişinin ses ayarı — sunucu kararı; eski sunucu vermez → sessiz. */
+  sesliMasaustu?: boolean;
 }
 
 export interface NotificationListResult {

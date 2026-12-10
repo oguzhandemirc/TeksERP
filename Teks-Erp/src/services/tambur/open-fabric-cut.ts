@@ -63,6 +63,7 @@ import { resolveRollLabelTexts } from "../helpers/label-batch-no.helper";
 import type { TamburService } from "../tambur.service";
 import { applyTamburCapabilitiesTx, cutReplay, type TamburServiceThis } from "./shared";
 import { resolveTamburLabelTemplate } from "../helpers/tambur-label-template.helper";
+import { rollBriefForAudit } from "../helpers/audit-roll-brief.helper";
 import { qtyText } from "../helpers/qty-text.helper";
 import { frozenExitData } from "../helpers/roll-exit-freeze.helper";
 
@@ -503,6 +504,8 @@ export async function cutOpenFabricInner(
     });
     await auditCutReadings(userId, openCutReadings);
 
+    // Kesilen parçanın içeriği + ana top barkodu (Aktivite): tx DIŞINDA, best-effort.
+    const childRoll = await rollBriefForAudit(result.child.id);
     await AuditService.log({
       userId,
       action: "CREATE",
@@ -511,6 +514,8 @@ export async function cutOpenFabricInner(
       newData: {
         kind: "TAMBUR_CUT_FROM_OPEN_FABRIC",
         parentOpenFabricId: parent.id,
+        parentBarcode: parent.barcode,
+        ...(childRoll ? { childRoll } : {}),
         parentReceiptId: parent.parentReceiptId,
         lengthMeters: data.lengthMeters,
         status: childStatus,

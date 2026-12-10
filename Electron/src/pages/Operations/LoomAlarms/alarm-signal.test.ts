@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { alarmSignalOf, freshSignals, notificationTextOf, stripLeadOf } from "./alarm-signal";
 import { sessionKeySet } from "./alarm-seen";
 import { dispatchAlarmSignals } from "./useLoomAlarmSignals";
-import { alarmToneOf, playAlarmTone, resetAlarmAudioForTest } from "./alarm-sound";
+import { alarmToneOf, NOTICE_TONE, playAlarmTone, playNoticeTone, resetAlarmAudioForTest } from "./alarm-sound";
 import type { LoomAlarmItem } from "./types";
 
 const NOW = Date.parse("2026-10-11T08:00:00Z");
@@ -148,5 +148,14 @@ describe("ses (WebAudio sentezi)", () => {
     expect(created).toHaveLength(3);
     resetAlarmAudioForTest();
     expect(playAlarmTone(1, null)).toBe(false);
+    // Bildirim tonu aynı üreteçten (ikinci ses yolu yok): iki bip, alarmdan kısık tepe.
+    const peaks: number[] = [];
+    param.exponentialRampToValueAtTime.mockImplementation((v: number) => void peaks.push(v));
+    created.length = 0;
+    resetAlarmAudioForTest();
+    expect(playNoticeTone(Ctx as unknown as new () => AudioContext)).toBe(true);
+    expect(created).toHaveLength(NOTICE_TONE.length);
+    expect(Math.max(...peaks)).toBeLessThan(0.3);
+    expect(playNoticeTone(null)).toBe(false);
   });
 });

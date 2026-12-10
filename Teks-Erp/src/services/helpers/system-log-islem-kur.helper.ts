@@ -9,6 +9,7 @@ import prisma from "../../lib/prisma";
 import { SystemLogCategory } from "@prisma/client";
 import { tableLabel } from "../../constants/audit-tablo-etiketleri";
 import { narrateRows, type NarrativeRow } from "../audit-narrative";
+import { pickAuditDetail, type AuditDetail } from "../audit-narrative/ayrinti";
 import { islemBasligi } from "../audit-narrative/islem";
 import { getTrace, listRejectedTraces, type RequestTraceDto } from "../request-trace.service";
 import { attachLabels, resolveChangeValues } from "./audit-value-resolver";
@@ -29,6 +30,7 @@ export interface RawOperationRow {
   createdAt: Date;
   changes: unknown;
   event: string | null;
+  ayrinti: AuditDetail | null;
 }
 
 export interface IslemParametreleri {
@@ -127,7 +129,7 @@ export async function islemAyrintisi(requestId: string, rows: readonly FullRow[]
     ? await prisma.device.findUnique({ where: { id: iz.deviceRefId }, select: { name: true, deviceId: true } })
     : null;
   const users = await kullanicilar([iz?.userId, ...rows.map((r) => r.userId)]);
-  const lines = await narrateRows(rows.map((r) => ({ ...r, event: olayi(r.newData) })));
+  const lines = await narrateRows(rows.map((r) => ({ ...r, event: olayi(r.newData), ayrinti: pickAuditDetail(r.newData) })));
   const etiketler = await resolveChangeValues(rows.map((r) => r.changes) as never);
   const uid = iz?.userId ?? rows[0]?.userId ?? null;
   const user = uid ? (users.get(uid) ?? null) : null;
@@ -174,17 +176,17 @@ export function gunluParams<T extends { gun?: Gun; dateFrom?: string; dateTo?: s
 /** Liste sayfasına `anlati` ekler; `ekler` aynı sayfanın diff + olay işaretidir (EK alan). */
 export async function anlatiEkle<T extends { id: string; tableName: string; recordId: string; action: string }>(
   page: readonly T[],
-  ekler: ReadonlyArray<{ id: string; changes: unknown; event: string | null }>,
+  ekler: ReadonlyArray<{ id: string; changes: unknown; event: string | null; ayrinti?: AuditDetail | null }>,
 ) {
   const ek = new Map(ekler.map((e) => [e.id, e]));
   const anlatili = await narrateRows(
-    page.map((r) => ({ ...r, changes: ek.get(r.id)?.changes, event: ek.get(r.id)?.event ?? null })),
+    page.map((r) => ({ ...r, changes: ek.get(r.id)?.changes, event: ek.get(r.id)?.event ?? null, ayrinti: ek.get(r.id)?.ayrinti ?? null })),
   );
   return page.map((r, i) => ({ ...r, anlati: anlatili[i]!.anlati }));
 }
 
 /** Tek satırın anlatısı (ayrıntı paneli). */
 export async function tekAnlati(r: NarrativeRow & { newData?: unknown }) {
-  const [x] = await narrateRows([{ ...r, event: olayi(r.newData) }]);
+  const [x] = await narrateRows([{ ...r, event: olayi(r.newData), ayrinti: pickAuditDetail(r.newData) }]);
   return x!.anlati;
 }
