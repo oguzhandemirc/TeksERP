@@ -510,7 +510,8 @@ async function bwlimit(): Promise<void> {
   const src = fs.readFileSync(path.join(__dirname, "../src/services/helpers/offsite-backup.helper.ts"), "utf8");
   check("§4e copy çağrısı sınırı taşır", /"copy",[\s\S]{0,200}\.\.\.bwlimitArgs\(\)/.test(src));
   const eco = fs.readFileSync(path.join(__dirname, "../ecosystem.config.js"), "utf8");
-  check("§4f ecosystem varsayılanı boş (bugünkü davranış)", /BACKUP_RCLONE_BWLIMIT: ""/.test(eco));
+  // pm2 yolu donmuştur (D6, test_sunucu_betikleri §24): yeni anahtar ecosystem'e girmez; yokluğu = sınırsız.
+  check("§4f ecosystem anahtarı taşımaz (donmuş pm2 yolu; yok = bugünkü davranış)", !/BACKUP_RCLONE_BWLIMIT/.test(eco));
 }
 
 async function main(): Promise<void> {
