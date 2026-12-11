@@ -47,11 +47,13 @@ describe("nav-subgroups — tanım bütünlüğü", () => {
 describe("nav-subgroups — süreç sırası (kullanıcı kararı)", () => {
   const labels = (root: string, c = ctx()) => layoutSubgroups(root, HOME[root]!, c, POOL).map((g) => g.label);
 
-  it("⭐ Üretim: Devere/Çözgü → Dokuma → Terbiye → Kurşun → Fason", () => {
-    expect(labels("/production")[0]).toBe("Devere / Çözgü");
-    expect(labels("/production").slice(1, 2)).toEqual(["Dokuma"]);
+  it("⭐ Üretim: İş Emirleri (tek giriş) → Devere/Çözgü → Dokuma → Terbiye → Kurşun → Fason", () => {
+    expect(labels("/production")[0]).toBe("İş Emirleri");
+    expect(layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL)[0]!.items.map((t) => t.to)).toEqual(["/is-emirleri", "/is-emirleri/yeni"]);
+    expect(labels("/production")[1]).toBe("Devere / Çözgü");
+    expect(labels("/production").slice(2, 3)).toEqual(["Dokuma"]);
     expect(labels("/production").slice(-2)).toEqual(["Kurşun", "Fason"]);
-    const devere = layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL)[0]!;
+    const devere = layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL)[1]!;
     expect(devere.items.map((t) => t.to)).toEqual(["/operations/fason-devere", "/operations/devere-donus", "/operations/cozgu-hesabi", "/definitions/beam-bodies", "/operations/warp-beams", "/operations/fasondaki-iplik", "/reports/dokuma/levent-bitis-tahmini", "/reports/dokuma/denye-sapma", "/reports/dokuma/devereci-karnesi"]);
   });
 

@@ -19,6 +19,8 @@ const PRE_T5_OPERATIONS_KEYS = [
   "warehouse-transfers", "stock-counts", "sack-content-edit", "relabel-station",
   "shipments", "sevke-hazir-isler", "sack-store", "accounting-dispatch", "returns", "e-irsaliye",
 ];
+/** Tek iş emri (2026-12-11): ayrı "oluştur" karosu tek "İş emri oluştur" girişine toplandı (adres yaşar). */
+const MERGED_INTO_SINGLE_ENTRY = ["work-order-create"];
 const MOVED_TO_DEFINITIONS = ["gelen-belge-sablonlari", "gelen-belge-tanit", "gelen-belge-varsayilan-urunler"];
 const keys = (group: Parameters<typeof sectionTiles>[0]) => sectionTiles(group).map((t) => t.key);
 
@@ -28,7 +30,7 @@ describe("T5 — hiçbir kart kaybolmadı", () => {
       ...allSectionTiles.filter((t) => t.key === k).map(() => "bölüm"),
       ...definitionTiles.filter((t) => t.key === k).map(() => "tanımlar"),
     ];
-    const bad = PRE_T5_OPERATIONS_KEYS.filter((k) => where(k).length !== 1).map((k) => `${k}: ${where(k).join(",") || "YOK"}`);
+    const bad = PRE_T5_OPERATIONS_KEYS.filter((k) => !MERGED_INTO_SINGLE_ENTRY.includes(k)).filter((k) => where(k).length !== 1).map((k) => `${k}: ${where(k).join(",") || "YOK"}`);
     expect(bad).toEqual([]);
     expect(definitionTiles.filter((t) => MOVED_TO_DEFINITIONS.includes(t.key)).map((t) => t.group)).toEqual(["incoming", "incoming", "incoming"]);
   });
@@ -42,7 +44,7 @@ describe("T5 — hiçbir kart kaybolmadı", () => {
 
   it("ekran adresleri değişmedi: eski Operasyon karoları `/operations/...` adresinde", () => {
     const all = [...allSectionTiles, ...definitionTiles];
-    for (const k of PRE_T5_OPERATIONS_KEYS) expect(all.find((t) => t.key === k)?.to, k).toMatch(/^\/operations\//);
+    for (const k of PRE_T5_OPERATIONS_KEYS.filter((x) => !MERGED_INTO_SINGLE_ENTRY.includes(x))) expect(all.find((t) => t.key === k)?.to, k).toMatch(/^\/operations\//);
     expect(allSectionTiles.find((t) => t.key === "quotes")?.to).toBe("/cost/quotes");
   });
 

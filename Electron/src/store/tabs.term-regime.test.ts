@@ -64,12 +64,9 @@ describe("sekme başlığı iş emri rejimini izler", () => {
     expect(titleOf("/operations/work-orders")).toBe("IE0211260001");
   });
 
-  it("palet: 'İş Emri oluştur' dokuma iş emrini anmaz (İE ayrımı: dokuma kendi girişinde); ad rejimle değişir", () => {
-    const entry = allCommandEntries.find((e) => e.key === "ops:work-order-create");
-    expect(entry?.description).not.toMatch(/dokuma/i);
-    expect(allCommandEntries.find((e) => e.key === "ops:weaving-order-create")?.label).toBe("Dokuma İş Emri oluştur");
-    applyTermRegime({ productionEnabled: true, dokumaEnabled: false });
-    expect(entry?.label).toBe("İş Emri oluştur");
-    expect(entry?.description).not.toMatch(/dokuma/i);
+  it("palet: tek 'İş emri oluştur' girişi (tek iş emri 2026-12-11); eski ayrı oluştur girişleri yok", () => {
+    expect(allCommandEntries.find((e) => e.key === "ops:is-emri-olustur")?.to).toBe("/is-emirleri/yeni");
+    expect(allCommandEntries.find((e) => e.key === "ops:work-order-create")).toBeUndefined();
+    expect(allCommandEntries.find((e) => e.key === "ops:weaving-order-create")).toBeUndefined();
   });
 });

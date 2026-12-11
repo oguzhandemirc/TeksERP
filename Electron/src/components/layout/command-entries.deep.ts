@@ -1,4 +1,7 @@
-import { Send, Cog, Copy, KeyRound, ServerCog, Settings2, Link2, FileText, CalendarRange, ListChecks, Lock, GitMerge, LayoutGrid } from "lucide-react";
+import { Send, Cog, Copy, KeyRound, ServerCog, Settings2, Link2, FileText, CalendarRange, ListChecks, Lock, GitMerge, LayoutGrid, FilePlus2 } from "lucide-react";
+import { TERIM } from "@/lib/terim";
+import { isWorkOrdersVisible } from "@/pages/Operations/production-regime";
+import { isWeavingOrdersVisible } from "@/pages/Operations/WeavingOrders/weaving-regime";
 import type { CommandEntry, CommandSection } from "./command-entries.types";
 import { ROLL_TABS } from "@/pages/Operations/Rolls/tabs-config";
 import { ETIKET_TABS } from "@/pages/Labels/tabs-config";
@@ -228,6 +231,30 @@ const hubGroupEntries: CommandEntry[] = [
  * hub'ın anlamını bozar; yine de adresi/ekranı bilen kullanıcı aramayla ulaşsın.
  */
 const orphanPageEntries: CommandEntry[] = [
+  {
+    // Tek iş emri (2026-12-11): ayrı oluştur karoları "İş emri oluştur"a toplandı; özel kısayol/şablon seçicileri
+    // adresleriyle yaşar (oluştur sayfası terbiyede ve dokumada oraya yönlendirir) — palet ikinci keşif yolu.
+    key: "ops:work-order-shortcuts",
+    get label() { return `Özel ${TERIM.terbiyeIsEmri.cogulKucuk} (kısayol rotaları)`; },
+    description: "Standart terbiye formu ya da kısayol rotası (ör. Kurşun & Tambur) — belge okutarak da",
+    icon: FilePlus2,
+    to: "/operations/work-orders/new",
+    permission: "workorder:write",
+    keywords: "iş emri oluştur kısayol özel terbiye rota belge okut",
+    deep: true,
+    visibleWhen: isWorkOrdersVisible,
+  },
+  {
+    key: "ops:weaving-order-templates",
+    get label() { return `Özel ${TERIM.dokumaIsEmri.cogulKucuk} (şablonlar)`; },
+    description: "Ön-dolu dokuma iş emri şablonları (ör. fason dokuma)",
+    icon: FilePlus2,
+    to: "/operations/weaving-orders/new",
+    permission: "weavingorder:write",
+    keywords: "dokuma iş emri oluştur şablon özel fason",
+    deep: true,
+    visibleWhen: isWeavingOrdersVisible,
+  },
   {
     key: "def:machines",
     label: "Makineler (ayrı liste)",

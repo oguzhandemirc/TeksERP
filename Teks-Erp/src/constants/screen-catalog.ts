@@ -232,6 +232,9 @@ const desktop: Array<Omit<ScreenEntry, "capabilities"> & { capabilities: string[
   { key: "operations/orders", app: "desktop", modul: "cekirdek:siparis-musteri", title: "Siparişler", requires: ["order:read"], capabilities: ["customer-alias:read", "order:write", "shipping:read", "workorder:write"] },
   { key: "operations/allocation-repair", app: "desktop", modul: "cekirdek:sevkiyat-depo", title: "Siparişe yazılamayan sevkiyatlar", requires: ["shipping:repair-allocation"], capabilities: [] },
   { key: "operations/work-orders", app: "desktop", modul: "productionEnabled", get title() { return TERIM.terbiyeIsEmri.cogul; }, requires: ["workorder:read"], capabilities: ["order:write", "property:write", "roll:manual-adjust", "workorder:write"] },
+  // Tek iş emri (D4/D5, 2026-12-11): devere · dokuma · terbiye + Ana iş emri tek liste; `/is-emirleri/yeni` tek oluştur girişi.
+  { key: "is-emirleri", app: "desktop", modul: "productionEnabled", title: "İş Emirleri", requires: ["workorder:read", "weavingorder:read", "warpbeam:read"], capabilities: ["workorder:write", "weavingorder:write", "warpbeam:write"] },
+  { key: "is-emirleri/yeni", app: "desktop", modul: "productionEnabled", title: "İş emri oluştur", requires: ["workorder:write", "weavingorder:write", "warpbeam:write"], capabilities: [] },
   { key: "operations/work-order-events", app: "desktop", modul: "productionEnabled", get title() { return `${TERIM.terbiyeIsEmri.tekil} Hareketleri`; }, requires: ["workorder:read"], capabilities: [] },
   { key: "operations/rolls", app: "desktop", modul: "cekirdek:stok-giris", title: "Kumaş Stoğu", requires: ["roll:read"], capabilities: ["kartela:write", "label:print", "label:read", "roll:history", "roll:manual-adjust", "roll:write"] },
   // İçerideki İşler (ister 3.2): emanet modülünün KENDİ ekranı — sahip başına içerideki emanet top/metre.

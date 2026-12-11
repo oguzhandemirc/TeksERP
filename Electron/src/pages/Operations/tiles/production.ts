@@ -1,5 +1,5 @@
 // Üretim karoları (menü kökü Üretim, `/production`; sıra = hub sırası). Fason karolarının ikisi `warehouse.ts`te.
-import { Factory, FilePlus2, Gauge, History, Ruler, Share2, SwatchBook, Spool, AlertOctagon, MonitorPlay, Siren, Layers, CalendarClock, Calculator, Truck, Cylinder, Scale, PackageCheck, Award, Hourglass } from "lucide-react";
+import { Factory, FilePlus2, Gauge, ListTree, History, Ruler, Share2, SwatchBook, Spool, AlertOctagon, MonitorPlay, Siren, Layers, CalendarClock, Calculator, Truck, Cylinder, Scale, PackageCheck, Award, Hourglass } from "lucide-react";
 import { isKursunPlanningVisible, isMeterDeviationsVisible, isWorkOrdersVisible } from "../production-regime";
 import { isWeavingOrdersVisible } from "../WeavingOrders/weaving-regime";
 import { isMachineStopsVisible, machineStopsTitle } from "../MachineStops/stop-regime";
@@ -13,6 +13,32 @@ import type { OperationsTile } from "../tile-config";
 
 export const productionTiles: OperationsTile[] = [
   {
+    // Tek iş emri (D4, 2026-12-11): devere · dokuma · terbiye ve Ana iş emirleri tek listede. İzin route ile birebir
+    // (okuma üçlüsünden biri); modül kapısı İş Emirleri ile aynı yüklem (dokuma/devere üretime bağımlı).
+    key: "is-emirleri",
+    title: "İş Emirleri",
+    description: "Devere, dokuma ve terbiye iş emirleri tek listede; Ana iş emrinin aşamaları satırında (iş emri, ana iş emri, zincir)",
+    icon: ListTree,
+    to: "/is-emirleri",
+    group: "production",
+    permissionAny: ["workorder:read", "weavingorder:read", "warpbeam:read"],
+    visibleWhen: isWorkOrdersVisible,
+    offHint: flagOffHint("productionEnabled"),
+  },
+  {
+    // Tek giriş "İş emri oluştur" (D5): Nereden → Nereye; tek aşama bugünkü uçlara, zincir Ana iş emrine. Ayrı
+    // Terbiye/Dokuma oluştur karoları buraya toplandı (adresleri yaşar; bu sayfadan ve kendi listelerinden açılır).
+    key: "is-emri-olustur",
+    title: "İş emri oluştur",
+    description: "Devere, dokuma ya da terbiye — ya da dokumadan tambura zincir — tek sayfadan",
+    icon: FilePlus2,
+    to: "/is-emirleri/yeni",
+    group: "production",
+    permissionAny: ["workorder:write", "weavingorder:write", "warpbeam:write"],
+    visibleWhen: isWorkOrdersVisible,
+    offHint: flagOffHint("productionEnabled"),
+  },
+  {
     key: "work-orders",
     get title() { return TERIM.terbiyeIsEmri.cogul; },
     description: "Üretim partileri ve rota ilerleyişi",
@@ -24,19 +50,6 @@ export const productionTiles: OperationsTile[] = [
     // `requireProductionEnabled` taşıyordu; karo bayraksızdı → modül kapalı bir
     // kurulumda kart görünür, tıklayınca 403. Yüklem SAF modülden DOĞRUDAN
     // geçirilir (sarmalayan ok fonksiyonu YAZILMAZ — palet kimlik testi).
-    visibleWhen: isWorkOrdersVisible,
-    offHint: flagOffHint("productionEnabled"),
-  },
-  {
-    // K6 (Gülkesim 2026-11-02): seçici (Standart: Terbiye / Özel: kısayol rotaları). İE ayrımı (2026-11-23): dokuma
-    // kendi girişinde (`weaving-order-create`). Adres ve izin yeni kayıt route'uyla birebir.
-    key: "work-order-create",
-    get title() { return `${TERIM.terbiyeIsEmri.tekil} oluştur`; },
-    get description() { return `Standart ${TERIM.terbiyeIsEmri.tekilKucuk} ya da özel kısayol (ör. Kurşun & Tambur) — belge okutarak da`; },
-    icon: FilePlus2,
-    to: "/operations/work-orders/new",
-    group: "production",
-    permission: "workorder:write",
     visibleWhen: isWorkOrdersVisible,
     offHint: flagOffHint("productionEnabled"),
   },
@@ -64,19 +77,6 @@ export const productionTiles: OperationsTile[] = [
     to: "/operations/weaving-orders",
     group: "production",
     permission: "weavingorder:read",
-    visibleWhen: isWeavingOrdersVisible,
-    offHint: flagOffHint("dokumaEnabled"),
-  },
-  {
-    // İE ayrımı (2026-11-23): "Dokuma İş Emri oluştur" — Standart + özel dokuma şablonları. Dokuma iş emirleriyle
-    // AYNI yüklem (dokuma kapalıysa çizilmez); izin route ile birebir (`weavingorder:write`).
-    key: "weaving-order-create",
-    get title() { return `${TERIM.dokumaIsEmri.tekil} oluştur`; },
-    get description() { return `Standart ${TERIM.dokumaIsEmri.tekilKucuk} ya da ön-dolu özel dokuma şablonu (ör. fason dokuma)`; },
-    icon: FilePlus2,
-    to: "/operations/weaving-orders/new",
-    group: "production",
-    permission: "weavingorder:write",
     visibleWhen: isWeavingOrdersVisible,
     offHint: flagOffHint("dokumaEnabled"),
   },
