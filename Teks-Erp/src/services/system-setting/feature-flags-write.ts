@@ -1022,6 +1022,10 @@ export async function setFeatureFlags(
       if (typeof input.workOrderChainEnabled !== "boolean") throw AppError.badRequest("workOrderChainEnabled boolean olmalı");
       await this.set(SETTING_KEYS.WORK_ORDER_CHAIN_ENABLED, input.workOrderChainEnabled, `${IS_EMRI_UST.ana.cumleBasi.yalin} zinciri (devere → dokuma → terbiye tek seferde)`, userId);
     }
+    if (Object.prototype.hasOwnProperty.call(input, "workOrderChainAutoBatchEnabled")) {
+      if (typeof input.workOrderChainAutoBatchEnabled !== "boolean") throw AppError.badRequest("workOrderChainAutoBatchEnabled boolean olmalı");
+      await this.set(SETTING_KEYS.WORK_ORDER_CHAIN_AUTO_BATCH, input.workOrderChainAutoBatchEnabled, `Dokumadan doğan top bağlı ${TERIM.terbiyeIsEmri.cekimKucuk.yonelme} otomatik parti olarak eklenir`, userId);
+    }
 
     if (Object.prototype.hasOwnProperty.call(input, "targetWidthEnabled")) {
       if (typeof input.targetWidthEnabled !== "boolean") {

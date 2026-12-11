@@ -20,6 +20,7 @@ import { LinkOrderDialog } from "./LinkOrderDialog";
 import { AllocateOrdersButton } from "./AllocateOrderLinksDialog";
 import { ChangeTargetDialog } from "./ChangeTargetDialog";
 import { AddBatchDialog } from "./AddBatchDialog";
+import { ChainWaitingBanner } from "./ChainWaitingBanner";
 import { UnlinkOrderDialog } from "./UnlinkOrderDialog";
 import { WorkOrderHeaderActions } from "./WorkOrderHeaderActions";
 import { canEditWorkOrder, headerActionVisibility, type HeaderActionId } from "./header-actions";
@@ -160,6 +161,8 @@ export function WorkOrderDetailHeader({
           ) : undefined
         }
       />
+
+      {wo && <ChainWaitingBanner wo={wo} onAddBatch={visible?.addBatch ? () => setAddBatchOpen(true) : undefined} />}
 
       <WorkOrderEventsSheet workOrder={eventsOpen && wo ? wo : null} onClose={() => setEventsOpen(false)} />
 

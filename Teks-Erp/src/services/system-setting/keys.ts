@@ -380,6 +380,8 @@ export const SETTING_KEYS = {
   WORKORDER_TARGET_WIDTH_ENABLED: "workorder.targetWidthEnabled",
   /** Ana iş emri zinciri (devere → dokuma → terbiye tek seferde). Default false = bugünkü tek aşamalı iş emri. */
   WORK_ORDER_CHAIN_ENABLED: "isEmri.zincir",
+  /** Y3: dokumadan doğan top bağlı açık terbiye iş emrine kendiliğinden Parti Ekle ile girsin mi. Default false = öneri (bugünkü: top stokta). */
+  WORK_ORDER_CHAIN_AUTO_BATCH: "isEmri.zincirOtomatikParti",
   /** KK1 ham kumaş girişinde "en" alanı gösterilsin mi. Default false (ham en önemsiz). */
   KK1_RAW_WIDTH_ENABLED: "kk1.rawWidthEnabled",
   /** KK1 ham kumaş girişinde "ağırlık (kg)" alanı gösterilsin mi. Default false.

@@ -39,6 +39,18 @@ export async function readWorkOrderChainEnabled(
   return asBoolean(setting.value);
 }
 
+/** Y3: dokumadan doğan top bağlı açık terbiye iş emrine kendiliğinden eklensin mi. Default KAPALI (öneri; top stokta kalır). */
+export async function readWorkOrderChainAutoBatchEnabled(
+  tx?: Pick<typeof prisma, "systemSetting">,
+): Promise<boolean> {
+  const setting = await (tx ?? prisma).systemSetting.findUnique({
+    where: { key: SETTING_KEYS.WORK_ORDER_CHAIN_AUTO_BATCH },
+    select: { value: true },
+  });
+  if (!setting) return false;
+  return asBoolean(setting.value);
+}
+
 /** İş emri formunda hedef en kutusu çizilsin mi. Default AÇIK (kayıt yoksa true): bugünkü form hedef enini hep soruyor. */
 export async function readTargetWidthEnabled(
   tx?: Pick<typeof prisma, "systemSetting">,

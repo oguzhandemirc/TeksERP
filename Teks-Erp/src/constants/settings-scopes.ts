@@ -88,6 +88,7 @@ export const SETTINGS_SCOPES: readonly SettingsScope[] = [
       "targetQuantityEnabled",
       "targetWidthEnabled",
       "workOrderChainEnabled",
+      "workOrderChainAutoBatchEnabled",
       "partyCodeAuto",
       "batchShortNumberEnabled",
       "batchLastNumberHintEnabled",

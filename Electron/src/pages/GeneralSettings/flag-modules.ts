@@ -165,6 +165,7 @@ export const FLAG_MODULE: Readonly<Record<FlagRowKey | SystemSettingKey, FlagOwn
   targetQuantityEnabled: "productionEnabled",
   targetWidthEnabled: "productionEnabled",
   workOrderChainEnabled: "productionEnabled",
+  workOrderChainAutoBatchEnabled: "productionEnabled",
   partyCodeAuto: "productionEnabled",
   batchShortNumberEnabled: "productionEnabled",
   batchLastNumberHintEnabled: "productionEnabled",

@@ -73,6 +73,7 @@ import { finalBarcodeType } from "../helpers/roll-finalize.helper";
 import { assertEmanetWritableTx } from "../helpers/emanet-owner.helper";
 import { assertCariNotHeldTx } from "../helpers/cari-hold.helper";
 import type { InventoryService } from "../inventory.service";
+import { linkBornRollToChain, type ChainedWorkOrderRef } from "../workorder-chain-batch.service";
 import type { InventoryServiceThis } from "./shared";
 
 /**
@@ -97,6 +98,10 @@ export type BirthInspectionSummary = { id: string; pointsPer100M2: Prisma.Decima
 export type InitialEntryResult = ApiResponse<Roll & { doffEvent?: { id: string; code: string }; inspection?: BirthInspectionSummary | null }> & {
   idempotent?: true;
   inspectionNotSaved?: InspectionNotSaved;
+  /** Y3 (D6): top bağlı açık terbiye iş emrine aday — yalnız zincirli dokumadan doğan topta, opsiyonel. */
+  suggestedWorkOrder?: ChainedWorkOrderRef;
+  /** Y3 ayar açık + ekleme başarılı: topun girdiği parti. */
+  autoBatch?: { workOrderId: string; batchId: string; batchNumber: string };
 };
 
 /**
@@ -856,7 +861,9 @@ export async function createInitialEntryFresh(
     const birth = kk1.birth;
     // K4P-KK1: `warnings` tel sözleşmesi `string[]` (istemciler metni toast basar); yapılı kod ayrı alanda.
     const notSaved = inspectionDecision && !inspectionDecision.write ? inspectionNotSaved(inspectionDecision.reason) : null;
-    const warnings = [...(birth?.warnings ?? []), ...autoConsumeWarnings, ...(notSaved ? [notSaved.message] : [])];
+    // Y3 (D6): dokumadan doğan top → bağlı terbiye iş emri; doğuş tx'i commit etti, ekleme kendi tx'inde, hata uyarıdır.
+    const chain = (opts?.kk1Birth || opts?.doffEventId) && roll.barcode ? await linkBornRollToChain({ id: roll.id, barcode: roll.barcode }, userId) : null;
+    const warnings = [...(birth?.warnings ?? []), ...autoConsumeWarnings, ...(notSaved ? [notSaved.message] : []), ...(chain?.warnings ?? [])];
     const withDoff = birth?.doffEventId && birth.doffCode ? { ...roll, doffEvent: { id: birth.doffEventId, code: birth.doffCode } } : roll;
     return {
       success: true,
@@ -867,5 +874,7 @@ export async function createInitialEntryFresh(
       message: `Top oluşturuldu. Barkod: ${roll.barcode}`,
       ...(warnings.length ? { warnings } : {}),
       ...(notSaved ? { inspectionNotSaved: notSaved } : {}),
+      ...(chain ? { suggestedWorkOrder: chain.suggestedWorkOrder } : {}),
+      ...(chain?.autoBatch ? { autoBatch: chain.autoBatch } : {}),
     };
   }
