@@ -3,7 +3,7 @@
 // =============================================================================
 // Alt belgeler AYRI kalır ve YALNIZ mevcut çekirdeklerle doğar (levent `insertWarpBeamTx`, dokuma
 // `insertWeavingOrderTx`, terbiye `insertPreparedTx` → `createWorkOrderTx`); ikinci yaratma yolu yazılmaz.
-// Tek tx, kilit sırası: 8036 (istek token'ı, İLK ifade) → 8029 ana iş emri no → 8032 dokuma no → 8029 levent no.
+// Tek tx; kilit sırası istek token kilidi (İLK ifade) → ana iş emri no → dokuma no → levent no (uzaylar period-guard envanterinde).
 // Alt token'lar istek token'ından uuidv5 (üretim önerisi emsali); replay ana iş emrinin token'ından dört durumlu.
 // Durum SAKLANMAZ — `production-plan.helper` türetir. İptal: `production-plan-cancel.service`.
 // =============================================================================

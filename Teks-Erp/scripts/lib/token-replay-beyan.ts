@@ -200,7 +200,9 @@ export const TOKEN_YOLLARI: Record<string, TokenYolu> = {
   // ── Boğazda: D5b (üretim nesneleri) — ilk ifade kilidi olanlarda R + K′ (hız yolu) ─────────────────────
   // Levent planı yalnız R. Emanet kapısı 8029'dan önce koşar ama 8029'un koruduğu gün önekli numarayı OKUMAZ (yalnız
   // emanet ayarı + sahip müşteri) → TOCTOU yok, kilit sırası değişmedi (4b kararı; arşiv D5b).
-  [`${S}warp-beam.service.ts::createWarpBeamFresh`]: { giris: { [`${S}warp-beam.service.ts::createWarpBeam`]: "R" } },
+  [`${S}warp-beam.service.ts::insertWarpBeamTx`]: { giris: { [`${S}warp-beam.service.ts::createWarpBeam`]: "R" } },
+  // Ana iş emri: plan token'ı tx'in ilk ifadesinde okunur (K); alt belgelerin token'ı ondan uuidv5 ile türer.
+  [`${S}production-plan.service.ts::insertPlanTx`]: { giris: { [`${S}production-plan.service.ts::createProductionPlan`]: "K" } },
   [`${S}weaving-order.service.ts::insertWeavingOrderTx`]: {
     giris: { [`${S}weaving-order.service.ts::createWeavingOrder`]: "R", [`${S}weaving-order.service.ts::insertWeavingOrderTx`]: "K′", [`${S}production-proposal.service.ts::readReplaySetTx`]: "K′" },
   },
@@ -372,5 +374,6 @@ export const KIMLIK_BEYANI: Record<string, readonly string[]> = {
   [`${S}workorder-batch-add.service.ts::batchReplay`]: ["workOrderId", "missingRolls"],
   [`${S}workorder/quick-start.ts::quickStartReplay`]: ["targetItemId", "orderLines"],
   [`${S}workorder/create.ts::woReplay`]: ["orderLines", "targetItemId", "type"],
+  [`${S}production-plan.service.ts::planReplay`]: ["stages", "beamCount", "weavingItemId"],
   [`${S}service-price.service.ts::writeReplay`]: ["itemId", "customerId", "propertyValueId", "currency", "price", "validFrom"],
 };
