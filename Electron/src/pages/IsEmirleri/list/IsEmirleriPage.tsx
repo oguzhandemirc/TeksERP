@@ -2,9 +2,11 @@
 // İŞ EMİRLERİ — devere · dokuma · terbiye ve Ana iş emirleri TEK listede (tek iş emri D4)
 // =============================================================================
 // Sekme = sunucudaki `tur`; Tümü'de bir Ana iş emrinin aşamaları ayrı satır olmaz, satırında açılır. Bugünkü ayrı
-// listeler (Terbiye/Dokuma İş Emirleri, Leventler) adresleriyle yaşar; satır onların detayına gider.
+// listeler (Terbiye/Dokuma İş Emirleri, Leventler) adresleriyle yaşar; satır doğrudan detayı açar — dokuma bu
+// sayfada sağ panelde (`?dokuma=<id>`, bağlantılar da aynı adresi kullanır).
 // =============================================================================
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, RotateCcw, SwatchBook } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
@@ -21,7 +23,8 @@ import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { useOperationsVisibilityContext } from "@/pages/Operations/useOperationsVisibility";
 import { KartelaDispatchDialog } from "@/pages/Operations/Kartela/KartelaDispatchDialog";
 import { IS_EMIRLERI_QUERY_KEY } from "../service";
-import { IS_EMRI_YENI_PATH, rowTarget } from "../paths";
+import { DOKUMA_DETAY_PARAM, IS_EMRI_YENI_PATH, rowTarget } from "../paths";
+import { WeavingOrderDetailHost } from "@/pages/Operations/WeavingOrders/WeavingOrderDetailHost";
 import type { IsEmriStatusFilter, IsEmriSummary, IsEmriTur } from "../types";
 import { IsEmriTable } from "./IsEmriTable";
 import { DEFAULT_FILTERS, useIsEmriList, type IsEmriFilters } from "./useIsEmriList";
@@ -53,6 +56,15 @@ export function IsEmirleriPage() {
   const { hasPermission } = useRoleAccess();
   const [f, setF] = useState<IsEmriFilters>(DEFAULT_FILTERS);
   const [kartela, setKartela] = useState(false);
+  const [sp, setSp] = useSearchParams();
+  const dokumaId = sp.get(DOKUMA_DETAY_PARAM);
+  const setDokuma = (id: string | null) =>
+    setSp((p) => {
+      const n = new URLSearchParams(p);
+      if (id) n.set(DOKUMA_DETAY_PARAM, id);
+      else n.delete(DOKUMA_DETAY_PARAM);
+      return n;
+    }, { replace: true });
   const set = <K extends keyof IsEmriFilters>(k: K, v: IsEmriFilters[K]) => setF((x) => ({ ...x, [k]: v }));
   const { q, rows, summary } = useIsEmriList(f);
   const scroll = useInfiniteScroll({ hasMore: Boolean(q.hasNextPage), isLoading: q.isFetchingNextPage, onLoadMore: () => void q.fetchNextPage() });
@@ -95,10 +107,11 @@ export function IsEmirleriPage() {
           </ListMessage>
         )}
         {!q.isLoading && !q.isError && rows.length === 0 && <ListMessage>{dirty ? `Filtreye uyan ${IS_EMRI_UST.genel.tekilKucuk} yok.` : `Henüz ${IS_EMRI_UST.genel.tekilKucuk} yok.`}</ListMessage>}
-        {rows.length > 0 && <IsEmriTable rows={rows} onOpen={(r) => navigateActive(rowTarget(r))} />}
+        {rows.length > 0 && <IsEmriTable rows={rows} onOpen={(r) => (r.kind === "WEAVING_ORDER" ? setDokuma(r.id) : navigateActive(rowTarget(r)))} />}
         <ListSentinel ref={scroll.sentinelRef} />
       </ListBody>
       <ListFooter loaded={rows.length} total={summary?.toplam} hasMore={rows.length > 0 ? Boolean(q.hasNextPage) : undefined} isFetchingMore={q.isFetchingNextPage} summary={summary ? <SummaryStrip s={summary} durum={f.durum} /> : undefined} />
+      <WeavingOrderDetailHost id={dokumaId} onClose={() => setDokuma(null)} invalidateKey={IS_EMIRLERI_QUERY_KEY} />
       {kartela && <KartelaDispatchDialog open onOpenChange={setKartela} onCreated={() => navigateActive("/operations/kartela")} />}
     </PageShell>
   );

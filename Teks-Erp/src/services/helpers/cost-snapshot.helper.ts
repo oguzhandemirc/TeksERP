@@ -29,7 +29,10 @@ const rate = z
   .object({ code: z.string(), name: z.string(), basis: z.enum(["RAW_M", "FINISHED_M", "KG"]), kgBase: z.enum(FINISHING_KG_BASES).optional(), price: price.nullable() })
   .strict();
 
-const warp = z.object({ warpSpecId: z.string().nullable(), endsCount: z.number().int(), takeUpPct: sourced, wastePct: sourced, yarn }).strict();
+// Devere D2: çok iplikli çözgü kartında `yarns` (≥ 2 satır) yazılır; tek iplikli fotoğraf anahtarsız bayt-aynı.
+const warp = z
+  .object({ warpSpecId: z.string().nullable(), endsCount: z.number().int(), takeUpPct: sourced, wastePct: sourced, yarn, yarns: z.array(yarn.extend({ endsCount: z.number().int() }).strict()).min(2).optional() })
+  .strict();
 // SY-B1: ek çözgü katmanı — anahtar yalnız doluyken (min 1) yazılır; katmansız fotoğraf bayt-aynı.
 const warpLayer = warp.extend({ role: z.enum(["LENO", "SECONDARY"]), beamMode: z.enum(["SEPARATE_BEAM", "SHARED_BEAM", "CREEL"]) }).strict();
 

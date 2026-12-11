@@ -5,8 +5,12 @@ export const IS_EMIRLERI_PATH = "/is-emirleri";
 export const IS_EMRI_YENI_PATH = "/is-emirleri/yeni";
 
 export const anaIsEmriPath = (id: string): string => `${IS_EMIRLERI_PATH}/${id}`;
+/** Dokuma iş emri ayrı sayfaya gitmez: İş Emirleri listesinde sağ panelde açılır (`?dokuma=<id>`). */
+export const DOKUMA_DETAY_PARAM = "dokuma";
+export const dokumaDetayPath = (id: string): string => `${IS_EMIRLERI_PATH}?${DOKUMA_DETAY_PARAM}=${encodeURIComponent(id)}`;
 
-/** PLAN → yeni Ana iş emri detayı; diğerleri bugünkü sayfalar (dokuma/levent listesi numarayla aranmış açılır). */
+/** Doğrudan detay: PLAN → Ana iş emri sayfası · terbiye → iş emri detayı · dokuma → İş Emirleri sağ paneli.
+ *  Levent ayrı detay yüzeyi olmadığından Leventler listesinde numarayla aranmış açılır. */
 export function rowTarget(row: Pick<IsEmriRow, "kind" | "id" | "number">): string {
   const q = `?search=${encodeURIComponent(row.number)}`;
   switch (row.kind) {
@@ -15,7 +19,7 @@ export function rowTarget(row: Pick<IsEmriRow, "kind" | "id" | "number">): strin
     case "WORK_ORDER":
       return `/operations/work-orders/${row.id}`;
     case "WEAVING_ORDER":
-      return `/operations/weaving-orders${q}`;
+      return dokumaDetayPath(row.id);
     case "WARP_BEAM":
       return `/operations/warp-beams${q}`;
   }
