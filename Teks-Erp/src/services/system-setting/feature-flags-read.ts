@@ -194,8 +194,7 @@ export async function getFeatureFlags(): Promise<ApiResponse<FeatureFlags>> {
       // karo sayfasını açardı — yanıtta sabit `true` kalır; yazma yolu yok.
       reportsV2Enabled: true,
       targetQuantityEnabled: await readTargetQuantityEnabled(cacheClient),
-      targetWidthEnabled: await readTargetWidthEnabled(cacheClient), workOrderChainEnabled: await readWorkOrderChainEnabled(cacheClient),
-      workOrderChainAutoBatchEnabled: await readWorkOrderChainAutoBatchEnabled(cacheClient),
+      targetWidthEnabled: await readTargetWidthEnabled(cacheClient), workOrderChainEnabled: await readWorkOrderChainEnabled(cacheClient), workOrderChainAutoBatchEnabled: await readWorkOrderChainAutoBatchEnabled(cacheClient),
       rawWidthEnabled: await readRawWidthEnabled(cacheClient),
       kk1WeightEntryEnabled: await readKk1WeightEntryEnabled(cacheClient),
       kk1DuplicateGuardEnabled: await readKk1DuplicateGuardEnabled(cacheClient),
