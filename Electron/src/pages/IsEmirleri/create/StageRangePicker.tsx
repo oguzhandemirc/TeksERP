@@ -1,8 +1,9 @@
-// Adım 1 — "Nereden → Nereye": iki sıra düğme (Devere · Dokuma · Terbiye). Zincir ayarı kapalıyken "Nereye" kilitli
-// (= Nereden) ve ayarın menü yolu ipucu olarak görünür; modülü kapalı aşama seçilemez, nedeni düğmenin başlığında.
-import { ArrowRight, Lock } from "lucide-react";
+// Adım 1 — "Hangi iş?": tek satır, oklarla bağlı üç kart (Devere → Dokuma → Terbiye). İki ayrı "Nereden/Nereye"
+// satırı kullanıcıya karışık geldi (2026-12-12). Zincir kapalıyken tek seçim; açıkken yalnız bitişik aralık seçilir.
+// Modülü kapalı aşama seçilemez.
+import { Fragment } from "react";
+import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { InfoPopover } from "@/components/ui/info-popover";
 import { STAGE_LABEL } from "../labels";
 import type { PlanStage } from "../types";
 import { STAGE_ORDER } from "./stages";
@@ -20,8 +21,6 @@ interface Props {
   onChange: (from: PlanStage, to: PlanStage) => void;
   available: StageAvailability;
   chainEnabled: boolean;
-  /** Zincir kapalıyken gösterilen ayar yolu ("Ayarlar → …"). */
-  chainOffPath: string;
 }
 
 const HINT: Record<PlanStage, string> = {
@@ -30,56 +29,66 @@ const HINT: Record<PlanStage, string> = {
   FINISHING: "Terbiye rotası — tambura kadar",
 };
 
-export function StageRangePicker({ from, to, onChange, available, chainEnabled, chainOffPath }: Props) {
-  const fromIdx = STAGE_ORDER.indexOf(from);
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_auto_1fr]" data-testid="stage-range">
-      <StageRow label="Nereden başlıyor" value={from} testId="stage-from"
-        isDisabled={(s) => !available[s]} onPick={(s) => onChange(s, chainEnabled && STAGE_ORDER.indexOf(to) >= STAGE_ORDER.indexOf(s) ? to : s)} />
-      <ArrowRight className="text-muted-foreground hidden h-5 w-5 self-center lg:block" aria-hidden />
-      <div className="space-y-1">
-        <StageRow label="Nereye kadar" value={chainEnabled ? to : from} testId="stage-to"
-          isDisabled={(s) => !chainEnabled || !available[s] || STAGE_ORDER.indexOf(s) < fromIdx || !rangeAvailable(available, from, s)}
-          onPick={(s) => onChange(from, s)} />
-        {!chainEnabled && (
-          <p className="text-muted-foreground flex items-center gap-1 text-xs" data-testid="chain-off-hint">
-            <Lock className="h-3 w-3" aria-hidden /> zincir kapalı — {chainOffPath}
-            <InfoPopover desc={`Birden çok aşamayı (ör. dokumadan tambura) tek seferde vermek için bu ayarı açın. Kapalıyken her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamadır.`} />
-          </p>
-        )}
-      </div>
-    </div>
-  );
+/** Seçimin adı: "Dokuma" ya da "Dokuma → Terbiye". */
+export function rangeLabel(from: PlanStage, to: PlanStage): string {
+  return from === to ? STAGE_LABEL[from] : `${STAGE_LABEL[from]} → ${STAGE_LABEL[to]}`;
 }
 
-/** Aradaki her aşamanın modülü açık olmalı (bitişik zincir). */
-function rangeAvailable(a: StageAvailability, from: PlanStage, to: PlanStage): boolean {
+/** Zincirde tıklanan kartın yeni aralığı; null = değişiklik yok / seçilemez. */
+export function nextRange(from: PlanStage, to: PlanStage, k: PlanStage, available: StageAvailability): [PlanStage, PlanStage] | null {
   const i = STAGE_ORDER.indexOf(from);
   const j = STAGE_ORDER.indexOf(to);
-  return STAGE_ORDER.slice(i, j + 1).every((s) => a[s]);
+  const x = STAGE_ORDER.indexOf(k);
+  if (x < i || x > j) {
+    const a = Math.min(i, x);
+    const b = Math.max(j, x);
+    return STAGE_ORDER.slice(a, b + 1).every((s) => available[s]) ? [STAGE_ORDER[a]!, STAGE_ORDER[b]!] : null;
+  }
+  if (i === j) return null; // en az bir aşama seçili kalır
+  if (x === i) return [STAGE_ORDER[i + 1]!, to];
+  return [from, STAGE_ORDER[x - 1]!]; // sondaki ya da ortadaki kalkar → ondan sonrası da düşer
 }
 
-function StageRow({ label, value, isDisabled, onPick, testId }: { label: string; value: PlanStage; isDisabled: (s: PlanStage) => boolean; onPick: (s: PlanStage) => void; testId: string }) {
+export function StageRangePicker({ from, to, onChange, available, chainEnabled }: Props) {
+  const i = STAGE_ORDER.indexOf(from);
+  const j = STAGE_ORDER.indexOf(to);
+  const n = j - i + 1;
+  const pick = (s: PlanStage) => {
+    if (!chainEnabled) return onChange(s, s);
+    const r = nextRange(from, to, s, available);
+    if (r) onChange(r[0], r[1]);
+  };
   return (
-    <fieldset className="space-y-1.5" data-testid={testId}>
-      <legend className="text-muted-foreground text-xs font-semibold uppercase tracking-wide">{label}</legend>
-      <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
-        {STAGE_ORDER.map((s) => {
-          const on = s === value;
-          const dis = isDisabled(s) && !on;
+    <div className="space-y-2" data-testid="stage-range">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch" role={chainEnabled ? "group" : "radiogroup"} aria-label="Hangi iş?">
+        {STAGE_ORDER.map((s, x) => {
+          const on = x >= i && x <= j;
+          const dis = !on && (chainEnabled ? nextRange(from, to, s, available) === null : !available[s]);
+          const linked = x > 0 && on && x - 1 >= i;
           return (
-            <button key={s} type="button" role="radio" aria-checked={on} disabled={dis} data-testid={`${testId}-${s}`}
-              onClick={() => onPick(s)}
-              className={cn(
-                "rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-card-border bg-card hover:bg-muted/50",
-              )}>
-              <span className="block text-sm font-semibold">{STAGE_LABEL[s]}</span>
-              <span className="text-muted-foreground block text-xs">{HINT[s]}</span>
-            </button>
+            <Fragment key={s}>
+              {x > 0 && (
+                <ArrowRight aria-hidden data-testid={`stage-arrow-${s}`} data-active={linked ? "true" : "false"}
+                  className={cn("hidden h-5 w-5 shrink-0 self-center sm:block", linked ? "text-primary" : "text-muted-foreground/50")} />
+              )}
+              <button type="button" role={chainEnabled ? "checkbox" : "radio"} aria-checked={on} disabled={dis} data-testid={`stage-${s}`}
+                onClick={() => pick(s)}
+                className={cn(
+                  "flex-1 rounded-lg border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                  on ? "border-primary bg-primary-soft text-primary-soft-foreground" : "border-card-border bg-card hover:bg-muted/50",
+                )}>
+                <span className="block text-sm font-semibold">{STAGE_LABEL[s]}</span>
+                <span className="text-muted-foreground block text-xs">{HINT[s]}</span>
+              </button>
+            </Fragment>
           );
         })}
       </div>
-    </fieldset>
+      {chainEnabled && n > 1 && (
+        <p className="text-muted-foreground text-xs" data-testid="stage-range-summary">
+          {rangeLabel(from, to)}: {n} {IS_EMRI_UST.genel.tekilKucuk} tek seferde açılır
+        </p>
+      )}
+    </div>
   );
 }

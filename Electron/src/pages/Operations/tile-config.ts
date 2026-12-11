@@ -201,6 +201,8 @@ export interface OperationsTile {
    * modül kapalıyken kullanıcı ekranın varlığını ve nereden açılacağını görür). Palet yine gizler.
    */
   offHint?: string;
+  /** Menüde ve bölüm sayfasında çizilmez, yalnız komut paletinde kalır (adres ve detay bağlantıları yaşar). */
+  paletteOnly?: boolean;
   /** Bağlama göre ekran adı (D4-A3: dokumasız rejimde "Makine Duruşları"); verilmezse `title`. Saf; palet de okur. */
   titleWhen?: (ctx: OperationsVisibilityContext) => string;
 }

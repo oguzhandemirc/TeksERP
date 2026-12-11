@@ -12,7 +12,7 @@ const ctx = (over: Partial<OperationsVisibilityContext> = {}) =>
   ({ dokumaEnabled: true, tezgahEnabled: true, ...over }) as OperationsVisibilityContext;
 
 const HOME: Record<string, { to: string }[]> = {
-  ...Object.fromEntries(operationGroups.map((g) => [g.route, sectionTiles(g.key)])),
+  ...Object.fromEntries(operationGroups.map((g) => [g.route, sectionTiles(g.key).filter((t) => !t.paletteOnly)])),
   "/cost": costTiles.filter((t) => !SALES_COST_TILE_KEYS.includes(t.key)),
   "/finance": financeTiles,
   "/quality": qualityTiles,
@@ -55,7 +55,12 @@ describe("nav-subgroups — süreç sırası (kullanıcı kararı)", () => {
     expect(labels("/production").slice(2, 3)).toEqual(["Dokuma"]);
     expect(labels("/production").slice(-2)).toEqual(["Kurşun", "Fason"]);
     const devere = layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL)[1]!;
-    expect(devere.items.map((t) => t.to)).toEqual(["/operations/fason-devere", "/operations/devere-donus", "/operations/cozgu-hesabi", "/definitions/beam-bodies", "/operations/warp-beams", "/operations/fasondaki-iplik", "/reports/dokuma/levent-bitis-tahmini", "/reports/dokuma/denye-sapma", "/reports/dokuma/devereci-karnesi"]);
+    expect(devere.items.map((t) => t.to)).toEqual(["/operations/fason-devere", "/operations/devere-donus", "/operations/cozgu-hesabi", "/definitions/beam-bodies", "/operations/fasondaki-iplik", "/reports/dokuma/levent-bitis-tahmini", "/reports/dokuma/denye-sapma", "/reports/dokuma/devereci-karnesi"]);
+  });
+
+  it("ayrı Leventler/Dokuma/Terbiye iş emri listeleri menüde yok (palet kalır, 2026-12-12)", () => {
+    const paths = layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL).flatMap((g) => g.items.map((t) => t.to));
+    for (const p of ["/operations/warp-beams", "/operations/weaving-orders", "/operations/work-orders"]) expect(paths).not.toContain(p);
   });
 
   it("Depo: mal kabul önce, sayım/transfer sonda; Fasondaki İplik İplik grubunda", () => {
