@@ -1,20 +1,18 @@
 // Operasyon Merkezi sütunları — zincir soldan sağa: sipariş → termin → devere → dokuma → terbiye (istasyon, %) →
-// hazır → sevk (BRÜT) → kalan → risk. Yanıtta anahtarı olmayan alanın (izin/modül) sütunu HİÇ çizilmez.
+// hazır → sevk (BRÜT) → kalan. Risk Sipariş'in hemen sağında (detay paneli açıkken de görünür kalsın).
+// Zincir sütunlarının varlığı yanıtın `columns`ından (izin ∧ modül); eski sunucuda satır anahtarından.
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge } from "@/components/ui/badge";
+import { InfoPopover } from "@/components/ui/info-popover";
 import { fmtCalendarDay, fmtFactoryDate } from "@/lib/factory-time";
 import { formatQty } from "@/lib/format";
 import { unitLabel } from "@/lib/item-unit";
 import { TERIM } from "@/lib/terim";
 import { RISK_HINT, RISK_LABEL, RISK_VARIANT, statusLabel } from "./labels";
-import type { OpsRisk, OpsRow, OpsTableRow } from "./types";
+import type { OpsColumns, OpsRisk, OpsRow, OpsTableRow } from "./types";
 
-/** Hangi zincir alanları yanıtta var (anahtar varlığı; değer `null` olabilir). */
-export interface OpsKeyPresence {
-  devere: boolean;
-  dokuma: boolean;
-  terbiye: boolean;
-}
+/** Hangi zincir sütunları çizilir (yanıtın `columns`ı; yoksa satır anahtarlarından). */
+export type OpsKeyPresence = OpsColumns;
 
 /** Uç anahtarı düşürdüyse (izin yok / modül kapalı) bütün satırlarda yoktur; tek satırda varsa sütun çizilir. */
 export function opsKeyPresence(rows: readonly OpsRow[]): OpsKeyPresence {
@@ -23,6 +21,27 @@ export function opsKeyPresence(rows: readonly OpsRow[]): OpsKeyPresence {
 }
 
 const m = (v: number | null | undefined) => (v === null || v === undefined ? "—" : formatQty(v, 1));
+
+/** Metre ile ölçülmeyen (KG/adet) kalem: sunucu sevk/kalanı `null` verir (ölçü kuralı sunucuda, burada kopyalanmaz). */
+export const isMeasuredRow = (r: Pick<OpsRow, "sevkM">): boolean => r.sevkM !== null;
+export const UNMEASURED_HINT = "Bu kalem metreyle ölçülmüyor (kg/adet); hazır, sevk ve kalan metre olarak hesaplanmaz.";
+
+/** Hazır / sevk / kalan: metre kaleminde değer yoksa 0; ölçü dışı kalemde "—". */
+export function meterText(r: Pick<OpsRow, "sevkM">, v: number | null): string {
+  return isMeasuredRow(r) ? m(v ?? 0) : "—";
+}
+
+function MeterCell({ r, v, strong }: { r: OpsRow; v: number | null; strong?: boolean }) {
+  if (!isMeasuredRow(r)) {
+    return (
+      <span className="inline-flex items-center gap-1 text-muted-foreground">
+        —
+        <InfoPopover desc={UNMEASURED_HINT} label="Neden boş?" />
+      </span>
+    );
+  }
+  return <span className={strong ? "font-semibold tabular-nums" : "tabular-nums"}>{meterText(r, v)}</span>;
+}
 const right = (label: string) => ({ label, align: "right" as const });
 
 export function RiskChip({ risk }: { risk: OpsRisk }) {
@@ -43,7 +62,8 @@ export function dokumaText(r: OpsRow): string {
   const d = r.dokuma;
   if (!d) return "—";
   const planned = d.plannedM !== null ? ` / ${m(d.plannedM)}` : "";
-  return `${m(d.producedM)}${planned} m`;
+  // Henüz dokunan yoksa "0 / 510,2 m" (tire "bilinmiyor" diye okunuyordu).
+  return `${m(d.producedM ?? 0)}${planned} m`;
 }
 
 export function terbiyeText(r: OpsRow): string {
@@ -60,9 +80,20 @@ const HEAD: ColumnDef<OpsTableRow>[] = [
     meta: { label: "Sipariş", exportValue: (r: OpsTableRow) => r.order.no },
     cell: ({ row: { original: r } }) => (
       <div className="min-w-0">
-        <div className="font-mono text-xs">{r.order.no}</div>
+        <div className="text-sm font-medium">{r.order.no}</div>
         <div className="truncate text-xs text-muted-foreground">{r.customer.name}</div>
       </div>
+    ),
+  },
+  {
+    id: "risk",
+    header: "Risk",
+    meta: { label: "Risk", description: "Gecikti: termin geçti · Riskli: termin yaklaştı ya da plan bitişi terminden sonra · Zamanında · Bekliyor: iş açılmadı.", exportValue: (r: OpsTableRow) => RISK_LABEL[r.risk] },
+    cell: ({ row: { original: r } }) => (
+      <span className="inline-flex flex-col items-start gap-0.5">
+        <RiskChip risk={r.risk} />
+        {r.planBitis && <span className="text-[11px] text-muted-foreground">Plan bitiş {fmtFactoryDate(r.planBitis)}</span>}
+      </span>
     ),
   },
   {
@@ -120,31 +151,20 @@ const TAIL: ColumnDef<OpsTableRow>[] = [
   {
     id: "hazir",
     header: "Hazır",
-    meta: { ...right("Hazır"), summable: true, description: "Kaleme bağlı üretimin sevke hazır metresi. Serbest depo metresi kalemler arasında paylaşıldığı için yalnız detay panelinde görünür.", exportValue: (r: OpsTableRow) => r.hazirM },
-    cell: ({ row }) => <span className="tabular-nums">{m(row.original.hazirM)}</span>,
+    meta: { ...right("Hazır"), summable: true, description: "Kaleme bağlı üretimin sevke hazır metresi. Serbest depo metresi kalemler arasında paylaşıldığı için yalnız detay panelinde görünür.", exportValue: (r: OpsTableRow) => (isMeasuredRow(r) ? r.hazirM ?? 0 : null) },
+    cell: ({ row }) => <MeterCell r={row.original} v={row.original.hazirM} />,
   },
   {
     id: "sevk",
     header: "Sevk",
     meta: { ...right("Sevk"), summable: true, description: "Sevk edilen BRÜT metre; iade ayrı belgedir, bu sayıyı düşürmez.", exportValue: (r: OpsTableRow) => r.sevkM },
-    cell: ({ row }) => <span className="tabular-nums">{m(row.original.sevkM)}</span>,
+    cell: ({ row }) => <MeterCell r={row.original} v={row.original.sevkM} />,
   },
   {
     id: "kalan",
     header: "Kalan",
     meta: { ...right("Kalan"), summable: true, description: "Sipariş miktarından sevk edilen düşülünce kalan metre (ör. 1000 − 400 = 600).", exportValue: (r: OpsTableRow) => r.kalanM },
-    cell: ({ row }) => <span className="font-semibold tabular-nums">{m(row.original.kalanM)}</span>,
-  },
-  {
-    id: "risk",
-    header: "Risk",
-    meta: { label: "Risk", description: "Gecikti: termin geçti · Riskli: termin yaklaştı ya da plan bitişi terminden sonra · Zamanında · Bekliyor: iş açılmadı.", exportValue: (r: OpsTableRow) => RISK_LABEL[r.risk] },
-    cell: ({ row: { original: r } }) => (
-      <span className="inline-flex flex-col items-start gap-0.5">
-        <RiskChip risk={r.risk} />
-        {r.planBitis && <span className="text-[11px] text-muted-foreground">Plan bitiş {fmtFactoryDate(r.planBitis)}</span>}
-      </span>
-    ),
+    cell: ({ row }) => <MeterCell r={row.original} v={row.original.kalanM} strong />,
   },
 ];
 

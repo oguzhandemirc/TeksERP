@@ -78,7 +78,16 @@ export interface OpsSummary {
   kalanM: number;
 }
 
+/** Zincir sütunlarının görünürlüğü (izin ∧ modül) — yanıtın kendisinden; boş sonuçta da geçerli. */
+export interface OpsColumns {
+  devere: boolean;
+  dokuma: boolean;
+  terbiye: boolean;
+}
+
 export interface OpsListResponse {
+  /** Eski sunucu göndermez → istemci satır anahtarlarından türetir. */
+  columns?: OpsColumns;
   items: OpsRow[];
   nextCursor: string | null;
   summary: OpsSummary;

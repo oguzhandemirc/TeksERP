@@ -3,7 +3,8 @@ import { IS_EMRI_UST, TERIM } from "@/lib/terim";
 import { workOrderStatusLabels } from "@/types/enums";
 import { WARP_BEAM_STATUS_META } from "@/pages/Operations/WarpBeams/types";
 import { WEAVING_STATUS_META } from "@/pages/Operations/WeavingOrders/types";
-import type { DerivedStatus, PlanStage, RowKind, StatusGroup } from "./types";
+import { formatQty } from "@/lib/format";
+import type { DerivedStatus, IsEmriRow, PlanStage, RowKind, StatusGroup } from "./types";
 
 type BadgeTone = "info" | "warning" | "success" | "muted";
 
@@ -51,3 +52,10 @@ export const STAGE_LABEL: Record<PlanStage, string> = {
   WEAVING: "Dokuma",
   FINISHING: "Terbiye",
 };
+
+/** Miktar: Operasyon Merkezi ile aynı biçim (`formatQty(v, 1)` → "510,2 m"); ana iş emrinde "2 levent · 510,2 m". */
+export function rowQuantityText(r: Pick<IsEmriRow, "quantityM" | "beamCount" | "quantityLabel">): string {
+  if (r.quantityM === undefined && r.beamCount === undefined) return r.quantityLabel ?? "—";
+  const parts = [r.beamCount ? `${r.beamCount} levent` : null, r.quantityM != null ? `${formatQty(r.quantityM, 1)} m` : null].filter(Boolean);
+  return parts.length > 0 ? parts.join(" · ") : "—";
+}

@@ -2,7 +2,7 @@
 // sırasıdır; risk çipi adı + rengi eşlemesi.
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { buildOpsColumns, devereText, dokumaText, opsKeyPresence, RiskChip, terbiyeText } from "../columns";
+import { buildOpsColumns, devereText, dokumaText, isMeasuredRow, meterText, opsKeyPresence, RiskChip, terbiyeText } from "../columns";
 import { RISK_LABEL, RISK_VARIANT } from "../labels";
 import { OPS_RISKS } from "../types";
 import { CHAIN, opsRow } from "./fixtures";
@@ -17,9 +17,9 @@ describe("anahtar varlığı → sütun", () => {
     expect(opsKeyPresence([])).toEqual({ devere: false, dokuma: false, terbiye: false });
   });
 
-  it("⭐ sütunlar zincir sırasıyla; kapalı alanın sütunu düşer", () => {
-    expect(ids({ devere: true, dokuma: true, terbiye: true })).toEqual(["order", "item", "quantity", "deadline", "devere", "dokuma", "terbiye", "hazir", "sevk", "kalan", "risk"]);
-    expect(ids({ devere: false, dokuma: false, terbiye: false })).toEqual(["order", "item", "quantity", "deadline", "hazir", "sevk", "kalan", "risk"]);
+  it("⭐ sütunlar zincir sırasıyla (risk Sipariş'in hemen sağında); kapalı alanın sütunu düşer", () => {
+    expect(ids({ devere: true, dokuma: true, terbiye: true })).toEqual(["order", "risk", "item", "quantity", "deadline", "devere", "dokuma", "terbiye", "hazir", "sevk", "kalan"]);
+    expect(ids({ devere: false, dokuma: false, terbiye: false })).toEqual(["order", "risk", "item", "quantity", "deadline", "hazir", "sevk", "kalan"]);
     expect(ids({ devere: false, dokuma: true, terbiye: false })).not.toContain("devere");
   });
 });
@@ -31,6 +31,14 @@ describe("hücre metinleri", () => {
     expect(dokumaText(r)).toBe("350 / 1000 m");
     expect(terbiyeText(r)).toBe("Ram · %60");
     expect(devereText(opsRow({ devere: null }))).toBe("—");
+  });
+
+  it("dokunan yoksa 0; hazır/sevk/kalan metre kaleminde değer yoksa 0, ölçü dışı kalemde tire", () => {
+    const r = opsRow({ ...CHAIN });
+    expect(dokumaText({ ...r, dokuma: { ...r.dokuma!, producedM: null, plannedM: 510.204 } })).toBe("0 / 510,2 m");
+    expect(meterText(opsRow({ sevkM: 0, hazirM: null }), null)).toBe("0");
+    expect(meterText(opsRow({ sevkM: null, hazirM: null }), null)).toBe("—");
+    expect(isMeasuredRow(opsRow({ sevkM: 12 }))).toBe(true);
   });
 });
 

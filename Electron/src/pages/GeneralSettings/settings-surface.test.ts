@@ -91,6 +91,7 @@ describe("§1 üç yüzeyin dağılımı", () => {
       "dokuma",
       "finance",
       "gelen-belge",
+      "is-emri",
       "kartela",
       "maliyet",
       "orders",

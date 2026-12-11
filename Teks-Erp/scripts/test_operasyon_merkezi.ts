@@ -6,13 +6,14 @@
 //   §3 risk ↔ üretim rengi: RED⇔GECIKTI · WHITE⇔BEKLIYOR · GREEN→ZAMANINDA · YELLOW→ZAMANINDA|RISKLI
 //   §4 ⭐ sorgu sayısı 10 ve 60 satırda AYNI (satır başına sorgu yok)
 //   §5 ⭐ izinsiz → devere/dokuma/terbiye anahtarı YOK; devere modülü kapalı → yalnız `devere` anahtarı yok; detay da aynı
+//      + yanıt `columns` (izin ∧ modül) boş sonuçta da sütun varlığını söyler
 //   §6 iptal kalem listede yok; yalnız iptal/devredilmiş iş emrine bağlı kalemde terbiye null
 //   §7 tanınmayan parametre 400 (Zod strict) · tanınmayan risk değeri 400 · bozuk imleç 400 · izinsiz istasyon süzgeci 403
 //   §8 ⭐ ana iş emri (AE) zinciri: dokuma + terbiye AYNI satırda, planNumber AE; detayda ana iş emri + belgeler
 //   §9 istasyon süzgeci yalnız o istasyonda canlı topu olan kalemi getirir
 // NEGATİF SONDALAR (ölçüldü 2026-12-11, geri alındı): özet süzülmemiş satırlardan kurulunca §1c ❌ ·
 //   sevkM iadeyi düşünce (−10) §2a ❌ · MT dışı süzgeci kalkınca §2b ❌ · `loadSections`te iş emri başına
-//   `workOrder.findUnique` → §4b ❌.
+//   `workOrder.findUnique` → §4b ❌ · `columns` hep true yapılınca §5d + §5e ❌.
 // ⚠️ DB'ye YAZAR → `hedefDbEngeli()` ilk adım; bayraklar fotoğrafına döner. Fikstür `TEST-OM-<ts>`.
 // Çalıştır: npx tsx scripts/test_operasyon_merkezi.ts
 // =============================================================================
@@ -210,8 +211,15 @@ async function main(): Promise<void> {
   check("§5a ⭐ izinsiz: devere/dokuma/terbiye anahtarı YOK", !("devere" in noPerm) && !("dokuma" in noPerm) && !("terbiye" in noPerm), Object.keys(noPerm).join(","));
   const detNo = (await getOperationsCenterLine(l7!, NONE)).data;
   check("§5b detay izinsiz: belgeler boş nesne (anahtar yok)", Object.keys(detNo.belgeler).length === 0 && !("devere" in detNo.line), Object.keys(detNo.belgeler).join(","));
+  const emptyFull = (await listOperationsCenter({ customerId: custAE, q: `${T}-YOK` }, FULL)).data;
+  const emptyNone = (await listOperationsCenter({ customerId: custAE, q: `${T}-YOK` }, NONE)).data;
+  check("§5d ⭐ sütun varlığı yanıttan: boş sonuçta da columns tam; izinsizde hepsi false", emptyFull.items.length === 0
+    && emptyFull.columns.devere && emptyFull.columns.dokuma && emptyFull.columns.terbiye
+    && !emptyNone.columns.devere && !emptyNone.columns.dokuma && !emptyNone.columns.terbiye, JSON.stringify({ f: emptyFull.columns, n: emptyNone.columns }));
   await setSetting(SETTING_KEYS.DEVERE_ENABLED, false);
-  const devOff = (await listOperationsCenter({ customerId: custAE }, FULL)).data.items[0]!;
+  const devOffList = (await listOperationsCenter({ customerId: custAE }, FULL)).data;
+  check("§5e devere kapalı: columns.devere false, dokuma/terbiye true", !devOffList.columns.devere && devOffList.columns.dokuma && devOffList.columns.terbiye, JSON.stringify(devOffList.columns));
+  const devOff = devOffList.items[0]!;
   const detOff = (await getOperationsCenterLine(l7!, FULL)).data;
   check("§5c ⭐ devere kapalı: yalnız `devere` düşer, dokuma/terbiye durur", !("devere" in devOff) && devOff.dokuma != null && devOff.terbiye != null && !("leventler" in detOff.belgeler) && Array.isArray(detOff.belgeler.dokuma));
   await setSetting(SETTING_KEYS.DEVERE_ENABLED, true);

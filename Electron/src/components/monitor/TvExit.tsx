@@ -69,17 +69,20 @@ interface Props {
   label: string;
   /** Ayrı pencerede: pencere TV ekranına sürüklendikten sonra tam ekrana geçirir. */
   onToggleFullscreen?: () => void;
+  /** Tek satır: ipucu düğmenin SOLUNDA durur (alttaki içeriği örtmesin; çağıran başlık satırına yer ayırır). */
+  inline?: boolean;
 }
 
 const PILL =
   "inline-flex items-center gap-2 rounded-full border bg-popover px-4 py-2 font-semibold text-popover-foreground shadow-lg outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-export function TvExitControl({ onExit, label, onToggleFullscreen, sound }: Props) {
+export function TvExitControl({ onExit, label, onToggleFullscreen, sound, inline = false }: Props) {
   const { visible, intro, show } = useTvExit(onExit);
   return (
     <div
       className={cn(
-        "absolute right-4 top-4 z-[65] flex flex-col items-end gap-1.5 text-base transition-opacity duration-300",
+        "absolute right-4 z-[65] flex gap-1.5 text-base transition-opacity duration-300",
+        inline ? "top-2 flex-row-reverse items-center" : "top-4 flex-col items-end",
         visible ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       data-testid="tv-exit"

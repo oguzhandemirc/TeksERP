@@ -7,7 +7,7 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Controller, type UseFormReturn } from "react-hook-form";
-import { Package, Palette, Handshake, Ruler } from "lucide-react";
+import { Factory, Package, Palette, Handshake, Ruler } from "lucide-react";
 import { FormField } from "@/components/forms/FormField";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -133,7 +133,9 @@ export function PartyFields({ form }: { form: Form }) {
           name="executionKind"
           render={({ field }) => (
             <Select value={field.value} onValueChange={(v) => field.onChange(v)}>
-              <SelectTrigger>
+              {/* Yanındaki modal seçicilerle aynı yüz: solda ikon, değer sola yaslı. */}
+              <SelectTrigger className="justify-start gap-2 [&>span]:flex-1 [&>span]:text-left">
+                <Factory className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

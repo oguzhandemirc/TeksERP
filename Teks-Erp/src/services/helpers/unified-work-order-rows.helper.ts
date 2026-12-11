@@ -17,10 +17,16 @@ export interface UnifiedRow {
   id: string;
   number: string;
   title: string;
+  /** Türsüz konu (kumaş / çözgü kartı / ana iş emrinde aşama zinciri) — listede "Tür" sütunu türü zaten söyler. */
+  subject: string;
   status: string;
   statusGroup: StatusGroup;
   customerName: string | null;
   quantityLabel: string | null;
+  /** Ham metre (istemci tek biçimleyiciyle yazar); ana iş emrinde ilk levent dışı aşamanınki. */
+  quantityM: number | null;
+  /** Yalnız ana iş emri: levent adedi (yoksa null). */
+  beamCount: number | null;
   plannedEndDate: string | null;
   createdAt: string;
   planId: string | null;
@@ -38,6 +44,8 @@ export const BEAM_ROW_SELECT = {
 export const WEAVING_ROW_SELECT = {
   id: true, weavingOrderNumber: true, status: true, plannedM: true, plannedEndDate: true, createdAt: true, planId: true, plan: PLAN_REF,
   executionKind: true, item: { select: { name: true } },
+  // Müşteri + termin sipariş kalemi bağından (dokumanın kendi müşterisi yok).
+  orderLineLinks: { select: { orderLine: { select: { order: { select: { id: true, deadline: true, customer: { select: { name: true } } } } } } } },
 } satisfies Prisma.WeavingOrderSelect;
 
 export const WORK_ROW_SELECT = {
@@ -59,28 +67,43 @@ export type PlanRowData = Prisma.ProductionPlanGetPayload<{ select: typeof PLAN_
 
 const meters = (v: Prisma.Decimal | null): string | null => (v === null ? null : `${qtyText(v)} m`);
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
+const num = (v: Prisma.Decimal | null): number | null => (v === null ? null : Number(v));
+
+/** Bağlı siparişler: termini en erken olanın müşterisi (+N öteki sipariş) ve termini. */
+export function weavingOrderRef(w: Pick<WeavingRowData, "orderLineLinks">): { customerName: string | null; deadline: Date | null } {
+  const orders = new Map<string, { deadline: Date | null; name: string }>();
+  for (const l of w.orderLineLinks) orders.set(l.orderLine.order.id, { deadline: l.orderLine.order.deadline, name: l.orderLine.order.customer.name });
+  if (orders.size === 0) return { customerName: null, deadline: null };
+  const sorted = [...orders.values()].sort((a, b) => (a.deadline?.getTime() ?? Infinity) - (b.deadline?.getTime() ?? Infinity));
+  const first = sorted[0]!;
+  return { customerName: orders.size > 1 ? `${first.name} +${orders.size - 1}` : first.name, deadline: first.deadline };
+}
 
 export function beamRow(b: BeamRowData): UnifiedRow {
   return {
-    kind: "WARP_BEAM", id: b.id, number: b.beamNo, title: `Levent · ${b.warpSpec.code} ${b.warpSpec.name}`, status: b.status,
-    statusGroup: warpBeamStatusGroup(b.status), customerName: null, quantityLabel: meters(b.plannedLengthM), plannedEndDate: null,
+    kind: "WARP_BEAM", id: b.id, number: b.beamNo, title: `Levent · ${b.warpSpec.code} ${b.warpSpec.name}`, subject: `${b.warpSpec.code} ${b.warpSpec.name}`, status: b.status,
+    statusGroup: warpBeamStatusGroup(b.status), customerName: null, quantityLabel: meters(b.plannedLengthM), quantityM: num(b.plannedLengthM), beamCount: null, plannedEndDate: null,
     createdAt: b.createdAt.toISOString(), planId: b.planId, planNumber: b.plan?.planNumber ?? null,
   };
 }
 
 export function weavingRow(w: WeavingRowData): UnifiedRow {
+  const subject = `${w.item.name}${w.executionKind === "SUBCONTRACTED" ? " (fason)" : ""}`;
+  const ref = weavingOrderRef(w);
   return {
-    kind: "WEAVING_ORDER", id: w.id, number: w.weavingOrderNumber, title: `Dokuma · ${w.item.name}${w.executionKind === "SUBCONTRACTED" ? " (fason)" : ""}`,
-    status: w.status, statusGroup: weavingOrderStatusGroup(w.status), customerName: null, quantityLabel: meters(w.plannedM),
-    plannedEndDate: iso(w.plannedEndDate), createdAt: w.createdAt.toISOString(), planId: w.planId, planNumber: w.plan?.planNumber ?? null,
+    kind: "WEAVING_ORDER", id: w.id, number: w.weavingOrderNumber, title: `Dokuma · ${subject}`, subject,
+    status: w.status, statusGroup: weavingOrderStatusGroup(w.status), customerName: ref.customerName, quantityLabel: meters(w.plannedM),
+    quantityM: num(w.plannedM), beamCount: null,
+    // Termin = siparişin termini (müşteriye söz); sipariş bağı yoksa planlanan bitiş.
+    plannedEndDate: iso(ref.deadline ?? w.plannedEndDate), createdAt: w.createdAt.toISOString(), planId: w.planId, planNumber: w.plan?.planNumber ?? null,
   };
 }
 
 export function workRow(o: WorkRowData): UnifiedRow {
   const item = o.targetItem?.name ?? "—";
   return {
-    kind: "WORK_ORDER", id: o.id, number: o.workOrderNumber, title: `Terbiye · ${item}${o.targetColor ? ` / ${o.targetColor.name}` : ""}`,
-    status: o.status, statusGroup: workOrderStatusGroup(o.status), customerName: o.customer?.name ?? null, quantityLabel: meters(o.targetQuantity),
+    kind: "WORK_ORDER", id: o.id, number: o.workOrderNumber, title: `Terbiye · ${item}${o.targetColor ? ` / ${o.targetColor.name}` : ""}`, subject: `${item}${o.targetColor ? ` / ${o.targetColor.name}` : ""}`,
+    status: o.status, statusGroup: workOrderStatusGroup(o.status), customerName: o.customer?.name ?? null, quantityLabel: meters(o.targetQuantity), quantityM: num(o.targetQuantity), beamCount: null,
     plannedEndDate: iso(o.plannedEndDate), createdAt: o.createdAt.toISOString(), planId: o.planId, planNumber: o.plan?.planNumber ?? null,
   };
 }
@@ -96,11 +119,14 @@ export function planRow(p: PlanRowData): UnifiedRow {
   const stageNames = [p.warpBeams.length > 0 && "Devere", p.weavingOrders.length > 0 && "Dokuma", p.workOrders.length > 0 && "Terbiye"].filter(Boolean);
   const item = p.weavingOrders[0]?.item.name ?? p.workOrders[0]?.targetItem?.name ?? null;
   const ends = children.map((c) => c.plannedEndDate).filter((d): d is string => d !== null).sort();
-  const parts = [p.warpBeams.length > 0 ? `${p.warpBeams.length} levent` : null, children.find((c) => c.kind !== "WARP_BEAM")?.quantityLabel ?? null].filter(Boolean);
+  const main = children.find((c) => c.kind !== "WARP_BEAM");
+  const parts = [p.warpBeams.length > 0 ? `${p.warpBeams.length} levent` : null, main?.quantityLabel ?? null].filter(Boolean);
+  const title = `${stageNames.join(" → ") || IS_EMRI_UST.ana.cumleBasi.yalin}${item ? ` · ${item}` : ""}`;
   return {
-    kind: "PLAN", id: p.id, number: p.planNumber, title: `${stageNames.join(" → ") || IS_EMRI_UST.ana.cumleBasi.yalin}${item ? ` · ${item}` : ""}`,
-    status: derived, statusGroup: planStatusGroup(derived), customerName: p.workOrders.find((o) => o.customer)?.customer?.name ?? null,
-    quantityLabel: parts.length > 0 ? parts.join(" · ") : null, plannedEndDate: ends.length > 0 ? ends[ends.length - 1] : null,
+    kind: "PLAN", id: p.id, number: p.planNumber, title, subject: title,
+    status: derived, statusGroup: planStatusGroup(derived),
+    customerName: p.workOrders.find((o) => o.customer)?.customer?.name ?? children.find((c) => c.customerName)?.customerName ?? null,
+    quantityLabel: parts.length > 0 ? parts.join(" · ") : null, quantityM: main?.quantityM ?? null, beamCount: p.warpBeams.length > 0 ? p.warpBeams.length : null, plannedEndDate: ends.length > 0 ? ends[ends.length - 1] : null,
     createdAt: p.createdAt.toISOString(), planId: p.id, planNumber: p.planNumber, children,
   };
 }

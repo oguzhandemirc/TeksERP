@@ -14,10 +14,12 @@ export interface DefFilterRowProps {
   trailing?: ReactNode;
   /** Standart "Sütunlar" + "Dışa aktar" (FilterRow `tools`). */
   tools?: ListTools;
+  /** Telefon genişliğinde arama tam satır, kutular sarar (opt-in). */
+  wrapNarrow?: boolean;
 }
 
 /** Yalnız FilterBar tanımlarından kurulan sayfalar için TEK SATIR: `[Ara][birincil…][+ Filtre] … [Temizle][trailing]`. */
-export function DefFilterRow({ filters, primaryKeys, search, onSearchChange, placeholder, searchHint, trailing, tools }: DefFilterRowProps) {
+export function DefFilterRow({ filters, primaryKeys, search, onSearchChange, placeholder, searchHint, trailing, tools, wrapNarrow }: DefFilterRowProps) {
   const split = useMemo(() => splitDefFilters(filters, primaryKeys), [filters, primaryKeys]);
-  return <FilterRow search={search} onSearchChange={onSearchChange} placeholder={placeholder} searchHint={searchHint} tools={tools} primary={split.primary} more={split.more} trailing={trailing} />;
+  return <FilterRow search={search} onSearchChange={onSearchChange} placeholder={placeholder} searchHint={searchHint} tools={tools} primary={split.primary} more={split.more} trailing={trailing} wrapNarrow={wrapNarrow} />;
 }

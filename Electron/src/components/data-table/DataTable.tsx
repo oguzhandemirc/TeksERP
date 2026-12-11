@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { VisibleCenter } from "./VisibleCenter";
 import { cn } from "@/lib/utils";
 import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
 import { DataTablePagination } from "./DataTablePagination";
@@ -245,6 +246,7 @@ export function DataTable<T>({
       <div
         ref={setScrollEl}
         className="flex-1 overflow-auto focus-visible:outline-none"
+        data-dt-scroll=""
         onMouseOver={handleClipHover}
         tabIndex={onNavKey ? -1 : undefined}
         onKeyDown={onNavKey}
@@ -374,7 +376,9 @@ export function DataTable<T>({
                   ? (
                       <TableRow className="hover:bg-transparent">
                         <TableCell colSpan={colCount} className="h-48">
-                          <EmptyState icon={Inbox} title={emptyText} description={emptyDescription} action={emptyAction} />
+                          <VisibleCenter>
+                            <EmptyState icon={Inbox} title={emptyText} description={emptyDescription} action={emptyAction} />
+                          </VisibleCenter>
                         </TableCell>
                       </TableRow>
                     )

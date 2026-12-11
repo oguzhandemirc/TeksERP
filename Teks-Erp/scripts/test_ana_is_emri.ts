@@ -10,7 +10,9 @@
 //   §7 derivedStatus: PLANNED → (dokuma başladı) IN_PROGRESS
 //   §8 ⭐ birleşik liste: TUMU'de plan alt belgesi ayrı satır değil (children'da); özet = items grup sayıları
 //      (her durum süzgecinde); cursor sayfaları tam listeyle birebir, tekrar yok
+//   §8g/h dokuma satırı müşteri + termin sipariş bağından (en erken termin, "+N"); ana iş emri müşterisi oradan düşer
 //      Negatif sonda: `planGroupWhere` IN_PROGRESS dalında `hasChildIn(started)` → `noChildIn(started)` yapılınca §8b kırmızı.
+//      Negatif sonda (2026-12-11): `weavingRow` customerName null yapılınca §8g + §8h kırmızı.
 // Çalıştır: npx tsx scripts/test_ana_is_emri.ts (yalnız test DB)
 // =============================================================================
 import { randomUUID } from "node:crypto";
@@ -35,7 +37,7 @@ const TAG = `TEST-AIE-${Date.now().toString(36).toUpperCase()}`;
 const FULL: PlanAccess = { writeWarpBeam: true, writeWeaving: true, writeWorkOrder: true };
 const KEYS = [SETTING_KEYS.WORK_ORDER_CHAIN_ENABLED, SETTING_KEYS.DEVERE_ENABLED, SETTING_KEYS.DOKUMA_ENABLED, SETTING_KEYS.PRODUCTION_ENABLED];
 const saved = new Map<string, unknown>();
-const made = { items: [] as string[], specs: [] as string[], station: "", route: "", plans: [] as string[] };
+const made = { items: [] as string[], specs: [] as string[], station: "", route: "", plans: [] as string[], orders: [] as string[], customers: [] as string[] };
 
 async function setSetting(key: string, value: unknown): Promise<void> {
   await prisma.systemSetting.upsert({ where: { key }, create: { key, value: value as never }, update: { value: value as never } });
@@ -152,6 +154,24 @@ async function main(): Promise<void> {
   const dokuma = (await list({ tur: "DOKUMA" })).data.items;
   check("§8e DOKUMA sekmesi plana ait dokuma işlerini düz listeler (planNumber dolu)", dokuma.length === 2 && dokuma.every((r) => r.kind === "WEAVING_ORDER" && r.planNumber !== null));
   check("§8f geçersiz cursor 400 INVALID_CURSOR", (await codeOf(list({ cursor: "bozuk" }))) === "INVALID_CURSOR");
+
+  // §8g dokuma satırının müşterisi + termini sipariş kalemi bağından; iki siparişte en erken termin + "+1"
+  const early = new Date("2031-03-05T09:00:00.000Z");
+  const late = new Date("2031-04-05T09:00:00.000Z");
+  const cust = (await prisma.customer.create({ data: { code: `${TAG}-C`.slice(0, 32), name: `${TAG} Müşteri`, isCustomerRole: true }, select: { id: true } })).id;
+  made.customers.push(cust);
+  const lineIds: string[] = [];
+  for (const [i, deadline] of [[1, late], [2, early]] as const) {
+    const o = await prisma.order.create({ data: { orderNumber: `${TAG}-O${i}`, customerId: cust, deadline, status: "APPROVED", lines: { create: [{ itemId: fx.fabric, quantity: 100, unit: "MT" }] } }, select: { id: true, lines: { select: { id: true } } } });
+    made.orders.push(o.id);
+    lineIds.push(o.lines[0]!.id);
+  }
+  await prisma.weavingOrderToOrderLine.createMany({ data: lineIds.map((orderLineId) => ({ weavingOrderId: v.weavingOrder!.id, orderLineId })) });
+  const linked = (await list({ tur: "DOKUMA" })).data.items.find((r) => r.id === v.weavingOrder!.id);
+  check("§8g ⭐ dokuma satırı: müşteri sipariş bağından (+1), termin en erken sipariş termini, konu türsüz", linked?.customerName === `${TAG} Müşteri +1`
+    && linked.plannedEndDate === early.toISOString() && linked.subject === `${TAG} tül` && linked.quantityM === 1200, JSON.stringify({ c: linked?.customerName, d: linked?.plannedEndDate, s: linked?.subject, q: linked?.quantityM }));
+  const vPlan = (await list({})).data.items.find((r) => r.id === v.plan.id);
+  check("§8h ana iş emri müşterisi dokuma bağından düşer; levent adedi ayrı alan", vPlan?.customerName === `${TAG} Müşteri +1` && vPlan.beamCount === 2, JSON.stringify({ c: vPlan?.customerName, b: vPlan?.beamCount }));
 }
 
 async function cleanup(): Promise<void> {
@@ -167,7 +187,10 @@ async function cleanup(): Promise<void> {
   await t(() => prisma.travelerCard.deleteMany({ where: { workOrderId: { in: woIds } } }));
   await t(() => prisma.workOrderStep.deleteMany({ where: { workOrderId: { in: woIds } } }));
   await t(() => prisma.workOrder.deleteMany({ where: { id: { in: woIds } } }));
+  await t(() => prisma.weavingOrderToOrderLine.deleteMany({ where: { weavingOrderId: { in: wIds } } }));
   await t(() => prisma.weavingOrder.deleteMany({ where: { id: { in: wIds } } }));
+  await t(() => prisma.order.deleteMany({ where: { id: { in: made.orders } } }));
+  await t(() => prisma.customer.deleteMany({ where: { id: { in: made.customers } } }));
   await t(() => prisma.productionPlan.deleteMany({ where: { id: { in: made.plans } } }));
   await t(() => prisma.route.deleteMany({ where: { id: made.route } }));
   await t(() => prisma.station.deleteMany({ where: { id: made.station } }));

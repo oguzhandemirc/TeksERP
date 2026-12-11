@@ -9,7 +9,7 @@ import { Plus, RotateCcw, SwatchBook } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageTabs } from "@/components/layout/PageTabs";
-import { BandStats, ListBody, ListFooter, ListMessage, ListSentinel, ListToolbar } from "@/components/layout/ListPage";
+import { BandStats, type BandStatItem, ListBody, ListFooter, ListMessage, ListSentinel, ListToolbar } from "@/components/layout/ListPage";
 import { ListSearchBox } from "@/components/data-table/ListSearchBox";
 import { DayRangeChip, SelectChip } from "@/components/data-table/filter-row/SelectChip";
 import { Button } from "@/components/ui/button";
@@ -98,25 +98,28 @@ export function IsEmirleriPage() {
         {rows.length > 0 && <IsEmriTable rows={rows} onOpen={(r) => navigateActive(rowTarget(r))} />}
         <ListSentinel ref={scroll.sentinelRef} />
       </ListBody>
-      <ListFooter loaded={rows.length} total={summary?.toplam} hasMore={rows.length > 0 ? Boolean(q.hasNextPage) : undefined} isFetchingMore={q.isFetchingNextPage} summary={summary ? <SummaryStrip s={summary} /> : undefined} />
+      <ListFooter loaded={rows.length} total={summary?.toplam} hasMore={rows.length > 0 ? Boolean(q.hasNextPage) : undefined} isFetchingMore={q.isFetchingNextPage} summary={summary ? <SummaryStrip s={summary} durum={f.durum} /> : undefined} />
       {kartela && <KartelaDispatchDialog open onOpenChange={setKartela} onCreated={() => navigateActive("/operations/kartela")} />}
     </PageShell>
   );
 }
 
-function SummaryStrip({ s }: { s: IsEmriSummary }) {
+/** Özet şeridi yalnız süzgece uyan grupları sayar (Açık olanlarda Bitti/İptal hep 0 — gösterilmez). */
+export function summaryItems(s: IsEmriSummary, durum: IsEmriStatusFilter): BandStatItem[] {
+  const open = durum !== "KAPALI";
+  const closed = durum !== "ACIK";
+  return [
+    { key: "toplam", label: "Toplam", value: s.toplam },
+    ...(open ? [{ key: "planlandi", label: "Planlandı", value: s.planlandi }, { key: "uretimde", label: "Üretimde", value: s.uretimde }] : []),
+    ...(closed ? [{ key: "bitti", label: "Bitti", value: s.bitti, tone: "success" as const }, { key: "iptal", label: "İptal", value: s.iptal }] : []),
+  ];
+}
+
+function SummaryStrip({ s, durum }: { s: IsEmriSummary; durum: IsEmriStatusFilter }) {
   return (
     <div data-testid="is-emri-summary">
-      <BandStats
-        label={`${IS_EMRI_UST.genel.cumleBasi.yalin} özeti`}
-        items={[
-          { key: "toplam", label: "Toplam", value: s.toplam },
-          { key: "planlandi", label: "Planlandı", value: s.planlandi },
-          { key: "uretimde", label: "Üretimde", value: s.uretimde },
-          { key: "bitti", label: "Bitti", value: s.bitti, tone: "success" },
-          { key: "iptal", label: "İptal", value: s.iptal },
-        ]}
-      />
+      {/* Dar ekranda tek elemanın alt satıra düşmemesi için aralık sıkı ve satır kırılmaz. */}
+      <BandStats className="flex-nowrap gap-x-3 overflow-x-auto" label={`${IS_EMRI_UST.genel.cumleBasi.yalin} özeti`} items={summaryItems(s, durum)} />
     </div>
   );
 }

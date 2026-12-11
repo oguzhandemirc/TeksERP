@@ -3,7 +3,7 @@
 import apiClient from "@/services/apiClient";
 import type { CursorPaginatedResponse, CursorParams } from "@/types/api";
 import { factoryDayKey } from "@/lib/factory-time";
-import type { OpsDetail, OpsListResponse, OpsSummary, OpsTableRow } from "./types";
+import type { OpsColumns, OpsDetail, OpsListResponse, OpsSummary, OpsTableRow } from "./types";
 
 export const OPS_PATH = "/operations/operasyon-merkezi";
 export const OPS_QUERY_KEY = "operasyon-merkezi";
@@ -51,6 +51,8 @@ export interface OpsPage extends CursorPaginatedResponse<OpsTableRow> {
   summary: OpsSummary;
   warnings: string[];
   guncellendi: string;
+  /** Sütun varlığı yanıttan; eski sunucuda `null`. */
+  columns: OpsColumns | null;
 }
 
 export function toOpsPage(r: OpsListResponse, limit: number): OpsPage {
@@ -61,6 +63,7 @@ export function toOpsPage(r: OpsListResponse, limit: number): OpsPage {
     summary: r.summary,
     warnings: r.warnings ?? [],
     guncellendi: r.guncellendi,
+    columns: r.columns ?? null,
   };
 }
 

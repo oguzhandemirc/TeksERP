@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { fmtCalendarDay, fmtFactoryDate } from "@/lib/factory-time";
 import { formatQty } from "@/lib/format";
 import { apiErrorMessage } from "@/services/apiClient";
-import { RiskChip, devereText, dokumaText, terbiyeText } from "./columns";
+import { RiskChip, devereText, dokumaText, isMeasuredRow, meterText, terbiyeText } from "./columns";
 import { opsDetailGroups, type OpsDetailGroup } from "./detail-links";
 import { fetchOpsDetail, OPS_QUERY_KEY } from "./service";
 import type { OpsRow } from "./types";
@@ -21,7 +21,6 @@ interface Props {
   onNext: (() => void) | null;
 }
 
-const m = (v: number | null | undefined) => (v === null || v === undefined ? null : `${formatQty(v, 1)} m`);
 
 /** Bağlı belge grubu — her satır belgeyi kendi ekranında açar (⌘/Ctrl+tık yeni sekme). */
 function LinkGroup({ group }: { group: OpsDetailGroup }) {
@@ -34,7 +33,7 @@ function LinkGroup({ group }: { group: OpsDetailGroup }) {
           <li key={it.key}>
             {it.to === undefined ? (
               <span className="block px-2 py-1 text-sm">
-                <span className="font-mono text-xs">{it.label}</span>
+                <span className="text-xs">{it.label}</span>
                 {it.sub && <span className="ml-2 text-xs text-muted-foreground">{it.sub}</span>}
               </span>
             ) : (
@@ -44,7 +43,7 @@ function LinkGroup({ group }: { group: OpsDetailGroup }) {
               onClick={(e) => open(it.to as string, e)}
             >
               <span className="min-w-0">
-                <span className="font-mono text-xs text-primary">{it.label}</span>
+                <span className="text-xs text-primary">{it.label}</span>
                 {it.sub && <span className="ml-2 text-xs text-muted-foreground">{it.sub}</span>}
               </span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -71,7 +70,7 @@ export function OpsDetailPanel({ row, onClose, onPrev, onNext }: Props) {
       header={
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-sm font-semibold">{row.order.no}</span>
+            <span className="text-sm font-semibold">{row.order.no}</span>
             <RiskChip risk={row.risk} />
           </div>
           <div className="truncate text-sm">{row.customer.name}</div>
@@ -86,9 +85,9 @@ export function OpsDetailPanel({ row, onClose, onPrev, onNext }: Props) {
           { key: "devere", label: "Devere", value: has("devere") ? devereText(row) : null },
           { key: "dokuma", label: "Dokuma", value: has("dokuma") ? dokumaText(row) : null },
           { key: "terbiye", label: "Terbiye", value: has("terbiye") ? terbiyeText(row) : null },
-          { key: "hazir", label: "Sevke hazır", value: m(row.hazirM) },
-          { key: "sevk", label: "Sevk (brüt)", value: m(row.sevkM) },
-          { key: "kalan", label: "Kalan", value: m(row.kalanM) },
+          { key: "hazir", label: "Sevke hazır", value: isMeasuredRow(row) ? `${meterText(row, row.hazirM)} m` : "— (metre dışı)" },
+          { key: "sevk", label: "Sevk (brüt)", value: isMeasuredRow(row) ? `${meterText(row, row.sevkM)} m` : "— (metre dışı)" },
+          { key: "kalan", label: "Kalan", value: isMeasuredRow(row) ? `${meterText(row, row.kalanM)} m` : "— (metre dışı)" },
         ]}
       />
       {row.terbiye && row.terbiye.istasyonlar.length > 0 && (
