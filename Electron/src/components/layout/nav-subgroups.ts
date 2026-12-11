@@ -35,19 +35,21 @@ export const NAV_SUBGROUPS: Readonly<Record<string, readonly NavSubgroupDef[]>> 
     { key: "sayim-transfer", label: "Sayım ve Transfer", paths: [OPS("stock-counts"), OPS("warehouse-transfers")] },
   ],
   "/production": [
+    // Tek iş emri (2026-12-11): bütün iş emirleri tek liste + tek oluştur girişi — sürecin başı.
+    { key: "is-emirleri", label: "İş Emirleri", paths: ["/is-emirleri", "/is-emirleri/yeni"] },
     // Devere: planla (sipariş, hesap) → yürüt (gövde iplikle gider, levent dolu döner) → izle (fasonda iplik, denye).
     { key: "devere", label: "Devere / Çözgü", paths: [OPS("fason-devere"), OPS("devere-donus"), OPS("cozgu-hesabi"), "/definitions/beam-bodies", OPS("warp-beams"), OPS("fasondaki-iplik"), "/reports/dokuma/levent-bitis-tahmini", "/reports/dokuma/denye-sapma", "/reports/dokuma/devereci-karnesi"] },
     {
       key: "dokuma",
       // Dokumasız profilde (Gülkesim) grupta yalnız "Makine Duruşları" kalır — başlık da onu anlatır.
       label: (ctx) => (ctx.dokumaEnabled || ctx.tezgahEnabled ? "Dokuma" : "Makine Takibi"),
-      paths: [OPS("weaving-orders"), OPS("weaving-orders/new"), OPS("weaving-floor"), OPS("loom-load"), OPS("machine-stops"), OPS("loom-alarms")],
+      paths: [OPS("weaving-orders"), OPS("weaving-floor"), OPS("loom-load"), OPS("machine-stops"), OPS("loom-alarms")],
     },
     {
       key: "terbiye",
       // İş emri adı rejimle değişir (`TERIM.terbiyeIsEmri`); başlık aynı kaynağa bakar.
       label: () => (terimDokumaRejimi() ? "Terbiye" : TERIM.terbiyeIsEmri.cogul),
-      paths: [OPS("work-orders"), OPS("work-orders/new"), OPS("kartela"), OPS("work-order-events")],
+      paths: [OPS("work-orders"), OPS("kartela"), OPS("work-order-events")],
     },
     { key: "kursun", label: "Kurşun", paths: [OPS("kursun-dagitim"), OPS("kursun-sapmalar")] },
     { key: "fason", label: "Fason", paths: [OPS("fason-kokpiti"), OPS("icerideki-isler"), OPS("emanet-cikis")] },

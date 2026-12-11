@@ -1,0 +1,121 @@
+// =============================================================================
+// İŞ EMİRLERİ — devere · dokuma · terbiye ve Ana iş emirleri TEK listede (tek iş emri D4)
+// =============================================================================
+// Sekme = sunucudaki `tur`; Tümü'de bir Ana iş emrinin aşamaları ayrı satır olmaz, satırında açılır. Bugünkü ayrı
+// listeler (Terbiye/Dokuma İş Emirleri, Leventler) adresleriyle yaşar; satır onların detayına gider.
+// =============================================================================
+import { useState } from "react";
+import { Plus, RotateCcw, SwatchBook } from "lucide-react";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { PageShell } from "@/components/layout/PageShell";
+import { PageTabs } from "@/components/layout/PageTabs";
+import { BandStats, ListBody, ListFooter, ListMessage, ListSentinel, ListToolbar } from "@/components/layout/ListPage";
+import { ListSearchBox } from "@/components/data-table/ListSearchBox";
+import { DayRangeChip, SelectChip } from "@/components/data-table/filter-row/SelectChip";
+import { Button } from "@/components/ui/button";
+import { PermissionGate } from "@/components/PermissionGate";
+import { RefreshButton } from "@/components/RefreshButton";
+import { useInfiniteScroll } from "@/hooks/useInfiniteScroll";
+import { useTabsStore } from "@/store/tabs";
+import { useRoleAccess } from "@/hooks/useRoleAccess";
+import { useOperationsVisibilityContext } from "@/pages/Operations/useOperationsVisibility";
+import { KartelaDispatchDialog } from "@/pages/Operations/Kartela/KartelaDispatchDialog";
+import { IS_EMIRLERI_QUERY_KEY } from "../service";
+import { IS_EMRI_YENI_PATH, rowTarget } from "../paths";
+import type { IsEmriStatusFilter, IsEmriSummary, IsEmriTur } from "../types";
+import { IsEmriTable } from "./IsEmriTable";
+import { DEFAULT_FILTERS, useIsEmriList, type IsEmriFilters } from "./useIsEmriList";
+
+const STATUS_FILTER_OPTIONS: { value: IsEmriStatusFilter; label: string }[] = [
+  { value: "ACIK", label: "Açık olanlar" },
+  { value: "KAPALI", label: "Biten / iptal" },
+];
+
+/** Sekmeler: modülü kapalı ya da okuma izni olmayan türün sekmesi çizilmez (sunucu o sekmeye 403 verir; Tümü'de o tür
+ *  zaten gelmez). Tümü her zaman. */
+export function listTabs(
+  ctx: { devereEnabled?: boolean; dokumaEnabled?: boolean },
+  can: (permission: string) => boolean,
+): { key: IsEmriTur; label: string }[] {
+  return [
+    { key: "TUMU", label: "Tümü" },
+    ...(ctx.devereEnabled && can("warpbeam:read") ? [{ key: "DEVERE" as const, label: "Devere" }] : []),
+    ...(ctx.dokumaEnabled && can("weavingorder:read") ? [{ key: "DOKUMA" as const, label: "Dokuma" }] : []),
+    ...(can("workorder:read") ? [{ key: "TERBIYE" as const, label: "Terbiye" }] : []),
+  ];
+}
+
+export function IsEmirleriPage() {
+  const navigateActive = useTabsStore((s) => s.navigateActive);
+  const ctx = useOperationsVisibilityContext();
+  const { hasPermission } = useRoleAccess();
+  const [f, setF] = useState<IsEmriFilters>(DEFAULT_FILTERS);
+  const [kartela, setKartela] = useState(false);
+  const set = <K extends keyof IsEmriFilters>(k: K, v: IsEmriFilters[K]) => setF((x) => ({ ...x, [k]: v }));
+  const { q, rows, summary } = useIsEmriList(f);
+  const scroll = useInfiniteScroll({ hasMore: Boolean(q.hasNextPage), isLoading: q.isFetchingNextPage, onLoadMore: () => void q.fetchNextPage() });
+  const dirty = f.q !== "" || f.durum !== DEFAULT_FILTERS.durum || f.from !== "" || f.to !== "";
+  return (
+    <PageShell>
+      <PageHeader
+        title="İş Emirleri"
+        description="Devere, dokuma ve terbiye iş emirleri tek listede; Ana iş emrinin aşamaları satırında açılır."
+        actions={
+          <>
+            <Button size="sm" variant="outline" onClick={() => setKartela(true)} data-testid="is-emri-kartela">
+              <SwatchBook className="mr-1 h-4 w-4" /> Kartela gönderimi
+            </Button>
+            <PermissionGate anyOf={["workorder:write", "weavingorder:write", "warpbeam:write"]}>
+              <Button size="sm" onClick={() => navigateActive(IS_EMRI_YENI_PATH)} data-testid="is-emri-new">
+                <Plus className="mr-1 h-4 w-4" /> İş emri oluştur
+              </Button>
+            </PermissionGate>
+            <RefreshButton queryKey={IS_EMIRLERI_QUERY_KEY} />
+          </>
+        }
+      />
+      <PageTabs tabs={listTabs(ctx, hasPermission)} active={f.tur} onSelect={(k) => set("tur", k as IsEmriTur)} label="İş emri türü" />
+      <ListToolbar className="flex-row flex-wrap items-center">
+        <ListSearchBox value={f.q} onSearchChange={(v) => set("q", v)} searchHint="Numara, kumaş, müşteri ya da Ana iş emri no" />
+        <SelectChip id="ie-durum" label="Durum" value={f.durum === "TUMU" ? null : f.durum} options={STATUS_FILTER_OPTIONS} onChange={(v) => set("durum", v ?? "TUMU")} />
+        <DayRangeChip id="ie-tarih" label="Tarih" from={f.from} to={f.to} onChange={({ from, to }) => setF((x) => ({ ...x, from, to }))} />
+        {dirty && (
+          <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setF({ ...DEFAULT_FILTERS, tur: f.tur })}>
+            <RotateCcw className="mr-1 h-3.5 w-3.5" /> Temizle
+          </Button>
+        )}
+      </ListToolbar>
+      <ListBody ref={scroll.rootRef}>
+        {q.isLoading && <ListMessage>Yükleniyor…</ListMessage>}
+        {q.isError && (
+          <ListMessage>
+            İş emirleri yüklenemedi. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Yeniden dene</Button>
+          </ListMessage>
+        )}
+        {!q.isLoading && !q.isError && rows.length === 0 && <ListMessage>{dirty ? "Süzgece uyan iş emri yok." : "Henüz iş emri yok."}</ListMessage>}
+        {rows.length > 0 && <IsEmriTable rows={rows} onOpen={(r) => navigateActive(rowTarget(r))} />}
+        <ListSentinel ref={scroll.sentinelRef} />
+      </ListBody>
+      <ListFooter loaded={rows.length} total={summary?.toplam} hasMore={rows.length > 0 ? Boolean(q.hasNextPage) : undefined} isFetchingMore={q.isFetchingNextPage} summary={summary ? <SummaryStrip s={summary} /> : undefined} />
+      {kartela && <KartelaDispatchDialog open onOpenChange={setKartela} onCreated={() => navigateActive("/operations/kartela")} />}
+    </PageShell>
+  );
+}
+
+function SummaryStrip({ s }: { s: IsEmriSummary }) {
+  return (
+    <div data-testid="is-emri-summary">
+      <BandStats
+        label="İş emri özeti"
+        items={[
+          { key: "toplam", label: "Toplam", value: s.toplam },
+          { key: "planlandi", label: "Planlandı", value: s.planlandi },
+          { key: "uretimde", label: "Üretimde", value: s.uretimde },
+          { key: "bitti", label: "Bitti", value: s.bitti, tone: "success" },
+          { key: "iptal", label: "İptal", value: s.iptal },
+        ]}
+      />
+    </div>
+  );
+}
+

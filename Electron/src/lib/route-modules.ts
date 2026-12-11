@@ -48,6 +48,9 @@ export const ROUTE_MODULE: Readonly<Record<string, RouteModuleFlag>> = {
   "definitions/traveler-card": "productionEnabled",
   "operations/work-orders": "productionEnabled",
   "operations/work-order-events": "productionEnabled",
+  // Tek iş emri (D4/D5): birleşik liste + oluştur + Ana iş emri; dokuma/devere üretime bağımlı.
+  "is-emirleri": "productionEnabled",
+  "is-emirleri/yeni": "productionEnabled",
   "operations/kursun-dagitim": "productionEnabled",
   "operations/kursun-sapmalar": "productionEnabled",
   "operations/product-balance": "productionEnabled",
