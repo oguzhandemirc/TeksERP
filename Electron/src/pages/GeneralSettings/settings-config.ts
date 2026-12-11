@@ -1353,11 +1353,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
   {
     // Zincir devere · dokuma · terbiye'yi birlikte ilgilendirir — terbiye kategorisinde (ve onun üretim kilidinde) durmaz.
     // Yazma kapsamı `settings:work-orders` (backend settings-scopes) ile aynı.
-    id: "is-emri",
-    label: "İş Emri Oluşturma",
+    id: "uretim-planlama",
+    label: "Üretim Planlama",
     icon: ClipboardList,
     get description() { return `“${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur” ekranının davranışı: birden çok aşamanın tek ${IS_EMRI_UST.ana.tekilKucuk} altında açılması.`; },
-    keywords: "iş emri oluştur aşama zincir ana iş emri devere dokuma terbiye nereden nereye çok aşama",
+    get keywords() { return `${IS_EMRI_UST.genel.tekilKucuk} oluştur aşama zincir ${IS_EMRI_UST.ana.tekilKucuk} devere dokuma terbiye nereden nereye çok aşama plan`; },
     kind: "flags",
     section: "production",
     permissionAny: [SETTINGS_ADMIN_PERMISSION, "settings:work-orders"],
