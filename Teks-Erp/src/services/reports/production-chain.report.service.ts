@@ -3,25 +3,28 @@
 // =============================================================================
 // Satır = AÇIK sipariş satırı → iş emri → dokuma işi → levent. YALNIZ OKUR ve hiçbir sayıyı yeniden tanımlamaz
 // (URETIM-BELGE-ZINCIRI §5.1): karşılama `computeLineLedgerTx` (SackAllocation) · iş emri adımı `WorkOrderStep` ·
-// dokuma ilerlemesi Σ koşum `producedM` (fasonda kabul topları) ÷ `plannedM` · levent kalanı `remainingByBeam` (defter) ·
-// gecikme plan bitişi ↔ bugün (fabrika günü). `plannedM` HEDEFTİR: %100 işi kapatmaz, ilerleme null ise uydurulmaz.
+// dokuma ilerlemesi ÜRETİLEN metre `weavingProducedM` (doğan top / fason kabul; 2026-12-11'den beri, eskiden Σ koşum)
+// ÷ `plannedM` · levent kalanı `remainingByBeam` (defter) · gecikme plan bitişi ↔ bugün (`lateDaysByFactoryDay`) ·
+// gösterilen belge `pickPrimaryDoc`. `plannedM` HEDEFTİR: %100 işi kapatmaz, ilerleme null ise uydurulmaz.
+// Yerini Operasyon Merkezi aldı (`operations-center.service`); hesaplar ortak helper'lardan, iki yüzey ayrışmaz.
 // Devere kapalıysa levent alanı HİÇ dönmez (kolon değil anahtar düşer). Bağsız kayıtlar (işsiz levent · siparişsiz dokuma ·
 // dışarıdan gelen top) satır listesinden DEĞİL kendi sayımlarından gelir — satır listesine sığmayan ya da sipariş bağı
 // olmayan kayıt eksik sayılmaz (test_rapor_zincir negatif sonda ①). Süzme SUNUCUDA: müşteri (DB) · durum · gecikmiş (satır).
 // =============================================================================
-import { OrderStatus, Prisma, RollEntrySource, StepStatus, WarpBeamStatus, WeavingExecutionKind, WeavingOrderStatus, WorkOrderStatus } from "@prisma/client";
+import { OrderStatus, Prisma, RollEntrySource, StepStatus, WarpBeamStatus, WeavingOrderStatus, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
 import { factoryDayStart } from "../../constants/time";
 import { K18_DEAD_STATUSES } from "../batch.service";
 import { ACTIVE_LINE } from "../helpers/order-line-scope.helper";
 import { ACTIVE_ORDER_LINK } from "../helpers/order-link.helper";
 import { computeLineLedgerTx } from "../helpers/order-status.helper";
-import { receivedMetersByWeavingOrder } from "../helpers/weaving-order-of-roll.helper";
 import { remainingByBeam } from "../helpers/warp-beam.helper";
 import { readDevereEnabled } from "../system-setting.service";
 import { droppedRows, optionList, type Secenekler, type WithSecenekler } from "./_secenekler";
 import { currentWorkOrderStep } from "../helpers/work-order-current-step.helper";
-import { DEADLINE_OPEN_ORDER_STATUSES } from "../helpers/order-deadline.helper";
+import { DEADLINE_OPEN_ORDER_STATUSES, lateDaysByFactoryDay } from "../helpers/order-deadline.helper";
+import { pickPrimaryDoc } from "../helpers/primary-linked-doc.helper";
+import { weavingOrderListProgress } from "../helpers/weaving-order-list-progress.helper";
 
 export const CHAIN_STATUSES = ["BEKLEYEN", "DEVAM", "GECIKMIS", "TAMAMLANAN"] as const;
 export type ChainStatus = (typeof CHAIN_STATUSES)[number];
@@ -75,12 +78,8 @@ const OUTSIDE_SOURCES: RollEntrySource[] = [RollEntrySource.SUPPLIER_RECEIPT, Ro
 
 const num = (v: Prisma.Decimal | number | string | null | undefined): number => (v == null ? 0 : Number(v));
 
-/** Gecikme günü: plan bitişi bugünün fabrika gününden ÖNCEYSE aradaki gün; değilse null (yalnız pozitif basılır). */
-export function lateDays(planEnd: Date | null | undefined, today: Date = factoryDayStart()): number | null {
-  if (!planEnd) return null;
-  const gun = Math.floor((today.getTime() - factoryDayStart(planEnd).getTime()) / 86_400_000);
-  return gun > 0 ? gun : null;
-}
+/** Gecikme günü — tanım `order-deadline.helper`da (tek kaynak); eski ad bekçi/çağıran için korunur. */
+export const lateDays = lateDaysByFactoryDay;
 
 /** İlerleme yüzdesi: hedef yoksa uydurulmaz (null); hedef varken %100 aşılabilir (hedef tetik değildir). */
 export function progressPct(dokunanM: number, planM: number | null): number | null {
@@ -102,19 +101,6 @@ function currentStepName(steps: Array<{ stepSequence: number; status: StepStatus
 }
 
 const beamRank = (s: WarpBeamStatus): number => LIVE_BEAM.indexOf(s);
-
-/** Dokuma ilerlemesi: içeride Σ koşum `producedM` (iptal edilmemiş), fasonda kabul toplarının ilk metresi — iş başına, tek turda. */
-async function wovenMetersByOrder(orders: Array<{ id: string; executionKind: WeavingExecutionKind }>): Promise<Map<string, number>> {
-  const inHouseIds = [...new Set(orders.filter((w) => w.executionKind === WeavingExecutionKind.IN_HOUSE).map((w) => w.id))];
-  const subIds = [...new Set(orders.filter((w) => w.executionKind !== WeavingExecutionKind.IN_HOUSE).map((w) => w.id))];
-  const out = new Map<string, number>();
-  if (inHouseIds.length > 0) {
-    const runs = await prisma.machineRun.groupBy({ by: ["weavingOrderId"], where: { weavingOrderId: { in: inHouseIds }, revokedAt: null }, _sum: { producedM: true } });
-    for (const r of runs) if (r.weavingOrderId) out.set(r.weavingOrderId, num(r._sum.producedM));
-  }
-  if (subIds.length > 0) for (const [id, m] of await receivedMetersByWeavingOrder(prisma, subIds)) out.set(id, (out.get(id) ?? 0) + m);
-  return out;
-}
 
 /** Bağsız kovalar KENDİ sayımından (satır listesinden değil) + müşteri seçenekleri (süzgeçten bağımsız) + süzgeçli evren. */
 async function bucketsAndOptions(devere: boolean, isFiltered: boolean): Promise<{ kovalar: ChainBuckets; secenekler: Secenekler; unfilteredCount: number | null }> {
@@ -158,7 +144,8 @@ export async function getProductionChain(input: ChainInput = {}): Promise<ChainR
   const shipped = await computeLineLedgerTx(prisma as unknown as Prisma.TransactionClient, lineIds);
 
   const woAll = lines.flatMap((l) => l.weavingOrderLinks.map((k) => k.weavingOrder));
-  const wovenByOrder = await wovenMetersByOrder(woAll);
+  const uniqueWeaving = [...new Map(woAll.map((w) => [w.id, w])).values()];
+  const wovenByOrder = await weavingOrderListProgress(uniqueWeaving);
 
   // Levent: iş başına EN İLERİ canlı levent (takılı > hazır > planlı; eşitse en yeni); kalan metre defterden tek sorguyla.
   const pickBeam = (w: (typeof woAll)[number]) => [...w.warpBeams].sort((a, b) => beamRank(a.status) - beamRank(b.status) || b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
@@ -167,11 +154,12 @@ export async function getProductionChain(input: ChainInput = {}): Promise<ChainR
 
   const today = factoryDayStart();
   const all: ChainRow[] = lines.map((l) => {
-    const wo = [...l.workOrderLinks.map((k) => k.workOrder)].sort((a, b) => (a.status === WorkOrderStatus.IN_PROGRESS ? -1 : 0) - (b.status === WorkOrderStatus.IN_PROGRESS ? -1 : 0) || b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
-    const dk = [...l.weavingOrderLinks.map((k) => k.weavingOrder)].sort((a, b) => (a.status === WeavingOrderStatus.IN_PROGRESS ? -1 : 0) - (b.status === WeavingOrderStatus.IN_PROGRESS ? -1 : 0) || b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null;
+    const wo = pickPrimaryDoc(l.workOrderLinks.map((k) => k.workOrder));
+    const dk = pickPrimaryDoc(l.weavingOrderLinks.map((k) => k.weavingOrder));
     const beam = devere && dk ? pickBeam(dk) : null;
     const planM = dk?.plannedM == null ? null : num(dk.plannedM);
-    const dokunanM = dk ? wovenByOrder.get(dk.id) ?? 0 : 0;
+    // Üretilen metre top yoksa null döner; zincir sözleşmesi sayı (dokunan yok = 0).
+    const dokunanM = dk ? wovenByOrder.get(dk.id)?.producedM ?? 0 : 0;
     const siparisM = num(l.quantity);
     const sevkM = num(shipped.get(l.id)?.shipped);
     const planEnd = dk?.plannedEndDate ?? l.order.deadline ?? null;

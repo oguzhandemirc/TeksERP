@@ -6,28 +6,59 @@
 //   SARI   (YELLOW) bağlı iş var ∧ sevke hazır değil
 //   YEŞİL  (GREEN)  sevke hazır — `ship-readiness.helper` cevabı (bağlı her canlı iş emri READY);
 //                   satırın tamamı sevk edilmiş ya da sipariş kapanmışsa da YEŞİL (sevk edilen hazırdır)
-//   KIRMIZI (RED)   termin fabrika gününe göre geçti ∧ YEŞİL değil
+//   KIRMIZI (RED)   termin fabrika takvim gününe göre geçti ∧ YEŞİL değil (`deadlineDayPassed`)
 // Hazırlık yüklemi BURADA YAZILMAZ (top statüsü okunmaz); `test_order_line_production_state` §AST korur.
-// Toplu: satır sayısından bağımsız sabit sorgu sayısı (satırlar + hazırlık toplamı).
+// Toplu: satır sayısından bağımsız sabit sorgu sayısı. Hazır sonucunu ayrıca isteyen yüzey (Operasyon
+// Merkezi) `readyWorkOrdersOf` + `deriveProductionState` ile AYNI türevi hazırlığı iki kez çağırmadan kurar.
 // =============================================================================
-import { OrderStatus, WeavingOrderStatus, WorkOrderStatus } from "@prisma/client";
+import { OrderStatus, Prisma, WeavingOrderStatus, WorkOrderStatus } from "@prisma/client";
 import prisma from "../../lib/prisma";
-import { factoryYmd } from "../../constants/time";
 import { ACTIVE_ORDER_LINK } from "./order-link.helper";
+import { deadlineDayPassed } from "./order-deadline.helper";
 import { effectiveShipReadyPolicy } from "./ship-readiness.helper";
-import { computeReadyWorks } from "../ready-works.service";
+import { computeReadyWorks, type ReadyWorkRow } from "../ready-works.service";
 
 export type OrderLineProductionState = "WHITE" | "YELLOW" | "GREEN" | "RED";
 export const ORDER_LINE_PRODUCTION_STATES: readonly OrderLineProductionState[] = ["WHITE", "YELLOW", "GREEN", "RED"];
 
-/**
- * Termin geçti mi — takvim günüyle (termin günü bitmeden geçmiş sayılmaz). Panel termini "YYYY-MM-DD" →
- * tam UTC gece yarısı saklar: o gün UTC parçalarıdır (`fmtCalendarDate` kuralı); başka an fabrika günündedir.
- */
-function deadlinePassed(deadline: Date | null, now: Date): boolean {
-  if (deadline === null) return false;
-  const day = deadline.getTime() % 86_400_000 === 0 ? deadline.toISOString().slice(0, 10) : factoryYmd(deadline);
-  return day < factoryYmd(now);
+/** Renge sayılan iş emri bağı (iptal hariç) — renk okuyan her yüzey bu where'i seçer. */
+export const STATE_WORK_ORDER_LINK_WHERE = {
+  ...ACTIVE_ORDER_LINK,
+  workOrder: { status: { not: WorkOrderStatus.CANCELLED } },
+} satisfies Prisma.WorkOrderToOrderLineWhereInput;
+
+/** Renge sayılan dokuma işi bağı (iptal hariç). */
+export const STATE_WEAVING_LINK_WHERE = {
+  weavingOrder: { status: { not: WeavingOrderStatus.CANCELLED } },
+} satisfies Prisma.WeavingOrderToOrderLineWhereInput;
+
+export interface ProductionStateInput {
+  quantity: Prisma.Decimal;
+  shippedQty: Prisma.Decimal;
+  order: { status: OrderStatus; deadline: Date | null };
+  /** `STATE_WORK_ORDER_LINK_WHERE` ile seçilmiş bağlar. */
+  workOrderLinks: ReadonlyArray<{ workOrderId: string }>;
+  /** `STATE_WEAVING_LINK_WHERE` ile seçilmiş bağlar. */
+  weavingOrderLinks: ReadonlyArray<unknown>;
+}
+
+/** Bağlı iş emirlerinin hazırlık satırları (iş emri birimi; TEK toplu çağrı) — kimlik → satır. */
+export async function readyWorkOrdersOf(woIds: readonly string[]): Promise<Map<string, ReadyWorkRow>> {
+  const out = new Map<string, ReadyWorkRow>();
+  if (woIds.length === 0) return out;
+  const policy = await effectiveShipReadyPolicy();
+  for (const r of await computeReadyWorks("workOrder", policy, [...new Set(woIds)])) out.set(r.id, r);
+  return out;
+}
+
+/** Saf türev: satır + hazırlık haritası → renk. `orderLineProductionState` ile aynı kural (tek gövde). */
+export function deriveProductionState(l: ProductionStateInput, ready: ReadonlyMap<string, Pick<ReadyWorkRow, "state">>, now: Date): OrderLineProductionState {
+  const fullyShipped = l.order.status === OrderStatus.COMPLETED || (l.quantity.gt(0) && l.shippedQty.gte(l.quantity));
+  const wos = l.workOrderLinks.map((w) => w.workOrderId);
+  const isReady = fullyShipped || (wos.length > 0 && wos.every((id) => ready.get(id)?.state === "READY"));
+  if (isReady) return "GREEN";
+  if (deadlineDayPassed(l.order.deadline, now)) return "RED";
+  return wos.length + l.weavingOrderLinks.length > 0 ? "YELLOW" : "WHITE";
 }
 
 /**
@@ -47,32 +78,12 @@ export async function orderLineProductionState(
       quantity: true,
       shippedQty: true,
       order: { select: { status: true, deadline: true } },
-      workOrderLinks: {
-        where: { ...ACTIVE_ORDER_LINK, workOrder: { status: { not: WorkOrderStatus.CANCELLED } } },
-        select: { workOrderId: true },
-      },
-      weavingOrderLinks: {
-        where: { weavingOrder: { status: { not: WeavingOrderStatus.CANCELLED } } },
-        select: { weavingOrderId: true },
-      },
+      workOrderLinks: { where: STATE_WORK_ORDER_LINK_WHERE, select: { workOrderId: true } },
+      weavingOrderLinks: { where: STATE_WEAVING_LINK_WHERE, select: { weavingOrderId: true } },
     },
   });
-  const woIds = [...new Set(lines.flatMap((l) => l.workOrderLinks.map((w) => w.workOrderId)))];
   // Hazırlık tek kaynaktan: iş emri birimi, yalnız bağlı iş emirleri (tek toplu sorgu).
-  const readyWo = new Set<string>();
-  if (woIds.length > 0) {
-    const policy = await effectiveShipReadyPolicy();
-    for (const r of await computeReadyWorks("workOrder", policy, woIds)) if (r.state === "READY") readyWo.add(r.id);
-  }
-  for (const l of lines) {
-    const fullyShipped = l.order.status === OrderStatus.COMPLETED || (l.quantity.gt(0) && l.shippedQty.gte(l.quantity));
-    const wos = l.workOrderLinks.map((w) => w.workOrderId);
-    const ready = fullyShipped || (wos.length > 0 && wos.every((id) => readyWo.has(id)));
-    let state: OrderLineProductionState;
-    if (ready) state = "GREEN";
-    else if (deadlinePassed(l.order.deadline, now)) state = "RED";
-    else state = wos.length + l.weavingOrderLinks.length > 0 ? "YELLOW" : "WHITE";
-    out.set(l.id, state);
-  }
+  const ready = await readyWorkOrdersOf(lines.flatMap((l) => l.workOrderLinks.map((w) => w.workOrderId)));
+  for (const l of lines) out.set(l.id, deriveProductionState(l, ready, now));
   return out;
 }
