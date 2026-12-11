@@ -14,9 +14,11 @@ import { decodeDynamicCursor, encodeDynamicCursor } from "../utils/cursor";
 import { listSearchWhere } from "../utils/list-search";
 import { readFilterList } from "../utils/query-parser";
 import { factoryDayEndOfKey, factoryDayStartOfKey } from "../constants/time";
+import { TERIM } from "../constants/terim";
 import { ACTIVE_LINE, isMeasuredLine, lineOpenQty } from "./helpers/order-line-scope.helper";
 import { DEADLINE_OPEN_ORDER_STATUSES } from "./helpers/order-deadline.helper";
 import { WO_ROLLUP_ACTIVE } from "./helpers/order-where.helper";
+import { ACTIVE_ORDER_LINK } from "./helpers/order-link.helper";
 import { deriveProductionState, readyWorkOrdersOf, STATE_WEAVING_LINK_WHERE, STATE_WORK_ORDER_LINK_WHERE, type OrderLineProductionState } from "./helpers/order-line-production-state.helper";
 import { ORDER_LINE_RISKS, orderLineRisk, readDeadlineApproachDays, type OrderLineRisk } from "./helpers/order-line-risk.helper";
 import { pickPrimaryDoc } from "./helpers/primary-linked-doc.helper";
@@ -109,7 +111,7 @@ export const OPS_LINE_SELECT = {
   item: { select: { id: true, name: true } },
   color: { select: { id: true, name: true } },
   workOrderLinks: {
-    where: STATE_WORK_ORDER_LINK_WHERE,
+    where: { ...ACTIVE_ORDER_LINK, ...STATE_WORK_ORDER_LINK_WHERE }, // aktif yüklem görünür (link-unlink §13c AST bekçisi)
     select: { workOrderId: true, workOrder: { select: { id: true, workOrderNumber: true, status: true, createdAt: true, plannedEndDate: true, planId: true, plan: { select: { planNumber: true } }, steps: STEP_SELECT } } },
   },
   weavingOrderLinks: {
@@ -121,7 +123,7 @@ export type OpsLine = Prisma.OrderLineGetPayload<{ select: typeof OPS_LINE_SELEC
 type OpsWo = OpsLine["workOrderLinks"][number]["workOrder"];
 type OpsWeaving = OpsLine["weavingOrderLinks"][number]["weavingOrder"];
 
-/** Kalemin gösterilen terbiye iş emri (devredilmiş/iptal hariç) ve dokuma işi. */
+/** Kalemin gösterilen terbiye iş emri (devredilmiş/iptal hariç) ve dokuma iş emri. */
 export function primaryDocsOf(l: OpsLine): { wos: OpsWo[]; wo: OpsWo | null; dks: OpsWeaving[]; dk: OpsWeaving | null } {
   const wos = l.workOrderLinks.map((k) => k.workOrder).filter((w) => WO_ROLLUP_ACTIVE.includes(w.status));
   const dks = l.weavingOrderLinks.map((k) => k.weavingOrder);
@@ -241,14 +243,14 @@ export async function listOperationsCenter(q: OpsQuery, perms: OpsPermissions, n
   const limit = Math.min(q.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
   const where = buildWhere(q);
   const vis = await opsVisibility(perms);
-  if (stations.length > 0 && !vis.terbiye) throw AppError.forbidden("İstasyon süzgeci iş emri okuma izni ve üretim modülü ister", { code: "OPS_FILTER_FORBIDDEN", field: "istasyon" });
+  if (stations.length > 0 && !vis.terbiye) throw AppError.forbidden(`İstasyon filtresi ${TERIM.terbiyeIsEmri.cekimKucuk.yalin} okuma izni ve üretim modülü ister`, { code: "OPS_FILTER_FORBIDDEN", field: "istasyon" });
 
   const fetched = await prisma.orderLine.findMany({
     where, select: OPS_LINE_SELECT, take: OPS_CEILING + 1,
     orderBy: [{ order: { deadline: { sort: "asc", nulls: "last" } } }, { order: { orderNumber: "asc" } }, { id: "asc" }],
   });
   const warnings: string[] = [];
-  if (fetched.length > OPS_CEILING) warnings.push(`Kalem sayısı ${OPS_CEILING} sınırını aşıyor; yalnız termini en yakın ${OPS_CEILING} kalem gösteriliyor — süzgeçle daraltın.`);
+  if (fetched.length > OPS_CEILING) warnings.push(`Kalem sayısı ${OPS_CEILING} sınırını aşıyor; yalnız termini en yakın ${OPS_CEILING} kalem gösteriliyor — filtreyle daraltın.`);
   const lines = fetched.slice(0, OPS_CEILING);
   const approachDays = await readDeadlineApproachDays(prisma);
   const sections = await loadSections(lines, vis);

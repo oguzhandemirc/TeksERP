@@ -16,7 +16,6 @@ import { PLAN_ROW_SELECT, planChildren } from "./helpers/unified-work-order-rows
 import { getOrderShipments } from "./order/detail";
 import { getSpecAvailability } from "./order/coverage";
 import { computeInProdBySpec } from "./order/available";
-import type { OrderServiceThis } from "./order/shared";
 import { loadSections, OPS_LINE_SELECT, opsVisibility, primaryDocsOf, toRow, type OpsPermissions, type OpsRow } from "./operations-center.service";
 
 export interface OpsDocRef { id: string; no: string; status: string }
@@ -39,7 +38,7 @@ async function plansOf(planIds: string[]): Promise<OpsDocRef[]> {
 
 /** Serbest depo metresi — sipariş formunun "Depoda" ipucuyla aynı motor (yalnız `computeInProdBySpec` bağımlılığı). */
 async function freeWarehouseOf(itemId: string, colorId: string | null, width: number | null): Promise<number> {
-  const self = { computeInProdBySpec } as unknown as OrderServiceThis;
+  const self = { computeInProdBySpec };
   return (await getSpecAvailability.call(self, { itemId, colorId, width })).data.freeWarehouse;
 }
 

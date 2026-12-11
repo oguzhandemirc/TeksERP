@@ -44,6 +44,12 @@ export function isDeadlineApproaching(deadline: Date | null | undefined, nowMs: 
   return deadline.getTime() - nowMs <= days * DAY_MS;
 }
 
+/** Planlanan bitiş terminden SONRA mı (mutlak an; ikisinden biri yoksa false) — Operasyon Merkezi riski. */
+export function planEndsAfterDeadline(planEnd: Date | null | undefined, deadline: Date | null | undefined): boolean {
+  // tz-ok: mutlak an farkı.
+  return !!planEnd && !!deadline && planEnd.getTime() > deadline.getTime();
+}
+
 /**
  * Termin TAKVİM GÜNÜ geçti mi (termin günü bitmeden geçmiş sayılmaz). Panel termini "YYYY-MM-DD" →
  * tam UTC gece yarısı saklar: o gün UTC parçalarıdır (`fmtCalendarDate` kuralı); başka an fabrika günündedir.

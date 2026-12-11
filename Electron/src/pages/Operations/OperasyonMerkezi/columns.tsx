@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { fmtCalendarDay, fmtFactoryDate } from "@/lib/factory-time";
 import { formatQty } from "@/lib/format";
 import { unitLabel } from "@/lib/item-unit";
+import { TERIM } from "@/lib/terim";
 import { RISK_HINT, RISK_LABEL, RISK_VARIANT, statusLabel } from "./labels";
 import type { OpsRisk, OpsRow, OpsTableRow } from "./types";
 
@@ -99,7 +100,7 @@ const DEVERE: ColumnDef<OpsTableRow> = {
 const DOKUMA: ColumnDef<OpsTableRow> = {
   id: "dokuma",
   header: "Dokuma",
-  meta: { label: "Dokuma", description: "Bağlı dokuma işinin dokunan / planlanan metresi; birden çok iş varsa süren iş gösterilir, (+1) öteki işlerin sayısıdır.", exportValue: dokumaText },
+  meta: { label: "Dokuma", description: `Bağlı ${TERIM.dokumaIsEmri.cekimKucuk.ilgi} dokunan / planlanan metresi; birden çok iş varsa süren iş gösterilir, (+1) öteki işlerin sayısıdır.`, exportValue: dokumaText },
   cell: ({ row: { original: r } }) => (
     <span className="tabular-nums">
       {dokumaText(r)}
@@ -119,7 +120,7 @@ const TAIL: ColumnDef<OpsTableRow>[] = [
   {
     id: "hazir",
     header: "Hazır",
-    meta: { ...right("Hazır"), summable: true, description: "Bağlı iş emrinin sevke hazır metresi. Serbest depo metresi kalemler arasında paylaşıldığı için yalnız detay panelinde görünür.", exportValue: (r: OpsTableRow) => r.hazirM },
+    meta: { ...right("Hazır"), summable: true, description: "Kaleme bağlı üretimin sevke hazır metresi. Serbest depo metresi kalemler arasında paylaşıldığı için yalnız detay panelinde görünür.", exportValue: (r: OpsTableRow) => r.hazirM },
     cell: ({ row }) => <span className="tabular-nums">{m(row.original.hazirM)}</span>,
   },
   {

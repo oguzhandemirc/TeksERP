@@ -199,6 +199,13 @@ const MUAF: ReadonlyArray<{ dosya: string; neden: string }> = [
       "kapalı kurulumda `cari_balances` boştur, risk 0 döner, hiçbir sipariş kesilmez; router hiçbir ticaret tablosuna yazmaz.",
   },
   {
+    dosya: "routes/operations-center.routes.ts",
+    neden:
+      "OPERASYON MERKEZİ sipariş akışının SALT-OKUMA izleme ekranıdır (2026-12-11) → rejim kapısı KONULAMAZ (ön muhasebe kapalı " +
+      "kurulumda da açık). `cariAccount` izi sipariş servis ağacından gelir (kalem sevkiyatı + serbest depo motoru `order/*`; " +
+      "`order.routes` emsali); router YALNIZ GET'tir, hiçbir ticaret tablosuna yazmaz.",
+  },
+  {
     dosya: "routes/master-data-merge.routes.ts",
     neden:
       "MÜKERRER ANA VERİ birleştirmesi müşteri kartının çekirdek akışıdır → rejim kapısı KONULAMAZ (ön muhasebe kapalı fabrikada da kart " +

@@ -4,6 +4,7 @@ import { anaIsEmriPath, rowTarget } from "@/pages/IsEmirleri/paths";
 import { orderRecordPath } from "@/pages/Operations/Orders/record/order-record";
 import { fmtFactoryDate } from "@/lib/factory-time";
 import { formatQty } from "@/lib/format";
+import { IS_EMRI_UST } from "@/lib/terim";
 import { statusLabel } from "./labels";
 import type { OpsDetail, OpsShipment } from "./types";
 
@@ -35,7 +36,7 @@ export function opsDetailGroups(d: OpsDetail): OpsDetailGroup[] {
       title: "Sipariş",
       items: [{ key: `order-${d.line.order.id}`, label: d.line.order.no, sub: d.line.customer.name, to: orderRecordPath(d.line.order.id) }],
     },
-    docs("ana", "Ana iş emri", b.anaIsEmirleri, (x) => anaIsEmriPath(x.id)),
+    docs("ana", IS_EMRI_UST.ana.tekil, b.anaIsEmirleri, (x) => anaIsEmriPath(x.id)),
     docs("levent", "Leventler", b.leventler, (x) => rowTarget({ kind: "WARP_BEAM", id: x.id, number: x.no })),
     docs("dokuma", "Dokuma", b.dokuma, (x) => rowTarget({ kind: "WEAVING_ORDER", id: x.id, number: x.no })),
     docs("terbiye", "Terbiye", b.terbiye, (x) => rowTarget({ kind: "WORK_ORDER", id: x.id, number: x.no })),

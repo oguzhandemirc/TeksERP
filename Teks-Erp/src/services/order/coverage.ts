@@ -174,7 +174,7 @@ export async function getCoverageForLines(params: {
     return { success: true, data };
   }
 
-export async function getSpecAvailability(this: OrderServiceThis, params: {
+export async function getSpecAvailability(this: Pick<OrderServiceThis, "computeInProdBySpec">, params: {
     itemId: string;
     colorId?: string | null;
     width?: number | null;

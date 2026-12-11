@@ -113,7 +113,8 @@ export function OperasyonMerkeziPage() {
                   primaryKeys={OPS_PRIMARY_KEYS}
                   search={search}
                   onSearchChange={setSearch}
-                  placeholder="Sipariş no, müşteri ya da kumaş ara..."
+                  placeholder="Ara..."
+                  searchHint="Sipariş no, müşteri ya da kumaş"
                   tools={{ table, fetchAll, exportName: "Operasyon Merkezi" }}
                 />
                 <DataTable<OpsTableRow>
@@ -123,7 +124,7 @@ export function OperasyonMerkeziPage() {
                   errorText={query.isError ? apiErrorMessage(query.error, "Liste yüklenemedi.") : undefined}
                   onRetry={() => void query.refetch()}
                   pagination={pagination}
-                  emptyText="Bu süzgeçte açık sipariş kalemi yok."
+                  emptyText="Bu filtrede açık sipariş kalemi yok."
                   activeRowId={selected ? selected.id : null}
                   onRowClick={(r) => setSelectedId(selectedId === r.id ? null : r.id)}
                 />

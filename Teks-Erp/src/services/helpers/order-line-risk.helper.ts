@@ -9,7 +9,7 @@
 // Eşik bildirim kataloğundan okunur (`readDeadlineApproachDays`) — ayrı ayar yok, fabrika değiştirirse ikisi birlikte.
 // =============================================================================
 import type { Prisma } from "@prisma/client";
-import { isDeadlineApproaching } from "./order-deadline.helper";
+import { isDeadlineApproaching, planEndsAfterDeadline } from "./order-deadline.helper";
 import { readNotificationParamsTx } from "./notification-params.helper";
 import type { OrderLineProductionState } from "./order-line-production-state.helper";
 
@@ -37,6 +37,6 @@ export function orderLineRisk(input: LineRiskInput, nowMs: number, approachDays:
   if (input.state === "WHITE") return "BEKLIYOR";
   if (input.state === "GREEN") return "ZAMANINDA";
   const approaching = isDeadlineApproaching(input.deadline, nowMs, approachDays);
-  const planLate = input.deadline !== null && input.planEnd !== null && input.planEnd.getTime() > input.deadline.getTime();
+  const planLate = planEndsAfterDeadline(input.planEnd, input.deadline);
   return approaching || planLate ? "RISKLI" : "ZAMANINDA";
 }

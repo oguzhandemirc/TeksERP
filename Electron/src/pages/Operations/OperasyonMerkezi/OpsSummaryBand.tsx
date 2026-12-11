@@ -52,10 +52,10 @@ export function OpsSummaryBand({ summary, updatedAt, large }: { summary?: OpsSum
         label="Operasyon özeti"
         items={[
           { key: "toplam", label: "Kalem", value: summary?.toplam ?? "—" },
-          { key: "kalan", label: "Kalan", value: summary ? formatQty(summary.kalanM, 0) : "—", unit: "m", title: "Süzgeçteki kalemlerin kalan metresi" },
+          { key: "kalan", label: "Kalan", value: summary ? formatQty(summary.kalanM, 0) : "—", unit: "m", title: "Filtredeki kalemlerin kalan metresi" },
         ]}
       />
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Risk süzgeci">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Risk filtresi">
         {CHIP_ORDER.map((r) => (
           <Button
             key={r}
