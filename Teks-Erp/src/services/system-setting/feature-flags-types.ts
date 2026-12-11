@@ -297,6 +297,8 @@ export interface FeatureFlags {
   targetQuantityEnabled: boolean;
   /** İş emri formunda hedef en kutusu (default true = bugünkü davranış). */
   targetWidthEnabled: boolean;
+  /** Ana iş emri zinciri — kapalıyken çok aşamalı plan 400 `PLAN_CHAIN_DISABLED` (default false). */
+  workOrderChainEnabled: boolean;
   rawWidthEnabled: boolean;
   /** KK1 ham kumaş girişinde ağırlık (kg) alanı gösterilsin mi. Default false;
    *  backend ENFORCE eder (kapalıyken gelen weightKg reddedilir). */

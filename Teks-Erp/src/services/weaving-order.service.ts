@@ -225,6 +225,7 @@ export async function insertWeavingOrderTx(tx: Prisma.TransactionClient, input: 
       weavingOrderNumber,
       status: WeavingOrderStatus.PLANNED,
       clientToken: input.clientToken ?? null,
+      planId: input.planId ?? null,
       createdById: userId ?? null,
       updatedById: userId ?? null,
     },

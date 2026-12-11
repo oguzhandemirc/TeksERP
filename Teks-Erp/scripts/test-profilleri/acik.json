@@ -55,6 +55,7 @@
     "productionCancelReasonRequired": true,
     "targetQuantityEnabled": true,
     "targetWidthEnabled": true,
+    "workOrderChainEnabled": true,
     "rawWidthEnabled": true,
     "kursunBypassEnabled": true,
     "kursunMeterCapture": "IN_OUT",

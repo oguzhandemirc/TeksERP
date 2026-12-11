@@ -1018,6 +1018,11 @@ export async function setFeatureFlags(
       );
     }
 
+    if (Object.prototype.hasOwnProperty.call(input, "workOrderChainEnabled")) {
+      if (typeof input.workOrderChainEnabled !== "boolean") throw AppError.badRequest("workOrderChainEnabled boolean olmalı");
+      await this.set(SETTING_KEYS.WORK_ORDER_CHAIN_ENABLED, input.workOrderChainEnabled, "Ana iş emri zinciri (devere → dokuma → terbiye tek seferde)", userId);
+    }
+
     if (Object.prototype.hasOwnProperty.call(input, "targetWidthEnabled")) {
       if (typeof input.targetWidthEnabled !== "boolean") {
         throw AppError.badRequest("targetWidthEnabled boolean olmalı");

@@ -27,6 +27,18 @@ export async function readTargetQuantityEnabled(
   return asBoolean(setting?.value);
 }
 
+/** Ana iş emri birden çok aşamayı (devere → dokuma → terbiye) tek seferde açabilsin mi. Default KAPALI (bugünkü davranış). */
+export async function readWorkOrderChainEnabled(
+  tx?: Pick<typeof prisma, "systemSetting">,
+): Promise<boolean> {
+  const setting = await (tx ?? prisma).systemSetting.findUnique({
+    where: { key: SETTING_KEYS.WORK_ORDER_CHAIN_ENABLED },
+    select: { value: true },
+  });
+  if (!setting) return false;
+  return asBoolean(setting.value);
+}
+
 /** İş emri formunda hedef en kutusu çizilsin mi. Default AÇIK (kayıt yoksa true): bugünkü form hedef enini hep soruyor. */
 export async function readTargetWidthEnabled(
   tx?: Pick<typeof prisma, "systemSetting">,

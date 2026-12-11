@@ -147,6 +147,8 @@ const ROUTE_REFINE_MSG = {
 
 // Dışa açık: `test_workorder_order_allocation` §13 gövde sözleşmesini doğrudan şemadan ölçer.
 export const createSchema = z.object(workOrderCoreShape).refine(hasRoute, ROUTE_REFINE_MSG);
+/** Ana iş emri zincirinin terbiye aşaması — create şeması eksi token ve sipariş bağı (bağ plan gövdesinden). */
+export const finishingStageSchema = z.object(workOrderCoreShape).omit({ clientToken: true, orderLineAllocations: true, orderLineIds: true }).refine(hasRoute, ROUTE_REFINE_MSG);
 
 /**
  * Mobil "Hızlı İş Emri": create alanları + okutulan stok top barkodları.

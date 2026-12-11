@@ -1383,6 +1383,15 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         get desc() { return `Açıkken (varsayılan) tablet ${TERIM.terbiyeIsEmri.tekilKucuk} formunda hedef en (cm) kutusu görünür. Kapalıyken kutu çizilmez ve gövdeye en gönderilmez; belgedeki gelen en yalnız belge satırında kalır.`; },
       },
       {
+        // Backend `readWorkOrderChainEnabled` kayıt-yok değeri false ile birebir (bugünkü tek aşamalı iş emri).
+        key: "workOrderChainEnabled",
+        title: "Ana iş emri zinciri",
+        summary: "Devere, dokuma ve terbiye iş emirleri tek seferde, tek ana iş emri altında açılabilir.",
+        defaultOn: false,
+        audience: ["Planlamacı"],
+        desc: "Açıkken “İş emri oluştur” ekranında Nereden → Nereye seçiminde birden çok aşama (ör. dokumadan terbiyeye) seçilebilir; hepsi tek ana iş emri numarası altında doğar. Kapalıyken (varsayılan) her iş emri tek aşamalıdır; yalnız-devere ana iş emri her durumda açılabilir.",
+      },
+      {
         key: "partyCodeAuto",
         get title() { return `${TERIM.terbiyeIsEmri.cumleBasi.yalin} parti kodunu otomatik üret`; },
         get summary() { return `${TERIM.terbiyeIsEmri.tekil} No elle yazılmak yerine sistem tarafından önerilir.`; },

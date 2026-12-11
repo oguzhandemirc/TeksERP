@@ -506,6 +506,8 @@ export interface FeatureFlags {
   reportsClosedKeys: string[] | null;
   targetQuantityEnabled: boolean;
   targetWidthEnabled: boolean;
+  /** Ana iş emri zinciri (devere → dokuma → terbiye tek seferde) — default false. */
+  workOrderChainEnabled: boolean;
   rawWidthEnabled: boolean;
   /** KK1 ham kumaş girişinde ağırlık (kg) alanı — default false; backend ENFORCE eder. */
   kk1WeightEntryEnabled: boolean;

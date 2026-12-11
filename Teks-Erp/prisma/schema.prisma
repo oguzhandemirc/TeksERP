@@ -616,6 +616,9 @@ model User {
   /// İptal ettiği iş emirleri (2026-08-17 iptal izi). Düşük trafik "kim yaptı"
   /// FK'sı — sorgulanmadıkça indexlenmez (CLAUDE.md perf kuralı 1 istisnası).
   cancelledWorkOrders WorkOrder[] @relation("WorkOrderCancelledBy")
+  cancelledProductionPlans ProductionPlan[] @relation("ProductionPlanCancelledBy")
+  createdProductionPlans   ProductionPlan[] @relation("ProductionPlanCreatedBy")
+  updatedProductionPlans   ProductionPlan[] @relation("ProductionPlanUpdatedBy")
 
   /// İki adımlı doğrulama (2026-09-01, patron modülü / uzaktan erişim).
   totpEnrollments       TotpEnrollment[]   @relation("TotpEnrollmentUser")
@@ -2803,6 +2806,9 @@ model WarpBeam {
   ownerCustomer       Customer?                   @relation("WarpBeamOwner", fields: [ownerCustomerId], references: [id], onDelete: Restrict)
   /// Z1 (Y2): "bu levent hangi iş için sarıldı" — OPSİYONEL (stoğa/serbest levent meşru); yalnız aktif IN_HOUSE iş.
   weavingOrder        WeavingOrder?               @relation("WarpBeamWeavingOrder", fields: [weavingOrderId], references: [id], onDelete: Restrict)
+  /// Ana iş emri (2026-12-11): DOĞUM niteliği, yalnız zincir ucu yazar; plansız levent NULL.
+  planId              String?                     @db.Uuid
+  plan                ProductionPlan?             @relation("ProductionPlanWarpBeams", fields: [planId], references: [id], onDelete: Restrict)
   events              WarpBeamEvent[]
   yarnMovements       YarnMovement[]
   /// Fason sevk kalemleri (F1) — fiziksel çıkış belgesi; olay defteri `SHIP_OUT` bu kaleme bağlanır.
@@ -2835,6 +2841,7 @@ model WarpBeam {
   @@index([ownerCustomerId])
   @@index([currentMachineId])
   @@index([weavingOrderId])
+  @@index([planId])
   @@index([setKey])
   @@index([warpingOrderId])
   @@index([warpingReceiptKey])
@@ -3384,6 +3391,11 @@ model WeavingOrder {
   /// Z1 (2026-09-18): sipariş satırı bağı PİVOT (bir iş birden çok satırı besleyebilir); levent bağı `WarpBeam.weavingOrderId`.
   orderLineLinks          WeavingOrderToOrderLine[]
   warpBeams               WarpBeam[]                @relation("WarpBeamWeavingOrder")
+  /// Y3 (2026-12-11): bu dokumanın ham kumaşını bekleyen terbiye iş emirleri (`WorkOrder.weavingOrderId`).
+  finishingWorkOrders     WorkOrder[]               @relation("WorkOrderWeavingOrder")
+  /// Ana iş emri (2026-12-11): DOĞUM niteliği, yalnız zincir ucu yazar; plansız iş NULL.
+  planId                  String?                   @db.Uuid
+  plan                    ProductionPlan?           @relation("ProductionPlanWeavingOrders", fields: [planId], references: [id], onDelete: Restrict)
   /// Fason dokuma (G2): levent/iplik bu iş adına fasona gider, TOP makbuzla döner.
   subcontractorDispatches SubcontractorDispatch[]   @relation("DispatchWeavingOrder")
   subcontractorReceipts   SubcontractorReceipt[]    @relation("ReceiptWeavingOrder")
@@ -3407,7 +3419,36 @@ model WeavingOrder {
   @@index([weaveDesignId])
   @@index([recipeId])
   @@index([subcontractorId])
+  @@index([planId])
   @@map("weaving_orders")
+}
+
+/// ANA İŞ EMRİ (2026-12-11, `PLAN-tek-is-emri-1211`): devere/dokuma/terbiye belgelerini tek numara altında
+/// toplayan üst katman. Alt belgeler AYRI kalır (`planId` FK). DURUM KOLONU YOK — okurken alt belgelerden
+/// türetilir; kendi yazılan tek geçişi iptaldir (`cancelledAt`, atomik claim). Deftere yazmaz.
+model ProductionPlan {
+  id            String    @id @default(uuid()) @db.Uuid
+  /// AE+GGAAYY+NNNN — `number_series` `productionPlan`; doğuşta materyalize, 8029 kod-kapsam kilidiyle.
+  planNumber    String    @unique @db.VarChar(32)
+  clientToken   String?   @unique @db.Uuid
+  notes         String?
+  cancelledAt   DateTime? @db.Timestamptz
+  cancelledById String?   @db.Uuid
+  cancelledBy   User?     @relation("ProductionPlanCancelledBy", fields: [cancelledById], references: [id])
+
+  warpBeams     WarpBeam[]     @relation("ProductionPlanWarpBeams")
+  weavingOrders WeavingOrder[] @relation("ProductionPlanWeavingOrders")
+  workOrders    WorkOrder[]    @relation("ProductionPlanWorkOrders")
+
+  createdAt   DateTime @default(now()) @db.Timestamptz
+  updatedAt   DateTime @updatedAt @db.Timestamptz
+  createdById String?  @db.Uuid
+  createdBy   User?    @relation("ProductionPlanCreatedBy", fields: [createdById], references: [id])
+  updatedById String?  @db.Uuid
+  updatedBy   User?    @relation("ProductionPlanUpdatedBy", fields: [updatedById], references: [id])
+
+  @@index([createdAt(sort: Desc), id])
+  @@map("production_plans")
 }
 
 /// KATALOG — ÖZEL DOKUMA İŞ EMRİ ŞABLONU ("Dokuma İş Emri oluştur" › Özel; terbiyedeki kısayol rotasının karşılığı).
@@ -6252,6 +6293,15 @@ model WorkOrder {
   /// D4-H3: işe bağlanan kasa masrafı payları.
   expenseAllocations ExpenseAllocation[]
 
+  /// Ana iş emri (2026-12-11): DOĞUM niteliği, yalnız zincir ucu yazar; plansız iş emri NULL.
+  planId         String?         @db.Uuid
+  plan           ProductionPlan? @relation("ProductionPlanWorkOrders", fields: [planId], references: [id], onDelete: Restrict)
+  /// Y3 (2026-12-11): beklenen girdi = bu dokuma iş emrinin ham kumaşı. DOĞUM niteliği; NULL = bağsız (bugünkü).
+  weavingOrderId String?         @db.Uuid
+  weavingOrder   WeavingOrder?   @relation("WorkOrderWeavingOrder", fields: [weavingOrderId], references: [id], onDelete: Restrict)
+
+  @@index([planId])
+  @@index([weavingOrderId])
   @@index([routeTemplateId])
   @@index([targetItemId])
   @@index([targetColorId])

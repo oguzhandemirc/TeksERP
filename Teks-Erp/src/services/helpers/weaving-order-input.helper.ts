@@ -108,9 +108,11 @@ export interface WeavingOrderCreateInput {
   /** Z1 (Y1): sipariş satırı bağları — verilirse küme REPLACE (③b), `[]` temizler; yoksa dokunulmaz. */
   orderLines?: OrderLineLinkInput[];
   clientToken?: string | null;
+  /** Ana iş emri (DOĞUM niteliği) — yalnız zincir ucu verir; HTTP gövdesinde yok, düzenlenmez. */
+  planId?: string | null;
 }
 
-export type WeavingOrderUpdateInput = Partial<Omit<WeavingOrderCreateInput, "clientToken">>;
+export type WeavingOrderUpdateInput = Partial<Omit<WeavingOrderCreateInput, "clientToken" | "planId">>;
 
 export interface NormalizedWeavingOrderFields {
   itemId?: string;
