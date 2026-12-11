@@ -25,6 +25,8 @@ import { IS_EMRI_YENI_PATH, rowTarget } from "../paths";
 import type { IsEmriStatusFilter, IsEmriSummary, IsEmriTur } from "../types";
 import { IsEmriTable } from "./IsEmriTable";
 import { DEFAULT_FILTERS, useIsEmriList, type IsEmriFilters } from "./useIsEmriList";
+import { IS_EMRI_UST, TERIM } from "@/lib/terim";
+import { screenTitle } from "@/components/layout/screen-title";
 
 const STATUS_FILTER_OPTIONS: { value: IsEmriStatusFilter; label: string }[] = [
   { value: "ACIK", label: "Açık olanlar" },
@@ -58,8 +60,8 @@ export function IsEmirleriPage() {
   return (
     <PageShell>
       <PageHeader
-        title="İş Emirleri"
-        description="Devere, dokuma ve terbiye iş emirleri tek listede; Ana iş emrinin aşamaları satırında açılır."
+        title={screenTitle("/is-emirleri")}
+        description={`Devere, ${TERIM.dokumaIsEmri.cogulKucuk} ve ${TERIM.terbiyeIsEmri.cogulKucuk} tek listede; ${IS_EMRI_UST.ana.cumleBasi.ilgi} aşamaları satırında açılır.`}
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => setKartela(true)} data-testid="is-emri-kartela">
@@ -67,16 +69,16 @@ export function IsEmirleriPage() {
             </Button>
             <PermissionGate anyOf={["workorder:write", "weavingorder:write", "warpbeam:write"]}>
               <Button size="sm" onClick={() => navigateActive(IS_EMRI_YENI_PATH)} data-testid="is-emri-new">
-                <Plus className="mr-1 h-4 w-4" /> İş emri oluştur
+                <Plus className="mr-1 h-4 w-4" /> {IS_EMRI_UST.genel.cumleBasi.yalin} oluştur
               </Button>
             </PermissionGate>
             <RefreshButton queryKey={IS_EMIRLERI_QUERY_KEY} />
           </>
         }
       />
-      <PageTabs tabs={listTabs(ctx, hasPermission)} active={f.tur} onSelect={(k) => set("tur", k as IsEmriTur)} label="İş emri türü" />
+      <PageTabs tabs={listTabs(ctx, hasPermission)} active={f.tur} onSelect={(k) => set("tur", k as IsEmriTur)} label={`${IS_EMRI_UST.genel.cumleBasi.yalin} türü`} />
       <ListToolbar className="flex-row flex-wrap items-center">
-        <ListSearchBox value={f.q} onSearchChange={(v) => set("q", v)} searchHint="Numara, kumaş, müşteri ya da Ana iş emri no" />
+        <ListSearchBox value={f.q} onSearchChange={(v) => set("q", v)} searchHint={`Numara, kumaş, müşteri ya da ${IS_EMRI_UST.ana.cumleBasi.yalin} no`} />
         <SelectChip id="ie-durum" label="Durum" value={f.durum === "TUMU" ? null : f.durum} options={STATUS_FILTER_OPTIONS} onChange={(v) => set("durum", v ?? "TUMU")} />
         <DayRangeChip id="ie-tarih" label="Tarih" from={f.from} to={f.to} onChange={({ from, to }) => setF((x) => ({ ...x, from, to }))} />
         {dirty && (
@@ -89,10 +91,10 @@ export function IsEmirleriPage() {
         {q.isLoading && <ListMessage>Yükleniyor…</ListMessage>}
         {q.isError && (
           <ListMessage>
-            İş emirleri yüklenemedi. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Yeniden dene</Button>
+            {IS_EMRI_UST.genel.cumleBasiCogul.yalin} yüklenemedi. <Button variant="link" size="sm" onClick={() => void q.refetch()}>Yeniden dene</Button>
           </ListMessage>
         )}
-        {!q.isLoading && !q.isError && rows.length === 0 && <ListMessage>{dirty ? "Süzgece uyan iş emri yok." : "Henüz iş emri yok."}</ListMessage>}
+        {!q.isLoading && !q.isError && rows.length === 0 && <ListMessage>{dirty ? `Filtreye uyan ${IS_EMRI_UST.genel.tekilKucuk} yok.` : `Henüz ${IS_EMRI_UST.genel.tekilKucuk} yok.`}</ListMessage>}
         {rows.length > 0 && <IsEmriTable rows={rows} onOpen={(r) => navigateActive(rowTarget(r))} />}
         <ListSentinel ref={scroll.sentinelRef} />
       </ListBody>
@@ -106,7 +108,7 @@ function SummaryStrip({ s }: { s: IsEmriSummary }) {
   return (
     <div data-testid="is-emri-summary">
       <BandStats
-        label="İş emri özeti"
+        label={`${IS_EMRI_UST.genel.cumleBasi.yalin} özeti`}
         items={[
           { key: "toplam", label: "Toplam", value: s.toplam },
           { key: "planlandi", label: "Planlandı", value: s.planlandi },

@@ -17,6 +17,7 @@ import { IS_EMIRLERI_QUERY_KEY, isEmriService } from "../service";
 import { anaIsEmriPath } from "../paths";
 import type { PlanBody, PlanPreview, PlanStage } from "../types";
 import { buildPlanBody, finishingErrors, submitMode, warpingErrors, type FinishingValues, type WarpingValues } from "./stages";
+import { IS_EMRI_UST } from "@/lib/terim";
 
 interface Input {
   stages: PlanStage[];
@@ -83,8 +84,8 @@ export function useCreateSubmit(i: Input) {
       const res = await isEmriService.createPlan({ ...pending.body, clientToken: attempt.token() });
       attempt.onSuccess();
       setPending(null);
-      for (const w of res.data.warnings ?? []) toast.warning(w);
-      toast.success(res.message ?? `Ana iş emri ${res.data.plan.planNumber} oluşturuldu.`);
+      // Zarfın `warnings`i apiClient yanıt interceptor'ında GENEL basılır (serverNotes tek kaynak); burada ikinci tost yok.
+      toast.success(res.message ?? `${IS_EMRI_UST.ana.cumleBasi.yalin} ${res.data.plan.planNumber} oluşturuldu.`);
       for (const k of [IS_EMIRLERI_QUERY_KEY, WEAVING_ORDERS_QUERY_KEY, "work-orders", "warp-beams"]) void qc.invalidateQueries({ queryKey: [k] });
       navigateActive(anaIsEmriPath(res.data.plan.id));
     });

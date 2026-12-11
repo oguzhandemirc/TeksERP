@@ -14,7 +14,7 @@
 export * from "./number-series-catalog.types";
 import type { NumberSeriesCatalogEntry } from "./number-series-catalog.types";
 import type { NumberSeries } from "@prisma/client";
-import { TERIM } from "./terim";
+import { IS_EMRI_UST, TERIM } from "./terim";
 import { MASTER_DATA_NUMBER_SERIES } from "./number-series-catalog-master";
 
 type NumberSeriesDateSegment = NumberSeries["dateSegment"];
@@ -304,7 +304,7 @@ export const NUMBER_SERIES_CATALOG: readonly NumberSeriesCatalogEntry[] = [
     seedWrap: true,
   },
   { key: "weavingOrder", scopedCounter: { durum: "hazir", not: "Üreteç `nextSeriesNo` yolundan geçiyor; kapsam damgası + çakışma atlaması tek yerde, advisory kilit numara üretiminden ÖNCE alınıyor (E2 üretim dilimi, 2026-09-23).", uretec: "services/helpers/weaving-order.helper.ts" }, panelGroup: "uretim", countTable: { model: "weavingOrder", field: "weavingOrderNumber", birim: "kayıt" }, label: "Dokuma iş emri no", seedPrefix: "DK", seedDateSegment: D, seedDigits: 4, seedSeparator: "" },
-  { key: "productionPlan", scopedCounter: { durum: "hazir", not: "Üreteç `nextSeriesNo` yolundan geçiyor; kapsam kilidi 8029 numaradan ÖNCE alınıyor (ana iş emri, 2026-12-11).", uretec: "services/helpers/production-plan.helper.ts" }, panelGroup: "uretim", countTable: { model: "productionPlan", field: "planNumber", birim: "kayıt" }, label: "Ana iş emri no", seedPrefix: "AE", seedDateSegment: D, seedDigits: 4, seedSeparator: "" },
+  { key: "productionPlan", scopedCounter: { durum: "hazir", not: "Üreteç `nextSeriesNo` yolundan geçiyor; kapsam kilidi 8029 numaradan ÖNCE alınıyor (ProductionPlan, 2026-12-11).", uretec: "services/helpers/production-plan.helper.ts" }, panelGroup: "uretim", countTable: { model: "productionPlan", field: "planNumber", birim: "kayıt" }, label: `${IS_EMRI_UST.ana.cumleBasi.yalin} no`, seedPrefix: "AE", seedDateSegment: D, seedDigits: 4, seedSeparator: "" },
   { key: "warpBeam", scopedCounter: { durum: "hazir", not: "Üreteç `nextSeriesNo` yolundan geçiyor; kapsam damgası + çakışma atlaması tek yerde, advisory kilit numara üretiminden ÖNCE alınıyor (E2 üretim dilimi, 2026-09-23).", uretec: "services/helpers/warp-beam.helper.ts" }, panelGroup: "uretim", countTable: { model: "warpBeam", field: "beamNo", birim: "kayıt" }, label: "Levent no", seedPrefix: "LV", seedDateSegment: D, seedDigits: 4, seedSeparator: "" },
   { key: "doffEvent", scopedCounter: { durum: "hazir", not: "Üreteç sayaç satırından (`reserveSeriesNo`) tx'ten ÖNCE rezerve ediyor; satır yoksa tohum `nextSeriesNo` ile aynı çekirdekten (kapsam damgası + çakışma atlaması), advisory kilit yok (Perf-4 B-03, 2026-10-13).", uretec: "services/helpers/machine-doff-open.helper.ts" }, panelGroup: "uretim", countTable: { model: "doffEvent", field: "code", birim: "kayıt" }, label: "Doff kodu", seedPrefix: "DF", seedDateSegment: D, seedDigits: 4, seedSeparator: "" },
   { key: "goodsReceipt", scopedCounter: { durum: "hazir", not: "Üreteç `nextSeriesNo` yolundan geçiyor: kapsam damgası + çakışma atlaması tek yerde (E2, 2026-09-23)." }, panelGroup: "depo-ticaret", countTable: { model: "goodsReceipt", field: "receiptNo", birim: "belge" }, label: "Mal kabul fiş no", seedPrefix: "MK", seedDateSegment: D, seedDigits: 4, seedSeparator: "" },

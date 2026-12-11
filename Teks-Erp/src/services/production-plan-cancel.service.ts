@@ -6,6 +6,7 @@
 // terbiye `softDelete` + `untouchedOnly`); başlamış alt belge iptal edilmez → 409 + liste. Ana iş emrinin
 // `cancelledAt` damgası canlı alt belgesi kalmayınca atomik claim'le (`cancelledAt IS NULL`) yazılır.
 // =============================================================================
+import { IS_EMRI_UST } from "../constants/terim";
 import prisma from "../lib/prisma";
 import { AppError } from "../utils/app-error";
 import { ApiResponse } from "../types/api.types";
@@ -35,7 +36,7 @@ const workOrderService = new WorkOrderService();
 
 async function loadPlan(id: string): Promise<PlanRowData> {
   const p = await prisma.productionPlan.findUnique({ where: { id }, select: PLAN_ROW_SELECT });
-  if (!p) throw AppError.notFound("Ana iş emri bulunamadı");
+  if (!p) throw AppError.notFound(`${IS_EMRI_UST.ana.cumleBasi.yalin} bulunamadı`);
   return p;
 }
 
@@ -95,13 +96,13 @@ export async function cancelProductionPlan(id: string, input: PlanCancelInput, a
   const { cancellable, blocking } = await classify(p);
   const wanted = input.ids ? new Set(input.ids) : null;
   const unknown = wanted ? [...wanted].filter((x) => ![...cancellable, ...blocking].some((r) => r.id === x)) : [];
-  if (unknown.length > 0) throw AppError.badRequest("Seçilen kayıtlardan bazıları bu ana iş emrine ait değil ya da zaten iptal.", { code: "PLAN_CHILD_UNKNOWN", ids: unknown });
+  if (unknown.length > 0) throw AppError.badRequest(`Seçilen kayıtlardan bazıları bu ${IS_EMRI_UST.ana.cekimKucuk.yonelme} ait değil ya da zaten iptal.`, { code: "PLAN_CHILD_UNKNOWN", ids: unknown });
   const blocked = wanted ? blocking.filter((r) => wanted.has(r.id)) : blocking;
   if (blocked.length > 0) {
     throw AppError.conflict("Başlamış alt belgeler iptal edilemez — önce kendi ekranlarından kapatın ya da seçimden çıkarın.", { code: "PLAN_HAS_STARTED_CHILDREN", blocking: blocked.map((r) => ({ kind: r.kind, id: r.id, number: r.number, status: r.status })) });
   }
   assertCancelAccess(wanted ? cancellable.filter((r) => wanted.has(r.id)) : cancellable, access);
-  const reason = input.reason?.trim() || `${p.planNumber} ana iş emri iptali`;
+  const reason = input.reason?.trim() || `${p.planNumber} ${IS_EMRI_UST.ana.tekilKucuk} iptali`;
   const targets = wanted ? cancellable.filter((r) => wanted.has(r.id)) : cancellable;
   // Sıra: terbiye → dokuma → levent (bağ yönünün tersi; levent taslağı dokuma bağıyla silinebilir).
   const order = { WORK_ORDER: 0, WEAVING_ORDER: 1, WARP_BEAM: 2, PLAN: 3 } as const;

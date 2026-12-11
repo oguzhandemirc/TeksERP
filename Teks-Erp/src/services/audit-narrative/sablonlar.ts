@@ -106,7 +106,7 @@ function olayFarkli(cekim: keyof TermCases, fiil: string): Sablon {
 
 /** Oluştur/düzenle/sil üçlüsü şablonlu tablolar (isimleri `audit-isimler.ts`te). */
 export const CUD_TABLOLARI = [
-  "ORDER", "PURCHASE_ORDER", "ROLL", "WORK_ORDER", "WEAVING_ORDER", "SHIPMENT", "SACK", "BATCH",
+  "ORDER", "PURCHASE_ORDER", "ROLL", "WORK_ORDER", "WEAVING_ORDER", "PRODUCTION_PLAN", "SHIPMENT", "SACK", "BATCH",
   "CHEQUE", "INVOICE", "PAYMENT", "SUBCONTRACTOR_DISPATCH", "SUBCONTRACTOR_RECEIPT", "DIRECT_SHIPMENT", "CONSIGNMENT_DISPATCH", "WARPING_ORDER",
   "SWATCH", "MANIFEST", "TRAVELER_CARD", "STOCK_COUNT", "WARP_BEAM", "CUSTOMER", "SUBCONTRACTOR",
   "users", "devices", "system_settings",

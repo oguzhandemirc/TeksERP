@@ -131,6 +131,13 @@ const MUAF: ReadonlyArray<{ dosya: string; neden: string }> = [
       "MODULE_DISABLED(iplik) verir (§4d); fason/hazır alım sarımı iplik satırı yazmaz. Route kapısı EKLENEMEZ.",
   },
   {
+    dosya: "routes/production-plan.routes.ts",
+    neden:
+      "ANA İŞ EMRİ (çekirdek, 2026-12-11). İplik dokunuşu SALT-OKUMADIR: devere aşaması `warp-beam.service` ile PLANNED " +
+      "levent doğurur (sarım yok, `applyYarnMovementTx` çağrılmaz); levent DTO'su lot listesini yarnMovements'tan okur. " +
+      "Kapı aşama başına serviste (`requireDevereEnabled` eşdeğeri modül sorusu); route kapısı tek aşamalı dokuma/terbiyeyi keserdi.",
+  },
+  {
     dosya: "routes/warp-beam-mount.routes.ts",
     neden:
       "LEVENT TEZGAH BAĞI (devere Faz 3) — `warp-beam.routes.ts`in ALT yönlendiricisi, aynı `requireDevereEnabled` " +

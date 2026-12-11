@@ -8,6 +8,8 @@ import { Prisma } from "@prisma/client";
 import {
   derivePlanStatus, planStatusGroup, warpBeamStatusGroup, weavingOrderStatusGroup, workOrderStatusGroup, type StatusGroup,
 } from "./production-plan.helper";
+import { IS_EMRI_UST } from "../../constants/terim";
+import { qtyText } from "./qty-text.helper";
 
 export type RowKind = "PLAN" | "WARP_BEAM" | "WEAVING_ORDER" | "WORK_ORDER";
 export interface UnifiedRow {
@@ -55,7 +57,7 @@ export type WeavingRowData = Prisma.WeavingOrderGetPayload<{ select: typeof WEAV
 export type WorkRowData = Prisma.WorkOrderGetPayload<{ select: typeof WORK_ROW_SELECT }>;
 export type PlanRowData = Prisma.ProductionPlanGetPayload<{ select: typeof PLAN_ROW_SELECT }>;
 
-const meters = (v: Prisma.Decimal | null): string | null => (v === null ? null : `${Number(v)} m`);
+const meters = (v: Prisma.Decimal | null): string | null => (v === null ? null : `${qtyText(v)} m`);
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
 
 export function beamRow(b: BeamRowData): UnifiedRow {
@@ -96,7 +98,7 @@ export function planRow(p: PlanRowData): UnifiedRow {
   const ends = children.map((c) => c.plannedEndDate).filter((d): d is string => d !== null).sort();
   const parts = [p.warpBeams.length > 0 ? `${p.warpBeams.length} levent` : null, children.find((c) => c.kind !== "WARP_BEAM")?.quantityLabel ?? null].filter(Boolean);
   return {
-    kind: "PLAN", id: p.id, number: p.planNumber, title: `${stageNames.join(" → ") || "Ana iş emri"}${item ? ` · ${item}` : ""}`,
+    kind: "PLAN", id: p.id, number: p.planNumber, title: `${stageNames.join(" → ") || IS_EMRI_UST.ana.cumleBasi.yalin}${item ? ` · ${item}` : ""}`,
     status: derived, statusGroup: planStatusGroup(derived), customerName: p.workOrders.find((o) => o.customer)?.customer?.name ?? null,
     quantityLabel: parts.length > 0 ? parts.join(" · ") : null, plannedEndDate: ends.length > 0 ? ends[ends.length - 1] : null,
     createdAt: p.createdAt.toISOString(), planId: p.id, planNumber: p.planNumber, children,

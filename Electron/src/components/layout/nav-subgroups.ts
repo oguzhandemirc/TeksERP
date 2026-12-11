@@ -7,7 +7,7 @@
 // bir kez. Görünürlük burada KARAR VERİLMEZ: girdi zaten süzülmüş listedir, boş grup düşer.
 // =============================================================================
 import type { OperationsVisibilityContext } from "@/pages/Operations/tile-config";
-import { TERIM, terimDokumaRejimi } from "@/lib/terim";
+import { IS_EMRI_UST, TERIM, terimDokumaRejimi } from "@/lib/terim";
 
 export interface NavSubgroupDef {
   key: string;
@@ -36,7 +36,7 @@ export const NAV_SUBGROUPS: Readonly<Record<string, readonly NavSubgroupDef[]>> 
   ],
   "/production": [
     // Tek iş emri (2026-12-11): bütün iş emirleri tek liste + tek oluştur girişi — sürecin başı.
-    { key: "is-emirleri", label: "İş Emirleri", paths: ["/is-emirleri", "/is-emirleri/yeni"] },
+    { key: "is-emirleri", label: IS_EMRI_UST.genel.cogul, paths: ["/is-emirleri", "/is-emirleri/yeni"] },
     // Devere: planla (sipariş, hesap) → yürüt (gövde iplikle gider, levent dolu döner) → izle (fasonda iplik, denye).
     { key: "devere", label: "Devere / Çözgü", paths: [OPS("fason-devere"), OPS("devere-donus"), OPS("cozgu-hesabi"), "/definitions/beam-bodies", OPS("warp-beams"), OPS("fasondaki-iplik"), "/reports/dokuma/levent-bitis-tahmini", "/reports/dokuma/denye-sapma", "/reports/dokuma/devereci-karnesi"] },
     {

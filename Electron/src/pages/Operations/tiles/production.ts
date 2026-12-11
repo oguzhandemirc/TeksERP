@@ -6,7 +6,7 @@ import { isMachineStopsVisible, machineStopsTitle } from "../MachineStops/stop-r
 import { isWeavingFloorVisible } from "../WeavingFloor/floor-regime";
 import { isLoomAlarmsVisible } from "../LoomAlarms/alarm-regime";
 import { isBeamForecastVisible, isDenierReportVisible, isWarpBeamsVisible, isWarperScorecardVisible } from "../WarpBeams/warp-beam-regime";
-import { TERIM, TERIM_AD } from "@/lib/terim";
+import { IS_EMRI_UST, TERIM, TERIM_AD } from "@/lib/terim";
 import { flagOffHint, flagSettingTrail } from "@/lib/flag-setting-path";
 import { isBeamBodiesVisible } from "@/pages/BeamBodies/beam-body-regime";
 import type { OperationsTile } from "../tile-config";
@@ -16,8 +16,8 @@ export const productionTiles: OperationsTile[] = [
     // Tek iş emri (D4, 2026-12-11): devere · dokuma · terbiye ve Ana iş emirleri tek listede. İzin route ile birebir
     // (okuma üçlüsünden biri); modül kapısı İş Emirleri ile aynı yüklem (dokuma/devere üretime bağımlı).
     key: "is-emirleri",
-    title: "İş Emirleri",
-    description: "Devere, dokuma ve terbiye iş emirleri tek listede; Ana iş emrinin aşamaları satırında (iş emri, ana iş emri, zincir)",
+    title: IS_EMRI_UST.genel.cogul,
+    get description() { return `Devere, ${TERIM.dokumaIsEmri.cogulKucuk} ve ${TERIM.terbiyeIsEmri.cogulKucuk} tek listede; ${IS_EMRI_UST.ana.cumleBasi.ilgi} aşamaları satırında (${IS_EMRI_UST.genel.tekilKucuk}, ${IS_EMRI_UST.ana.tekilKucuk}, zincir)`; },
     icon: ListTree,
     to: "/is-emirleri",
     group: "production",
@@ -29,7 +29,7 @@ export const productionTiles: OperationsTile[] = [
     // Tek giriş "İş emri oluştur" (D5): Nereden → Nereye; tek aşama bugünkü uçlara, zincir Ana iş emrine. Ayrı
     // Terbiye/Dokuma oluştur karoları buraya toplandı (adresleri yaşar; bu sayfadan ve kendi listelerinden açılır).
     key: "is-emri-olustur",
-    title: "İş emri oluştur",
+    title: `${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur`,
     description: "Devere, dokuma ya da terbiye — ya da dokumadan tambura zincir — tek sayfadan",
     icon: FilePlus2,
     to: "/is-emirleri/yeni",

@@ -11,7 +11,7 @@
 // §4 ZORUNLU KİP (bayraklar AÇIK; try içinde upsert, finally'de geri): işsiz sarım 400 BEAM_WEAVING_LINK_REQUIRED ·
 //    işsiz koşum 400 RUN_WEAVING_ORDER_REQUIRED · satırsız dokuma işi 400 WEAVING_ORDER_LINE_REQUIRED; bağlıyken geçer
 // §5 TABLET BAĞLAMI: takılı leventin işi ÖN-DOLGU (`suggestedFrom: MOUNTED_BEAM`), açık işler yalnız IN_HOUSE açık
-// §6 Y3 KOLON YOK: `Roll`/`WorkOrder`da `weavingOrderId` kolonu yok (şema taraması); yeni işte producedRollCount 0
+// §6 Y3: `Roll.weavingOrderId` yalnız doff'suz; `WorkOrder.weavingOrderId` (2026-12-11 ana iş emri) yalnız NULLABLE doğum bağı (beklenen girdi), top→iş yine tek okuyucu
 // Negatif sonda (kırmızı görüldü): `assertOrderLineLinkGate` `linkCount > 0` dalı kaldırılınca §4 "bağlıyken geçer"
 // ❌; `warpSpecMismatchWarning` `null` dönünce §3 uyarı ❌.
 // ⚠️ DB'ye YAZAR → `hedefDbEngeli()` ilk adım; temizlik yalnız `temizle`de; bayraklar `finally`de geri yüklenir.
@@ -207,7 +207,7 @@ async function main(): Promise<void> {
     // bilinmiyor); doff bağı ile aynı anda olamaz (CHECK XOR), okuyucu yine TEK (`weavingOrderOfRoll`, üçüncü dal `via:"ORDER"`).
     const xorMigration = readFileSync(join(__dirname, "..", "prisma", "migrations", "20261021200000_roll_weaving_order_link", "migration.sql"), "utf8");
     const okuyucu = readFileSync(join(__dirname, "..", "src", "services", "helpers", "weaving-order-of-roll.helper.ts"), "utf8");
-    check("⭐ `WorkOrder`da `weavingOrderId` kolonu YOK; `Roll.weavingOrderId` yalnız doff'suz A-yolu (CHECK `rolls_weaving_order_xor_ck`) ve top→iş yine tek okuyucu `weavingOrderOfRoll` (via ORDER)", !/^\s*weavingOrderId\s/m.test(modelBody("WorkOrder")) && /^\s*weavingOrderId\s+String\?\s+@db\.Uuid/m.test(modelBody("Roll")) && /rolls_weaving_order_xor_ck/.test(xorMigration) && /via: "ORDER"/.test(okuyucu));
+    check("⭐ `WorkOrder.weavingOrderId` yalnız NULLABLE doğum bağı (ana iş emri 2026-12-11, beklenen girdi; top→iş okuyucusu DEĞİL); `Roll.weavingOrderId` yalnız doff'suz A-yolu (CHECK `rolls_weaving_order_xor_ck`) ve top→iş yine tek okuyucu `weavingOrderOfRoll` (via ORDER)", /^\s*weavingOrderId\s+String\?\s+@db\.Uuid/m.test(modelBody("WorkOrder")) && /^\s*weavingOrderId\s+String\?\s+@db\.Uuid/m.test(modelBody("Roll")) && /rolls_weaving_order_xor_ck/.test(xorMigration) && /via: "ORDER"/.test(okuyucu));
     check("pivot + levent bağı şemada (yalnız ekleme)", /model WeavingOrderToOrderLine \{/.test(schema) && /^\s*weavingOrderId\s+String\?\s+@db\.Uuid/m.test(modelBody("WarpBeam")));
   } catch (e) {
     fail++;

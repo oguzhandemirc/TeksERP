@@ -48,7 +48,7 @@ const TAB_PERMISSION = { DEVERE: "warpbeam:read", DOKUMA: "weavingorder:read", T
  *     responses:
  *       200: { description: "{ items, nextCursor, summary }" }
  */
-router.get("/", requireAnyPermission(...Object.values(TAB_PERMISSION)), async (req: Request, res: Response, next: NextFunction) => {
+router.get("/", requireAnyPermission("warpbeam:read", "weavingorder:read", "workorder:read"), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const params = querySchema.parse(req.query);
     const p = req.user?.permissions ?? [];

@@ -9,7 +9,7 @@
 // =============================================================================
 
 /** Backend `tableName` → Türkçe modül adı. */
-import { TERIM } from "./terim";
+import { IS_EMRI_UST, TERIM } from "./terim";
 export const TABLE_LABELS: Record<string, string> = {
   NumberSeries: "Numara serisi",
   // Vadesi gelmemiş biçim değişikliği satırı (iptal edildiğinde denetime düşer).
@@ -238,6 +238,7 @@ export const TABLE_LABELS: Record<string, string> = {
   WARP_SPEC: "Çözgü Kartı",
   WARPING_ORDER: "Fason Devere Siparişi",
   WEAVING_ORDER: "Dokuma İş Emri",
+  get PRODUCTION_PLAN() { return `${IS_EMRI_UST.ana.tekil}`; },
   WEAVING_ORDER_TEMPLATE: "Özel Dokuma İş Emri Şablonu",
   WARP_BEAM: "Levent",
   WARP_BEAM_EVENT: "Levent Olayı",

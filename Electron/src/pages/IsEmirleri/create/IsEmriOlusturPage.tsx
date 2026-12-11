@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useFeatureFlags, useDokumaOrderLineLinkRequired } from "@/hooks/usePricingEnabled";
 import { flagSettingTrail } from "@/lib/flag-setting-path";
-import { TERIM } from "@/lib/terim";
+import { IS_EMRI_UST, TERIM } from "@/lib/terim";
+import { screenTitle } from "@/components/layout/screen-title";
 import { useOperationsVisibilityContext } from "@/pages/Operations/useOperationsVisibility";
 import { FabricFields, PartyFields, PlanFields } from "@/pages/Operations/WeavingOrders/WeavingOrderFormFields";
 import { WeavingOrderLinesSection } from "@/pages/Operations/WeavingOrders/WeavingOrderLinesSection";
@@ -73,7 +74,7 @@ export function IsEmriOlusturPage() {
   const multi = stages.length > 1 || s.mode === "PLAN";
   return (
     <PageShell>
-      <PageHeader title="İş emri oluştur" description="Nereden başlayıp nereye kadar gideceğini seç; yalnız gereken alanlar sorulur." parent={{ label: "İş Emirleri", to: IS_EMIRLERI_PATH }} />
+      <PageHeader title={screenTitle("/is-emirleri/yeni")} description="Nereden başlayıp nereye kadar gideceğini seç; yalnız gereken alanlar sorulur." parent={{ label: IS_EMRI_UST.genel.cogul, to: IS_EMIRLERI_PATH }} />
       <PageBody className="bg-muted/40 px-4 py-5 sm:px-6">
         <div className="mx-auto flex max-w-[90rem] flex-col gap-5">
           <FormCard title="Nereden → Nereye" icon={ArrowRight}>
@@ -116,8 +117,8 @@ export function IsEmriOlusturPage() {
             </FormCard>
           )}
           {multi && (
-            <FormCard title="Ana iş emri notu">
-              <Textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label="Ana iş emri notu" />
+            <FormCard title={`${IS_EMRI_UST.ana.cumleBasi.yalin} notu`}>
+              <Textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label={`${IS_EMRI_UST.ana.cumleBasi.yalin} notu`} />
             </FormCard>
           )}
           {s.problems.length > 0 && (
@@ -139,6 +140,6 @@ export function IsEmriOlusturPage() {
 }
 
 function modeText(mode: ReturnType<typeof useCreateSubmit>["mode"], n: number): string {
-  if (mode === "PLAN") return n > 1 ? `${n} aşamalı Ana iş emri — önce özet gösterilir` : "Devere Ana iş emri — önce özet gösterilir";
+  if (mode === "PLAN") return n > 1 ? `${n} aşamalı ${IS_EMRI_UST.ana.cumleBasi.yalin} — önce özet gösterilir` : `Devere ${IS_EMRI_UST.ana.cumleBasi.yalin} — önce özet gösterilir`;
   return "Tek aşama";
 }
