@@ -6,7 +6,7 @@ import { Sidebar } from "./Sidebar";
 import { useMenuContextStore } from "./menu-context";
 
 /**
- * T5 menü bölümleri: kök bölüm sayfasına gider, ok alt listeyi açar, alt liste bölüm sayfasıyla AYNI
+ * T5 menü bölümleri: kök satırına tık yalnız alt listeyi açar/kapatır (sayfa açmaz, 2026-12-11), alt liste bölüm sayfasıyla AYNI
  * süzgeçten gelir, görünür alt öğesi olmayan kök çizilmez; daraltılmış menüde alt liste yan panelde.
  */
 let perms: string[] = [];
@@ -73,12 +73,9 @@ describe("Sidebar — T5 bölüm kökleri", () => {
     expect(labels).not.toContain("Operasyon");
   });
 
-  it("⭐ köke tıklamak bölüm sayfasını açar; ok alt listeyi açar ve kapatır (gezinmez)", () => {
+  it("⭐ köke tıklamak bölüm sayfasını AÇMAZ; alt listeyi açar ve kapatır (aria-expanded)", () => {
     render(<Sidebar collapsed={false} />);
-    fireEvent.click(rootBtn("Satış")!);
-    expect(openTab).toHaveBeenLastCalledWith("/sales");
-    openTab.mockClear();
-    const toggle = screen.getByRole("button", { name: "Satış alt menüsü" });
+    const toggle = rootBtn("Satış")!;
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Siparişler")).toBeNull();
     fireEvent.click(toggle);
@@ -86,13 +83,16 @@ describe("Sidebar — T5 bölüm kökleri", () => {
     expect(openTab).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Siparişler"));
     expect(openTab).toHaveBeenLastCalledWith("/operations/orders");
+    openTab.mockClear();
     fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(openTab).not.toHaveBeenCalled();
     expect(screen.queryByText("Siparişler")).toBeNull();
   });
 
   it("⭐ alt liste izinle süzülür: izinsiz karo listede yok", () => {
     render(<Sidebar collapsed={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Satış alt menüsü" }));
+    fireEvent.click(rootBtn("Satış")!);
     expect(screen.getByText("Siparişler")).toBeInTheDocument();
     expect(screen.queryByText("Siparişe Yazılamayanlar")).toBeNull();
   });
@@ -108,7 +108,7 @@ describe("Sidebar — T5 bölüm kökleri", () => {
   it("alt sayfa açıkken bölüm kendiliğinden açık doğar ve alt öğe işaretlenir", () => {
     activePath = "/operations/orders/abc";
     render(<Sidebar collapsed={false} />);
-    expect(screen.getByRole("button", { name: "Satış alt menüsü" })).toHaveAttribute("aria-expanded", "true");
+    expect(rootBtn("Satış")!).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText("Siparişler").closest("button")).toHaveAttribute("aria-current", "page");
   });
 
@@ -132,7 +132,7 @@ describe("Sidebar — süreç alt grupları (2026-11-20)", () => {
   it("⭐ süreç alt grubu: bölüm açılınca grup başlığı, başlık tıklanınca ekranlar (2026-11-20)", () => {
     perms = ["roll:read", "shipping:read"];
     render(<Sidebar collapsed={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sevkiyat alt menüsü" }));
+    fireEvent.click(rootBtn("Sevkiyat")!);
     const head = subHead("Sevk Çıkışı");
     expect(head).toHaveAttribute("data-nav-subgroup");
     expect(head).toHaveAttribute("aria-expanded", "false");
@@ -160,22 +160,22 @@ describe("Sidebar — süreç alt grupları (2026-11-20)", () => {
   it("⭐ bölüm olmayan hub kökü (Maliyet) de açılır grup; alt öğeler palet filtresinden, alt gruplu", () => {
     perms = ["cost:read"];
     render(<Sidebar collapsed={false} />);
-    fireEvent.click(screen.getByRole("button", { name: "Maliyet alt menüsü" }));
+    fireEvent.click(rootBtn("Maliyet")!);
     fireEvent.click(subHead("Girdi Fiyatları"));
     // M6: alt grup başlığı + aynı adlı sekmeli ekran satırı.
     expect(screen.getAllByText("Girdi Fiyatları")).toHaveLength(2);
     expect(screen.getByText("Makine Saat Ücretleri")).toBeInTheDocument();
     // Raporlar alt listesiz kalır (kendi gezinmesi var).
-    expect(screen.queryByRole("button", { name: "Raporlar alt menüsü" })).toBeNull();
+    expect(rootBtn("Raporlar")).not.toHaveAttribute("aria-expanded");
   });
 
 });
 
 describe("Sidebar — aynı ekran iki kökte (menü bağlamı, 2026-11-23)", () => {
   const FI = "/operations/fasondaki-iplik";
-  // Bölüm kapsayıcısı: ok düğmesi → kök satırı → SectionNavItem sarmalı (alt liste burada).
+  // Bölüm kapsayıcısı: kök düğmesi → kök satırı → SectionNavItem sarmalı (alt liste burada).
   const fiIn = (root: string) => {
-    const box = screen.getByRole("button", { name: `${root} alt menüsü` }).parentElement!.parentElement!;
+    const box = rootBtn(root)!.parentElement!.parentElement!;
     return [...box.querySelectorAll<HTMLButtonElement>("[data-nav-child]")].find((b) => b.textContent?.includes("Fasondaki İplik")) ?? null;
   };
   beforeEach(() => {
@@ -190,24 +190,24 @@ describe("Sidebar — aynı ekran iki kökte (menü bağlamı, 2026-11-23)", () 
 
   it("⭐ bağlamsız açılış ekranın kendi kökünde (Üretim); Depo'dan tıklanınca Depo açık ve etkin kalır", () => {
     const { unmount } = render(<Sidebar collapsed={false} />);
-    expect(screen.getByRole("button", { name: "Üretim alt menüsü" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Depo alt menüsü" })).toHaveAttribute("aria-expanded", "false");
+    expect(rootBtn("Üretim")!).toHaveAttribute("aria-expanded", "true");
+    expect(rootBtn("Depo")!).toHaveAttribute("aria-expanded", "false");
     expect(document.querySelectorAll('[data-nav-child][aria-current="page"]')).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "Depo alt menüsü" }));
+    fireEvent.click(rootBtn("Depo")!);
     fireEvent.click(subHead("İplik ve Sarf"));
     const depoFi = fiIn("Depo")!;
     fireEvent.click(depoFi);
     expect(openTab).toHaveBeenLastCalledWith(FI);
-    expect(screen.getByRole("button", { name: "Depo alt menüsü" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: "Üretim alt menüsü" })).toHaveAttribute("aria-expanded", "false");
+    expect(rootBtn("Depo")!).toHaveAttribute("aria-expanded", "true");
+    expect(rootBtn("Üretim")!).toHaveAttribute("aria-expanded", "false");
     expect(fiIn("Depo")).toHaveAttribute("aria-current", "page");
     expect(useMenuContextStore.getState().byTab.t1).toMatchObject({ owner: "/warehouse", to: FI, ownerLabel: "Depo" });
 
     // F5 / yeniden çizim: sekmenin bağlamı korunur.
     unmount();
     render(<Sidebar collapsed={false} />);
-    expect(screen.getByRole("button", { name: "Depo alt menüsü" })).toHaveAttribute("aria-expanded", "true");
+    expect(rootBtn("Depo")!).toHaveAttribute("aria-expanded", "true");
     expect(fiIn("Depo")).toHaveAttribute("aria-current", "page");
   });
 });
