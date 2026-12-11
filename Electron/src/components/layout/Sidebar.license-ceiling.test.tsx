@@ -44,7 +44,7 @@ vi.mock("./sidebar-brand", () => ({ SidebarBrand: () => null, SidebarFooter: () 
 const nav = () => screen.getByRole("navigation");
 const rootBtn = (name: string) => within(nav()).queryAllByRole("button", { name: new RegExp(`^${name}`) }).find((b) => b.tagName === "BUTTON") ?? null;
 const salesChildren = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Satış alt menüsü" }));
+  fireEvent.click(rootBtn("Satış")!);
   return within(nav());
 };
 

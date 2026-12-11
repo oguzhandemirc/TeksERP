@@ -111,11 +111,42 @@ function useSectionOpen(item: NavItem, active: boolean) {
   return [open, setOpen] as const;
 }
 
-/** Genişletilmiş menüde bölüm kökü + açılır alt liste. */
+const COLLAPSE_MS = 200;
+
+function motionAllowed(): boolean {
+  // matchMedia yoksa (jsdom) animasyonsuz: kapanışta liste anında söküldüğü için davranış belirlenimli kalır.
+  return typeof window.matchMedia === "function" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Açılır liste DOM'da kalma süresi: açıkken + kapanış animasyonu boyunca; ilk çizimde açık olan animasyonsuz doğar. */
+function useCollapseMount(open: boolean) {
+  const [mounted, setMounted] = useState(open);
+  const [animateIn, setAnimateIn] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setAnimateIn(!mounted && motionAllowed());
+      setMounted(true);
+      return;
+    }
+    if (!motionAllowed()) {
+      setMounted(false);
+      return;
+    }
+    const t = setTimeout(() => setMounted(false), COLLAPSE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnız aç/kapa geçişinde
+  }, [open]);
+  return { mounted: mounted || open, closing: mounted && !open, animateIn };
+}
+
+/**
+ * Genişletilmiş menüde bölüm kökü + açılır alt liste. Kök satırına tık (Enter/Space dahil) YALNIZ aç/kapa —
+ * bölüm kart sayfası sekme açmaz; o sayfa adresiyle, komut paletinden ve sağ tık menüsünden açılır (2026-12-11).
+ */
 export function SectionNavItem({ item }: { item: NavItem }) {
-  const target = useRowTarget(item);
   const { active, activeChild } = useSectionState(item);
   const [open, setOpen] = useSectionOpen(item, active);
+  const { mounted, closing, animateIn } = useCollapseMount(open);
   // Kökün KENDİ sayfası seçiliyse dolu degrade; alt öğesi seçiliyse kök yalnız vurgulanır (tek dolu satır).
   const selfActive = active && activeChild === null;
   const parentActive = active && !selfActive;
@@ -133,37 +164,42 @@ export function SectionNavItem({ item }: { item: NavItem }) {
         <NavContextMenu to={item.to} label={item.label} disabled={Boolean(item.offHint)}>
           <button
             type="button"
-            {...target}
+            data-nav-toggle=""
+            aria-expanded={open}
             aria-current={selfActive ? "page" : undefined}
-            className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-lg pl-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setOpen(!open)}
+            className="flex h-full min-w-0 flex-1 items-center gap-3 rounded-lg pl-1.5 pr-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <IconTile icon={item.icon} tone={navTone(item)} size="sm" />
             <span className="flex-1 truncate">{item.label}</span>
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 opacity-70 transition-transform duration-200 ease-out motion-reduce:transition-none",
+                !open && "-rotate-90",
+              )}
+              aria-hidden
+            />
           </button>
         </NavContextMenu>
-        <button
-          type="button"
-          data-nav-toggle=""
-          aria-expanded={open}
-          aria-label={`${item.label} alt menüsü`}
-          onClick={() => setOpen(!open)}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md opacity-70 hover:bg-sidebar-accent hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <ChevronDown
-            className={cn(
-              "h-4 w-4 transition-transform duration-200 motion-reduce:transition-none",
-              !open && "-rotate-90",
-            )}
-            aria-hidden
-          />
-        </button>
       </div>
-      {open ? (
-        <ChildList
-          item={item}
-          activeChild={activeChild}
-          className="mb-1 ml-[1.35rem] mt-1 border-l-2 border-sidebar-border pl-2.5"
-        />
+      {mounted ? (
+        <div
+          data-nav-collapse={closing ? "closing" : "open"}
+          inert={closing || undefined}
+          className={cn(
+            "grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+            closing ? "grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100",
+            animateIn && "starting:grid-rows-[0fr] starting:opacity-0",
+          )}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <ChildList
+              item={item}
+              activeChild={activeChild}
+              className="mb-1 ml-[1.35rem] mt-1 border-l-2 border-sidebar-border pl-2.5"
+            />
+          </div>
+        </div>
       ) : null}
     </div>
   );
