@@ -88,7 +88,7 @@
 
 - [ÇEKİRDEK] `Roll.doffEventId` ve `MachineRun.weavingOrderId` null'lanmaz.
 - [ÇEKİRDEK] `plannedM` işi kapatmaz.
-- [ÇEKİRDEK] Dokuma işine sipariş bağı açma.
+- [ÇEKİRDEK] Dokuma işini siparişe kolonla bağlama; bağ yalnız `WeavingOrderToOrderLine` pivotu (Y1).
 - [ÇEKİRDEK] Duruş sayaçlarını çoğullaştırma; kırılım `beamSlot`.
 
 ### Kararlar
