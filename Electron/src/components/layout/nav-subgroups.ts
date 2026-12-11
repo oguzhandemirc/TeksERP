@@ -26,7 +26,7 @@ const OPS = (k: string) => `/operations/${k}`;
 /** Kök yolu → alt gruplar. Tanımı olmayan kök düz liste çizer (tek adsız grup). */
 export const NAV_SUBGROUPS: Readonly<Record<string, readonly NavSubgroupDef[]>> = {
   "/sales": [
-    { key: "satis", label: "", paths: ["/cost/quotes", OPS("orders"), OPS("product-balance"), OPS("allocation-repair")] },
+    { key: "satis", label: "", paths: ["/cost/quotes", OPS("orders"), OPS("operasyon-merkezi"), OPS("product-balance"), OPS("allocation-repair")] },
   ],
   "/warehouse": [
     { key: "mal-kabul", label: "Satın Alma / Mal Kabul", paths: [OPS("purchase-orders"), OPS("goods-receipts"), OPS("gelen-belgeler")] },
@@ -36,7 +36,8 @@ export const NAV_SUBGROUPS: Readonly<Record<string, readonly NavSubgroupDef[]>> 
   ],
   "/production": [
     // Tek iş emri (2026-12-11): bütün iş emirleri tek liste + tek oluştur girişi — sürecin başı.
-    { key: "is-emirleri", label: IS_EMRI_UST.genel.cogul, paths: ["/is-emirleri", "/is-emirleri/yeni"] },
+    // Operasyon Merkezi Satış'ın ekranıdır; zinciri izleyen üretim de burada bulsun (çapraz listeleme).
+    { key: "is-emirleri", label: IS_EMRI_UST.genel.cogul, paths: ["/is-emirleri", "/is-emirleri/yeni", OPS("operasyon-merkezi")] },
     // Devere: planla (sipariş, hesap) → yürüt (gövde iplikle gider, levent dolu döner) → izle (fasonda iplik, denye).
     { key: "devere", label: "Devere / Çözgü", paths: [OPS("fason-devere"), OPS("devere-donus"), OPS("cozgu-hesabi"), "/definitions/beam-bodies", OPS("warp-beams"), OPS("fasondaki-iplik"), "/reports/dokuma/levent-bitis-tahmini", "/reports/dokuma/denye-sapma", "/reports/dokuma/devereci-karnesi"] },
     {

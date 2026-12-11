@@ -67,6 +67,9 @@ async function main(): Promise<void> {
     weavingOrderIds.push(dk.id);
     await prisma.machineRun.create({ data: { machineId: ids.machine, startedAt: new Date(Date.now() - 3600_000), endedAt: new Date(), weavingOrderId: dk.id, producedM: "200" } });
     await prisma.machineRun.create({ data: { machineId: ids.machine, startedAt: new Date(Date.now() - 7200_000), endedAt: new Date(Date.now() - 3700_000), weavingOrderId: dk.id, producedM: "999", revokedAt: new Date() } });
+    // 2026-12-11: üretilen metre = işten doğan top (`weavingProducedM`); koşum metresi artık sayılmaz → top 180 m
+    const wovenRoll = await prisma.roll.create({ data: { barcode: `${T}-RW`, itemId: ids.item, initialQty: 180, currentQty: 180, status: RollStatus.STOCK, entrySource: RollEntrySource.SEMI_FINISHED, weavingOrderId: dk.id }, select: { id: true } });
+    rollIds.push(wovenRoll.id);
     // dokuma işi 2: line2'ye bağlı, plan YOK
     const dk2 = (await createWeavingOrder({ itemId: ids.item, executionKind: WeavingExecutionKind.IN_HOUSE, warpSpecId: ids.spec, orderLines: [{ orderLineId: ids.line2 }] })).data;
     weavingOrderIds.push(dk2.id);
@@ -87,7 +90,7 @@ async function main(): Promise<void> {
     const s1 = r.satirlar.find((x) => x.orderLineId === ids.line1);
     check("satır var; müşteri/kumaş/sipariş no", !!s1 && s1.musteri.id === ids.customer && s1.kumas.id === ids.item && s1.siparis.no === `${T}-SIP` && s1.siparisM === 300 && s1.sevkM === 0, JSON.stringify(s1 && { m: s1.musteri.ad, k: s1.kumas.ad, q: s1.siparisM }));
     check("⭐ iş emri: no + durum + adım = ACTIVE adımın istasyonu (KK1)", s1?.isEmri?.no === `${T}-WO` && s1.isEmri.durum === "IN_PROGRESS" && s1.isEmri.adim === `${T}-KK1`, JSON.stringify(s1?.isEmri));
-    check("⭐ dokuma: Σkoşum 200 (iptal 999 sayılmaz) / plan 500 → %40; durum işin kendisi", s1?.dokuma?.dokunanM === 200 && s1.dokuma.planM === 500 && s1.dokuma.ilerlemePct === 40 && s1.dokuma.no === dk.weavingOrderNumber, JSON.stringify(s1?.dokuma));
+    check("⭐ dokuma: doğan top 180 (koşum 200/999 sayılmaz) / plan 500 → %36; durum işin kendisi", s1?.dokuma?.dokunanM === 180 && s1.dokuma.planM === 500 && s1.dokuma.ilerlemePct === 36 && s1.dokuma.no === dk.weavingOrderNumber, JSON.stringify(s1?.dokuma));
     check("⭐ levent: en ileri canlı levent (planlı) + kalan defterden (sarılmadı → 0)", s1?.levent?.id === b1.id && s1.levent.durum === "PLANNED" && s1.levent.kalanM === 0, JSON.stringify(s1?.levent));
     check("durum DEVAM (bağ var, gecikme yok, sevk yok)", s1?.durum === "DEVAM" && s1.gecikmeGun === null);
     check("moduller.devere true", r.moduller.devere === true);
@@ -131,7 +134,7 @@ async function main(): Promise<void> {
     const rK = await getProductionChain();
     const k1 = rK.satirlar.find((x) => x.orderLineId === ids.line1)!;
     check("⭐ satırda `levent` anahtarı HİÇ yok; kovada issizLevent yok; moduller.devere false", !("levent" in k1) && !("issizLevent" in rK.kovalar) && rK.moduller.devere === false, JSON.stringify(Object.keys(k1)));
-    check("öteki alanlar aynen (iş emri + dokuma)", k1.isEmri?.no === `${T}-WO` && k1.dokuma?.ilerlemePct === 40);
+    check("öteki alanlar aynen (iş emri + dokuma)", k1.isEmri?.no === `${T}-WO` && k1.dokuma?.ilerlemePct === 36);
   } finally {
     await temizle();
     await prisma.$disconnect();

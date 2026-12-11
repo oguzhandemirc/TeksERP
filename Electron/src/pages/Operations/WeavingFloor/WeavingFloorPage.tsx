@@ -18,7 +18,7 @@ import { formatFactory } from "@/lib/factory-time";
 import { useLoomFloorLive } from "./useLoomFloorLive";
 import { WeavingFloorView } from "./WeavingFloorView";
 import { readTvSound, useTvAlarmSound, writeTvSound } from "./tv-alarm-sound";
-import type { TvSoundControl } from "./TvExit";
+import type { TvSoundControl } from "@/components/monitor/TvExit";
 import { buildTezgahTvUrl, closeTezgahTvWindow, exitTezgahTvHere, isSeparateTvWindow, openTezgahTvHere } from "./tv-entry";
 
 /** Tazeleme koptuğunda eldeki veri gösterilir ama yaşı açıkça yazılır. */

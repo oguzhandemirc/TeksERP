@@ -67,11 +67,13 @@ export async function withResolvedColorNames(order: OrderWithLines, withMaster: 
     }
   }
 
-export async function getOrderShipments(orderId: string): Promise<ApiResponse<OrderShipmentsResult>> {
+/** Siparişin sevkiyatları; `orderLineId` verilirse yalnız o kalemin payı (Operasyon Merkezi detayı, aynı motor). */
+export async function getOrderShipments(orderId: string, orderLineId?: string): Promise<ApiResponse<OrderShipmentsResult>> {
+    const lineScope = orderLineId ? { orderLineId, orderLine: { orderId } } : { orderLine: { orderId } };
     // ── Kaynak A: çuval sevkiyatı ──
     const sackAllocs = await prisma.sackAllocation.findMany({
       where: {
-        orderLine: { orderId },
+        ...lineScope,
         sack: { shipment: { status: { not: ShipmentStatus.CANCELLED } } },
         ...ACTIVE_SACK_ALLOCATION,
       },
@@ -118,7 +120,7 @@ export async function getOrderShipments(orderId: string): Promise<ApiResponse<Or
 
     // ── Kaynak B: fason direkt sevk ──
     const directAllocs = await prisma.subcontractorDirectShipAllocation.findMany({
-      where: { orderLine: { orderId } },
+      where: lineScope,
       select: {
         qty: true,
         directShipmentId: true,
