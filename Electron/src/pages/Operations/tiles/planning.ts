@@ -1,5 +1,5 @@
 // Satış karoları (menü kökü Satış, `/sales`; sıra = hub sırası). Teklifler Maliyet karolarında durur, bölüme `sections.ts` ekler.
-import { Scale, ShoppingCart, Wrench } from "lucide-react";
+import { MonitorPlay, Scale, ShoppingCart, Wrench } from "lucide-react";
 import { isProductBalanceVisible } from "../production-regime";
 import { flagOffHint } from "@/lib/flag-setting-path";
 import type { OperationsTile } from "../tile-config";
@@ -12,6 +12,16 @@ export const planningTiles: OperationsTile[] = [
     description: "Müşteri siparişleri ve termin takibi",
     icon: ShoppingCart,
     to: "/operations/orders",
+    group: "planning",
+    permission: "order:read",
+  },
+  {
+    // Operasyon Merkezi: sipariş kalemi başına üretim zinciri (tek monitör). Route ile AYNI izin.
+    key: "operasyon-merkezi",
+    title: "Operasyon Merkezi",
+    description: "Açık siparişlerin üretim zinciri ve termin riski tek tabloda",
+    icon: MonitorPlay,
+    to: "/operations/operasyon-merkezi",
     group: "planning",
     permission: "order:read",
   },

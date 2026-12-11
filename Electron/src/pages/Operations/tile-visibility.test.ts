@@ -272,6 +272,8 @@ describe("karo bağlantıları", () => {
       // 2026-11-08 F10: Fason Kokpiti — fason modül anahtarı YOK (`planlanan:fason`); izin subcontractor/workorder:read.
       "fason-kokpiti",
       "kartela",
+      // 2026-12-11: Operasyon Merkezi — çekirdek sipariş ekranı; zincir alanları uçta izinle düşer.
+      "operasyon-merkezi",
       "orders",
       "relabel-station",
       "returns",
