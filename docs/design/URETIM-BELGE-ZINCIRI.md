@@ -83,16 +83,21 @@ tüketilir, onay ise sonunda gelir ve stok farkı doğar. **Dokuma tam bu sını
 | BMSvision WeaveMaster (MES) | Planboard (grafik çizelge) | Tezgahtaki emir | Ayrı modül olarak doğrulanamadı | **Evet** — planlayıcı emirleri gerçek zamanlı güncellenir | `MachineRun` ↔ `WeavingOrder` (bugün opsiyonel) |
 | TR dikeyleri (Uyumsoft · Nebim) | Üretim planı / bölüm planı | İş emri ("temel veri birimi") | **doğrulanamadı** | Emir + bölüm bazlı takip | `WorkOrder` |
 
-## 2. BUGÜNKÜ ZEMİN (ölçüldü 2026-09-18)
+## 2. BUGÜNKÜ ZEMİN (ölçüldü 2026-09-18; tablo 2026-12-11'de güncellendi)
+
+> **Güncel (2026-12-11):** Y1 (`WeavingOrderToOrderLine` pivotu), Y2 (`WarpBeam.weavingOrderId`) ve Y3
+> (`WorkOrder.weavingOrderId`) uygulandı; üstte opsiyonel **Ana iş emri** (`ProductionPlan`, `AE`, alt belgelerde
+> nullable `planId`) belgeleri birleştirmeden zinciri tek seferde doğurur (arşiv `2026-12.md` "Ana iş emri").
+> Aşağıdaki "YOK/✘" ifadeleri 2026-09-18 ölçümüdür; tablo sütunları bugünkü hâli gösterir.
 
 | Belge | Ne taşıyor | Neye BAĞLI | Neye bağlı DEĞİL |
 |---|---|---|---|
-| `WeavingOrder` | kumaş · renk? · çözgü kartı? · `plannedM` (HEDEF, tetik değil) · `executionKind` IN_HOUSE/SUBCONTRACTED (+ fasoncu XOR) · durum · plan tarihleri · kapanış/iptal | tezgah koşumları (`MachineRun.weavingOrderId`), fason sevk/kabul | **sipariş satırı YOK · iş emri YOK** |
-| `WarpBeam` | çözgü kartı · köken (IN_HOUSE/PURCHASED/SUBCONTRACT/CONSIGNED) · durum · takılıysa makine+yuva | takıldığı makine (yalnız MOUNTED'da), iplik lotu olayları | **dokuma işi kolonu HİÇ YOK** — bağ yalnız *makine ∩ zaman penceresi*nden türetilir |
+| `WeavingOrder` | kumaş · renk? · çözgü kartı? · `plannedM` (HEDEF, tetik değil) · `executionKind` IN_HOUSE/SUBCONTRACTED (+ fasoncu XOR) · durum · plan tarihleri · kapanış/iptal | tezgah koşumları (`MachineRun.weavingOrderId`), fason sevk/kabul, sipariş satırları (`WeavingOrderToOrderLine`, Y1), ana iş emri (`planId?`) | terbiye iş emri yalnız ters yönden (`WorkOrder.weavingOrderId`, Y3) |
+| `WarpBeam` | çözgü kartı · köken (IN_HOUSE/PURCHASED/SUBCONTRACT/CONSIGNED) · durum · takılıysa makine+yuva | takıldığı makine (yalnız MOUNTED'da), iplik lotu olayları, dokuma işi (`weavingOrderId?`, Y2), ana iş emri (`planId?`) | — (stoğa/serbest levent meşru) |
 | `MachineRun` | tezgah · hat · başlangıç/bitiş · terimler | `weavingOrderId` **NULLABLE** | — (bağsız koşum bugün MEŞRU) |
 | `DoffEvent` | indirilen kumaş anı | `machineRunId` (opsiyonel) | `weavingOrderId` **kolon değil** (koşumdan türer) |
 | `Roll` (KK1) | `entrySource=WEAVING` + `doffEventId` | rotadaki adım (`currentStepId`) | doğrudan iş emri kolonu yok |
-| `WorkOrder` | tip `ORDER_PRODUCTION`/`STOCK_PRODUCTION` · durum · plan | `WorkOrderToOrderLine` (tahsis + koparma damgası) | dokuma işine bağ YOK |
+| `WorkOrder` | tip `ORDER_PRODUCTION`/`STOCK_PRODUCTION` · durum · plan | `WorkOrderToOrderLine` (tahsis + koparma damgası), dokuma işi (`weavingOrderId?`, Y3), ana iş emri (`planId?`) | — (dışarıdan gelen top meşru) |
 
 **Zincirin bugünkü hâli:** `OrderLine → WorkOrder` ✔ · `WeavingOrder → MachineRun → DoffEvent → Roll`
 ✔ (aşağı doğru) · **`OrderLine/WorkOrder ↔ WeavingOrder` ✘** · **`WeavingOrder ↔ WarpBeam` ✘**.
@@ -136,7 +141,7 @@ WeavingOrder ──(YENİ, opsiyonel)──→ WarpBeam      DoffEvent ─→ Ro
 |---|---|---|---|
 | Y1 | `WeavingOrder.orderLineId?` (ya da `WorkOrderToOrderLine` emsali bir pivot) | "bu dokuma işi hangi siparişi besliyor" | HAYIR — stoka dokuma meşru |
 | Y2 | `WarpBeam.weavingOrderId?` | "bu levent hangi iş için sarıldı" | HAYIR — stoğa/serbest levent meşru |
-| Y3 | `WorkOrder.weavingOrderId?` (ya da `Roll` üzerinden türetme) | "bu top hangi dokuma işinden doğdu" | HAYIR — dışarıdan gelen top meşru |
+| Y3 | `WorkOrder.weavingOrderId?` (ya da `Roll` üzerinden türetme) — **UYGULANDI 2026-12-11** (kolon; ana iş emri zincirinde dolar) | "bu top hangi dokuma işinden doğdu" | HAYIR — dışarıdan gelen top meşru |
 
 ⚠️ **Y1 için pivot mu kolon mu**, MV kapılarıyla §7'de cevaplanıyor: bir dokuma işi birden çok
 sipariş satırını besleyebiliyorsa (kısmi tahsis) `WorkOrderToOrderLine` emsali **pivot** doğru;

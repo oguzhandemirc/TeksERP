@@ -456,6 +456,7 @@ export const updateSchema = z.strictObject({
   reportsClosedKeys: z.array(z.string()).optional(),
   targetQuantityEnabled: z.boolean().optional(),
   targetWidthEnabled: z.boolean().optional(),
+  workOrderChainEnabled: z.boolean().optional(),
   rawWidthEnabled: z.boolean().optional(),
   kk1WeightEntryEnabled: z.boolean().optional(),
   // kk1.duplicateGuardEnabled — ham girişte mükerrer top tuzağı (default FALSE).

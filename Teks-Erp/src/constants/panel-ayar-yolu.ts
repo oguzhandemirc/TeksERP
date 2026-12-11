@@ -57,6 +57,7 @@ export const PANEL_SETTING_ROW = {
   financeExpenseAllocationField: { ekran: "finance", baslik: "Masrafı makineye / işe bağlama" },
   financeAutoAllocateOnPaymentEnabled: { ekran: "finance", baslik: "Tahsilat/ödemeyi en eski faturalara otomatik kapat (FIFO)" },
   orderProductionProposal: { ekran: "orders", baslik: "Siparişten üretim önerisi" },
+  workOrderChainEnabled: { ekran: "work-orders", baslik: "Aşama zinciri" },
 } as const satisfies Record<string, { ekran: PanelSettingScreen; baslik: string }>;
 
 export type PanelSettingRow = keyof typeof PANEL_SETTING_ROW;

@@ -109,6 +109,7 @@ export const HEPSI_ACIK: Readonly<Record<string, AcikGirdisi>> = {
   productionCancelReasonRequired: A(true),
   targetQuantityEnabled: A(true),
   targetWidthEnabled: A(true),
+  workOrderChainEnabled: A(true), // çok aşamalı ana iş emri ucunu açar
   rawWidthEnabled: A(true),
   kursunBypassEnabled: A(true),
   kursunMeterCapture: A("IN_OUT"), // giriş + çıkış: iki okuma yolunu da işletir

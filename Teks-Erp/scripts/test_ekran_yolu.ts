@@ -22,7 +22,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as ts from "typescript";
 import { PANEL_EKRAN, YOL_AYRACI, ekranYolu, type PanelEkran } from "../src/constants/panel-ekran-yolu";
-import { TERIM, TERIM_AD } from "../src/constants/terim";
+import { IS_EMRI_UST, TERIM, TERIM_AD } from "../src/constants/terim";
 import { hubKaroDosyalari } from "./lib/panel-karo-dosyalari";
 
 let pass = 0;
@@ -83,13 +83,14 @@ function kaynak(rel: string): ts.SourceFile {
   return ts.createSourceFile(rel, fs.readFileSync(tam, "utf8"), ts.ScriptTarget.Latest, true, rel.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
 }
 
-/** `TERIM.a.b` · `TERIM_AD.a` → değer; çözülemezse null. */
+/** `TERIM.a.b` · `TERIM_AD.a` · `IS_EMRI_UST.a.b` (tek iş emri üst adı) → değer; çözülemezse null. */
 function terimCoz(e: ts.Expression): string | null {
   const zincir: string[] = [];
   let n: ts.Expression = e;
   while (ts.isPropertyAccessExpression(n)) { zincir.unshift(n.name.text); n = n.expression; }
-  if (!ts.isIdentifier(n) || (n.text !== "TERIM" && n.text !== "TERIM_AD")) return null;
-  let v: unknown = n.text === "TERIM" ? TERIM : TERIM_AD;
+  const kokler: Record<string, unknown> = { TERIM, TERIM_AD, IS_EMRI_UST };
+  if (!ts.isIdentifier(n) || !(n.text in kokler)) return null;
+  let v: unknown = kokler[n.text];
   for (const k of zincir) v = (v as Record<string, unknown> | undefined)?.[k];
   return typeof v === "string" ? v : null;
 }

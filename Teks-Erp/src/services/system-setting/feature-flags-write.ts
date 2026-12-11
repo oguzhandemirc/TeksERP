@@ -15,7 +15,7 @@ import { settingScreenPath } from "../../constants/panel-ayar-yolu";
 import { MODULE_DEPENDENCIES, MODULE_LABELS } from "../../constants/module-flags";
 import { licenseModuleError } from "../../lib/license/module-ceiling";
 import { ApiResponse } from "../../types/api.types";
-import { TERIM } from "../../constants/terim";
+import { IS_EMRI_UST, TERIM } from "../../constants/terim";
 import { FINISHING_KG_BASES, type FinishingKgBasis } from "../helpers/fabric-cost-kg.helper";
 import { COST_WASTE_METHODS, type CostWasteMethod } from "../helpers/fabric-cost-types.helper";
 import { REPORT_BY_KEY, isRetiredReportKey } from "../../constants/report-catalog";
@@ -1016,6 +1016,11 @@ export async function setFeatureFlags(
         `${TERIM.terbiyeIsEmri.cumleBasi.yalin} formunda hedef metraj alanını göster`,
         userId
       );
+    }
+
+    if (Object.prototype.hasOwnProperty.call(input, "workOrderChainEnabled")) {
+      if (typeof input.workOrderChainEnabled !== "boolean") throw AppError.badRequest("workOrderChainEnabled boolean olmalı");
+      await this.set(SETTING_KEYS.WORK_ORDER_CHAIN_ENABLED, input.workOrderChainEnabled, `${IS_EMRI_UST.ana.cumleBasi.yalin} zinciri (devere → dokuma → terbiye tek seferde)`, userId);
     }
 
     if (Object.prototype.hasOwnProperty.call(input, "targetWidthEnabled")) {

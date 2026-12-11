@@ -65,6 +65,9 @@ const createWeavingOrderSchema = z
   })
   .strict();
 
+/** Ana iş emri zincirinin dokuma aşaması — create şeması eksi token ve sipariş bağı (bağ plan gövdesinden). */
+export const weavingStageSchema = createWeavingOrderSchema.omit({ clientToken: true, orderLines: true }).strict();
+
 const updateWeavingOrderSchema = createWeavingOrderSchema.omit({ clientToken: true }).partial().strict();
 
 const cancelWeavingOrderSchema = z.object({ reason: z.string().trim().min(1).max(300) }).strict();

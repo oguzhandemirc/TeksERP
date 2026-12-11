@@ -50,6 +50,7 @@ export const NUMBER_SERIES_CODE_CAPACITY: Readonly<Record<string, number>> = {
   batchShort: 64, // batch.batchNumber (aynı kolon; iki rejim BİRBİRİNİ DIŞLAR)
   weavingOrder: 64, // weavingOrder.weavingOrderNumber
   warpBeam: 32, // warpBeam.beamNo
+  productionPlan: 32, // productionPlan.planNumber
   doffEvent: 32, // doffEvent.code
   goodsReceipt: 32, // goodsReceipt.receiptNo
   purchaseOrder: 32, // purchaseOrder.orderNo

@@ -378,6 +378,8 @@ export const SETTING_KEYS = {
   WORKORDER_TARGET_QUANTITY_ENABLED: "workorder.targetQuantityEnabled",
   /** İş emri formunda "hedef en" kutusu gösterilsin mi. Default TRUE (bugünkü davranış). */
   WORKORDER_TARGET_WIDTH_ENABLED: "workorder.targetWidthEnabled",
+  /** Ana iş emri zinciri (devere → dokuma → terbiye tek seferde). Default false = bugünkü tek aşamalı iş emri. */
+  WORK_ORDER_CHAIN_ENABLED: "isEmri.zincir",
   /** KK1 ham kumaş girişinde "en" alanı gösterilsin mi. Default false (ham en önemsiz). */
   KK1_RAW_WIDTH_ENABLED: "kk1.rawWidthEnabled",
   /** KK1 ham kumaş girişinde "ağırlık (kg)" alanı gösterilsin mi. Default false.

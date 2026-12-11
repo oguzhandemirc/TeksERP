@@ -198,6 +198,9 @@ import { WorkOrdersPage } from "@/pages/Operations/WorkOrders/WorkOrdersPage";
 import { WorkOrderEventsPage } from "@/pages/Operations/WorkOrderEvents/WorkOrderEventsPage";
 import { WorkOrderDetailPage } from "@/pages/Operations/WorkOrders/WorkOrderDetailPage";
 import { WorkOrderFormPage } from "@/pages/Operations/WorkOrders/WorkOrderFormPage";
+import { IsEmirleriPage } from "@/pages/IsEmirleri/list/IsEmirleriPage";
+import { IsEmriOlusturPage } from "@/pages/IsEmirleri/create/IsEmriOlusturPage";
+import { AnaIsEmriDetayPage } from "@/pages/IsEmirleri/detail/AnaIsEmriDetayPage";
 import { RollsPage } from "@/pages/Operations/Rolls/RollsPage";
 import { KursunDagitimPage } from "@/pages/Operations/KursunDagitim/KursunDagitimPage";
 import { MeterDeviationsPage } from "@/pages/Operations/KursunMeterDeviations/MeterDeviationsPage";
@@ -1513,6 +1516,32 @@ export const contentRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute requirePermission="shipping:repair-allocation">
         <AllocationRepairPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // Tek iş emri (D4/D5): birleşik liste + tek oluştur sayfası + Ana iş emri detayı. Karo izinleriyle BİREBİR
+    // (`is-emirleri` okuma üçlüsü, `is-emri-olustur` yazma üçlüsü); modül kapısı `ROUTE_MODULE` (`is-emirleri`).
+    path: "is-emirleri",
+    element: (
+      <ProtectedRoute requireAnyPermission={["workorder:read", "weavingorder:read", "warpbeam:read"]}>
+        <IsEmirleriPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "is-emirleri/yeni",
+    element: (
+      <ProtectedRoute requireAnyPermission={["workorder:write", "weavingorder:write", "warpbeam:write"]}>
+        <IsEmriOlusturPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "is-emirleri/:id",
+    element: (
+      <ProtectedRoute requireAnyPermission={["workorder:read", "weavingorder:read", "warpbeam:read"]}>
+        <AnaIsEmriDetayPage />
       </ProtectedRoute>
     ),
   },

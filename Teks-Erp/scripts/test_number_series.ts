@@ -137,6 +137,7 @@ const BEKLENEN: Record<string, string> = {
   directShipment: `${buildDailyCode("DSK", 1, AT)}`,
   weavingOrder: `${buildDailyCode("DK", 1, AT)}`,
   warpBeam: `${buildDailyCode("LV", 1, AT)}`,
+  productionPlan: `${buildDailyCode("AE", 1, AT)}`,
   doffEvent: `${buildDailyCode("DF", 1, AT)}`,
   cashTransaction: `${buildDailyCode("KH", 1, AT)}`,
   invoiceSales: `${buildDailyCode("SF", 1, AT)}`,

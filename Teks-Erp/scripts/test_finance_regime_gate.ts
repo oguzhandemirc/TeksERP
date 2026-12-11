@@ -332,6 +332,13 @@ const MUAF: ReadonlyArray<{ dosya: string; neden: string }> = [
       "`SUBCONTRACTOR_RECEIPT_INVOICED`). Ön muhasebe kapalıyken `invoices` boştur, engel doğmaz; router fatura tablosuna yazmaz.",
   },
   {
+    dosya: "routes/production-plan.routes.ts",
+    neden:
+      "ANA İŞ EMRİ (çekirdek, 2026-12-11). Finans dokunuşu GEÇİŞLİDİR: terbiye aşaması iş emri çekirdeğini " +
+      "(`workorder.service` ailesi, `workorder.routes.ts` ile aynı zincir) çağırır; plan yalnız PLANNED belge doğurur ve " +
+      "başlamamış belgeyi iptal eder — fatura/cari tablosuna YAZMAZ. Kapı aşama başına serviste (modül + izin).",
+  },
+  {
     dosya: "routes/production-proposal.routes.ts",
     neden:
       "FASON KABUL İPTALİ (çekirdek, F6 inceleme 2026-11-08). Finans dokunuşu SALT-OKUMADIR: kabul iptali ve önizlemesi " +

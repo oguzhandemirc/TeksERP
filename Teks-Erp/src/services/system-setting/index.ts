@@ -190,7 +190,7 @@ export {
   readPinLockoutEscalateAfter, readPinLockoutLongPenaltyMin, readPinLockoutConfig, readLoginMethods,
 } from "./pin-backup";
 export {
-  readTargetQuantityEnabled, readTargetWidthEnabled, readRawWidthEnabled, readKk1WeightEntryEnabled, readWorkOrderQuickOwnOnlyEnabled,
+  readTargetQuantityEnabled, readTargetWidthEnabled, readWorkOrderChainEnabled, readRawWidthEnabled, readKk1WeightEntryEnabled, readWorkOrderQuickOwnOnlyEnabled,
   readKk1DuplicateGuardEnabled, readKk1OnlineOnlyEnabled, readKk1LabelScanVerifyEnabled,
   readKk1HistoryAllEntriesEnabled, readSimulatedWeightEnabled, readPartyCodeAuto, readReturnGradingEnabled,
   readKartelaMeasurementEnabled, readFasonNoteMobileEntry,

@@ -106,6 +106,8 @@ const OTOMATIK_YAZIMLAR: readonly { yer: string; sinif: Sinif; zarfUyarisi: bool
   { yer: "Electron/src/pages/Reports/_v2/analysis/AnalysisCard.tsx::customReportApi.preview", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   // SY-M3 "Üretime gönder" diyaloğu açılınca öneriyi hesaplar (salt okuma POST; yazmaz, uyarısız zarf).
   { yer: "Electron/src/pages/Operations/Orders/production-proposal/ProductionProposalDialog.tsx::productionProposalService.preview", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
+  // Ana iş emri iptal diyaloğu açılınca alt belge başına iptal edilebilirliği sorar (salt okuma POST; yazmaz, uyarısız zarf).
+  { yer: "Electron/src/pages/IsEmirleri/detail/PlanCancelDialog.tsx::isEmriService.cancelPreview", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   // Gelen belge toplu taslak silme diyaloğu açılınca kayıt başına silinebilirliği sorar (salt okuma POST; yazmaz, uyarısız zarf).
   { yer: "Electron/src/pages/Operations/GelenBelgeler/BulkDeleteNotesDialog.tsx::previewBulkDeleteNotes", sinif: "PREVIEW_ON_OPEN", zarfUyarisi: false },
   // Detaydaki "Taslağı iptal et" onayı açılınca satır/parti sayısını aynı önizlemeden okur (salt okuma POST; uyarısız zarf).

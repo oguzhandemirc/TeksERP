@@ -147,14 +147,17 @@ describe("karo bağlantıları", () => {
     expect(t?.visibleWhen?.(ctx({ dokumaEnabled: true, productionEnabled: false }))).toBe(true);
   });
 
-  it("⭐ İE ayrımı: Dokuma İş Emri oluştur karosu dokuma kapısında, yazma izniyle; terbiye karosu dokumayı anmaz", () => {
-    const t = tile("weaving-order-create");
-    expect(t?.visibleWhen).toBe(isWeavingOrdersVisible);
-    expect(t?.permission).toBe("weavingorder:write");
-    expect(t?.to).toBe("/operations/weaving-orders/new");
-    expect(t?.visibleWhen?.(ctx())).toBe(false);
-    expect(t?.visibleWhen?.(ctx({ dokumaEnabled: true }))).toBe(true);
-    expect(tile("work-order-create")?.description).not.toMatch(/dokuma/i);
+  it("⭐ Tek iş emri: ayrı oluştur karoları tek girişe toplandı; liste + oluştur üretim kapısında, izin route ile birebir", () => {
+    expect(tile("weaving-order-create")).toBeUndefined();
+    expect(tile("work-order-create")).toBeUndefined();
+    const list = tile("is-emirleri");
+    const create = tile("is-emri-olustur");
+    expect(list?.to).toBe("/is-emirleri");
+    expect(create?.to).toBe("/is-emirleri/yeni");
+    expect(list?.visibleWhen).toBe(isWorkOrdersVisible);
+    expect(create?.visibleWhen).toBe(isWorkOrdersVisible);
+    expect(list?.permissionAny).toEqual(["workorder:read", "weavingorder:read", "warpbeam:read"]);
+    expect(create?.permissionAny).toEqual(["workorder:write", "weavingorder:write", "warpbeam:write"]);
   });
 
   it("⭐ Depo Transferi çoklu depo modülü KAPALIYKEN çizilmez", () => {
@@ -206,8 +209,8 @@ describe("karo bağlantıları", () => {
     // 2026-11-04: `gelen-belge-tanit` (K30-T Belge Tanıt) — aynı kapı.
     // 2026-10-29: `icerideki-isler` (P1a, ister 3.2) — emanet kapalıyken GİZLİ.
     // 2026-11-08: `emanet-cikis` (Emanet Çıkış, fason F5/P3) — emanet kapalıyken GİZLİ (İçerideki İşler ile aynı kapı).
-    // 2026-11-02: `work-order-create` (K6 İş emri oluştur) — üretim modülü kapısı (İş Emirleri ile aynı yüklem).
-    // 2026-11-23: `weaving-order-create` (İE ayrımı, Dokuma İş Emri oluştur) — Dokuma İşleri ile AYNI kapı.
+    // 2026-12-11: `is-emirleri` + `is-emri-olustur` (tek iş emri) — İş Emirleri ile aynı üretim kapısı; eski iki
+    //   oluştur karosu (`work-order-create`, `weaving-order-create`) bu girişe toplandı.
     // 2026-11-11: `loom-load` (Tezgâh Yükü, SY-3) — Dokuma İşleri ile AYNI kapı (isWeavingOrdersVisible).
     // 2026-11-11 (T5 menü): üç gelen belge KURULUM karosu Tanımlar › Gelen Belge Kurulumu'na taşındı (kapı aynı).
     // 2026-11-17: `cozgu-hesabi` (Çözgü Hesabı, fason devere D3) — Leventler ile AYNI devere kapısı.
@@ -230,6 +233,8 @@ describe("karo bağlantıları", () => {
       "gelen-belgeler",
       "goods-receipts",
       "icerideki-isler",
+      "is-emirleri",
+      "is-emri-olustur",
       "kursun-dagitim",
       "kursun-sapmalar",
       "levent-bitis-tahmini",
@@ -244,9 +249,7 @@ describe("karo bağlantıları", () => {
       "warehouse-transfers",
       "warp-beams",
       "weaving-floor",
-      "weaving-order-create",
       "weaving-orders",
-      "work-order-create",
       "work-order-events",
       "work-orders",
       "yarn-stock",

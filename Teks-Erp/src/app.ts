@@ -64,6 +64,8 @@ import subcontractorWeavingRoutes from "./routes/subcontractor-weaving.routes";
 import inventoryRoutes from "./routes/inventory.routes";
 import orderRoutes from "./routes/order.routes";
 import productionProposalRoutes from "./routes/production-proposal.routes";
+import productionPlanRoutes from "./routes/production-plan.routes";
+import isEmirleriRoutes from "./routes/is-emirleri.routes";
 import itemComputedGsmRoutes from "./routes/item-computed-gsm.routes";
 import { itemCompositionRouter, itemFiberRouter } from "./routes/item-fiber.routes";
 import { fabricTypeRoutes, fiberTypeRoutes } from "./routes/fabric-fiber-type.routes";
@@ -630,6 +632,8 @@ app.use("/api/subcontractor-weaving", subcontractorWeavingRoutes);
 app.use("/api/rolls", inventoryRoutes);
 // SY-M1: üretim önerisi (kendi yoluna bağlı; kapısı sipariş uçlarına sızmaz).
 app.use("/api/orders/:id/production-proposal", productionProposalRoutes);
+app.use("/api/production-plans", productionPlanRoutes);
+app.use("/api/is-emirleri", isEmirleriRoutes);
 app.use("/api/orders", orderRoutes);
 // ⚠️ MOUNT — "yazıldı ama mount edilmedi" sınıfı hata için bkz. reboot-kurtarma notu.
 app.use("/api/record-info", recordInfoRoutes);

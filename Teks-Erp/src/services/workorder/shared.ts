@@ -293,6 +293,10 @@ export interface WorkOrderCreateInput {
    * iken ve iç çağıranlardan (belge onayında otomatik İE) — HTTP gövdesinde yok.
    */
   scanRouted?: boolean;
+  /** Ana iş emri (DOĞUM niteliği) — yalnız zincir ucu (`production-plan.service`) verir; HTTP gövdesinde yok. */
+  planId?: string | null;
+  /** Y3: beklenen girdi = bu dokuma iş emrinin ham kumaşı (DOĞUM niteliği) — yalnız zincir ucu verir. */
+  weavingOrderId?: string | null;
   /**
    * Rota adımları — routeTemplateId verilmezse zorunlu.
    * Şablon verilirse bu alan override için kullanılabilir.

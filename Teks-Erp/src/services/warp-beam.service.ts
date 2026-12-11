@@ -171,6 +171,8 @@ export interface WarpBeamCreateInput {
   physicalBeamNo?: string | null;
   notes?: string | null;
   clientToken?: string | null;
+  /** Ana iş emri (DOĞUM niteliği) — yalnız zincir ucu verir; HTTP gövdesinde yok, düzenlenmez. */
+  planId?: string | null;
 }
 
 async function assertSpecActive(warpSpecId: string): Promise<void> {
@@ -236,6 +238,18 @@ function resolveCreateParty(input: WarpBeamCreateInput) {
 }
 
 async function createWarpBeamFresh(input: WarpBeamCreateInput, userId?: string): Promise<ApiResponse<WarpBeamDto>> {
+  const prep = await prepareWarpBeamCreate(input);
+  const created = await withBarcodeRetry(
+    () => prisma.$transaction((tx) => insertWarpBeamTx(tx, input, prep, userId)),
+    undefined,
+    // Yalnız numara çakışması retry'a girer (hedef pg adaptöründe `meta.target`te değil — tek yardımcı); token P2002'si boğaza.
+    (err) => p2002OnField(err, "beamNo"),
+  );
+  return finishWarpBeamCreate(created, prep, userId);
+}
+
+/** Tx ÖNCESİ doğrulama (ana iş emri zinciri aynı çekirdeği kendi tx'inde çağırır; ikinci yaratma yolu yok). */
+export async function prepareWarpBeamCreate(input: WarpBeamCreateInput, opts: { linkChecked?: boolean } = {}) {
   const party = await resolvePurchasedPartyToCard(
     resolveOriginParty({ originKind: input.originKind, subcontractorId: input.subcontractorId ?? null, supplierId: input.supplierId ?? null, ownerCustomerId: input.ownerCustomerId ?? null }),
   );
@@ -243,43 +257,47 @@ async function createWarpBeamFresh(input: WarpBeamCreateInput, userId?: string):
   await assertSpecActive(input.warpSpecId);
   await assertParties(party);
   const weavingOrderId = input.weavingOrderId ?? null;
-  const wo = weavingOrderId ? await assertWeavingOrderLinkableTx(prisma, weavingOrderId) : null;
+  // Zincirde dokuma işi aynı tx'te doğar — bağ kapısını zincir kendisi koşar (`linkChecked`).
+  const wo = weavingOrderId && !opts.linkChecked ? await assertWeavingOrderLinkableTx(prisma, weavingOrderId) : null;
   const warnings = wo ? [warpSpecMismatchWarning({ warpSpecId: input.warpSpecId }, wo)].filter((w): w is string => w !== null) : [];
-  const created = await withBarcodeRetry(
-    () =>
-      prisma.$transaction(async (tx) => {
-        // G3: owner verildiyse emanet modülü açık olmalı (gövde kapısı, 403) — köken CONSIGNED de owner ister.
-        await assertEmanetWritableTx(tx, party.ownerCustomerId, "levent");
-        const beamNo = await nextBeamNoTx(tx, new Date());
-        return sequentialTx(tx).warpBeam.create({
-          data: {
-            beamNo,
-            warpSpecId: input.warpSpecId,
-            status: WarpBeamStatus.PLANNED,
-            plannedLengthM,
-            physicalBeamNo: input.physicalBeamNo?.trim() || null,
-            notes: input.notes?.trim() || null,
-            ...party,
-            weavingOrderId,
-            clientToken: input.clientToken ?? null,
-            createdById: userId ?? null,
-            updatedById: userId ?? null,
-          },
-          select: WARP_BEAM_SELECT,
-        });
-      }),
-    undefined,
-    // Yalnız numara çakışması retry'a girer (hedef pg adaptöründe `meta.target`te değil — tek yardımcı); token P2002'si boğaza.
-    (err) => p2002OnField(err, "beamNo"),
-  );
+  return { party, plannedLengthM, weavingOrderId, warnings };
+}
+export type PreparedWarpBeam = Awaited<ReturnType<typeof prepareWarpBeamCreate>>;
+
+/** Tx gövdesi — 8029 levent no kilidi `nextBeamNoTx` içinde. */
+export async function insertWarpBeamTx(tx: Prisma.TransactionClient, input: WarpBeamCreateInput, prep: PreparedWarpBeam, userId?: string) {
+  // G3: owner verildiyse emanet modülü açık olmalı (gövde kapısı, 403) — köken CONSIGNED de owner ister.
+  await assertEmanetWritableTx(tx, prep.party.ownerCustomerId, "levent");
+  const beamNo = await nextBeamNoTx(tx, new Date());
+  return sequentialTx(tx).warpBeam.create({
+    data: {
+      beamNo,
+      warpSpecId: input.warpSpecId,
+      status: WarpBeamStatus.PLANNED,
+      plannedLengthM: prep.plannedLengthM,
+      physicalBeamNo: input.physicalBeamNo?.trim() || null,
+      notes: input.notes?.trim() || null,
+      ...prep.party,
+      weavingOrderId: prep.weavingOrderId,
+      planId: input.planId ?? null,
+      clientToken: input.clientToken ?? null,
+      createdById: userId ?? null,
+      updatedById: userId ?? null,
+    },
+    select: WARP_BEAM_SELECT,
+  });
+}
+
+/** Tx SONRASI audit + uyarılar + başarı yanıtı. */
+export async function finishWarpBeamCreate(created: Awaited<ReturnType<typeof insertWarpBeamTx>>, prep: PreparedWarpBeam, userId?: string): Promise<ApiResponse<WarpBeamDto>> {
   await AuditService.log({ userId, action: "CREATE", tableName: WARP_BEAM_TABLE, recordId: created.id, newData: { beamNo: created.beamNo, warpSpecId: created.warpSpecId, originKind: created.originKind, plannedLengthM: Number(created.plannedLengthM) } });
   // K5b: plan = rezervasyon, RED YOK — gövde doluysa/çift planlıysa UYARI (sarımda çıkacak 409 şimdiden söylenir); Z1 çözgü kartı uyarısıyla aynı dizide.
-  warnings.push(...(await physicalBeamPlanWarningsTx(prisma, created.id, created.physicalBeamNo)));
+  const warnings = [...prep.warnings, ...(await physicalBeamPlanWarningsTx(prisma, created.id, created.physicalBeamNo))];
   return { success: true, data: toWarpBeamDto(created), message: `${created.beamNo} planlandı`, ...(warnings.length > 0 ? { warnings } : {}) };
 }
 
 /** E2b: `ownerCustomerId` DOĞUM niteliğidir — PATCH gövdesinden yazılamaz (route şeması strict, burada da tip dışı). */
-export type WarpBeamUpdateInput = Partial<Omit<WarpBeamCreateInput, "clientToken" | "ownerCustomerId">>;
+export type WarpBeamUpdateInput = Partial<Omit<WarpBeamCreateInput, "clientToken" | "ownerCustomerId" | "planId">>;
 
 async function throwNotPlannedTx(tx: Prisma.TransactionClient, id: string, eylem: string): Promise<never> {
   const fresh = await tx.warpBeam.findUnique({ where: { id }, select: { status: true, beamNo: true } });
