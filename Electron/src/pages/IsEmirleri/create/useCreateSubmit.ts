@@ -79,7 +79,8 @@ export function useCreateSubmit(i: Input) {
   const confirmPlan = () =>
     guard(async () => {
       if (!pending) return;
-      const res = await isEmriService.createPlan(pending.body);
+      // Token denemeden okunur: kesin 4xx (ör. 409 CLIENT_TOKEN_COLLISION) sonrası yeni token, belirsiz hatada aynısı.
+      const res = await isEmriService.createPlan({ ...pending.body, clientToken: attempt.token() });
       attempt.onSuccess();
       setPending(null);
       for (const w of res.data.warnings ?? []) toast.warning(w);

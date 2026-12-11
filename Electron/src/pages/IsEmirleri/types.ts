@@ -101,12 +101,12 @@ export interface PlanDetail {
   workOrders: { id: string; workOrderNumber: string; status: string; targetQuantity: number | string | null }[];
 }
 
-/** İptal önizlemesinin satırı — sözleşme `Row` diyor; liste satırıyla aynı biçim varsayılır. */
+/** İptal önizlemesinin satırı — backend tam liste satırı (`UnifiedRow`) döner; panel yalnız bu alanları okur. */
 export type PlanCancelRow = Pick<IsEmriRow, "kind" | "id" | "number" | "status"> & Partial<Pick<IsEmriRow, "title">>;
 
 /** İptal yanıtı (backend sapması 2026-12-11): başlamamış levent iptalde silinir, plan altında artık görünmez. */
 export interface PlanCancelResult {
-  cancelled: unknown;
+  cancelled: IsEmriRow[];
   planCancelled: boolean;
 }
 
