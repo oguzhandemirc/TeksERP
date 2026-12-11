@@ -44,6 +44,8 @@ export const productionTiles: OperationsTile[] = [
     description: "Üretim partileri ve rota ilerleyişi",
     icon: Factory,
     to: "/operations/work-orders",
+    // Tek İş Emirleri listesinde sekme olarak bulunur; menü/bölüm karosu yok, palet kalır (2026-12-12 kullanıcı kararı).
+    paletteOnly: true,
     group: "production",
     permission: "workorder:read",
     // ÜRETİM MODÜLÜ (2026-09-03): backend `workorder.routes` zaten
@@ -75,6 +77,8 @@ export const productionTiles: OperationsTile[] = [
     description: "Ne dokunacak, ne kadar, kimde — dokuma iş emri planlama; koşum ve top indirme tabletten",
     icon: Spool,
     to: "/operations/weaving-orders",
+    // Tek İş Emirleri listesinde sekme olarak bulunur; menü/bölüm karosu yok, palet kalır (2026-12-12 kullanıcı kararı).
+    paletteOnly: true,
     group: "production",
     permission: "weavingorder:read",
     visibleWhen: isWeavingOrdersVisible,
@@ -188,6 +192,8 @@ export const productionTiles: OperationsTile[] = [
     description: "Levent planla, sar (iplik brüt çıkar, dip ayrı döner), hazır levent stoğu (levent, sarım, QR etiket, tezgaha takma)",
     icon: Layers,
     to: "/operations/warp-beams",
+    // Tek İş Emirleri listesinde sekme olarak bulunur; menü/bölüm karosu yok, palet kalır (2026-12-12 kullanıcı kararı).
+    paletteOnly: true,
     group: "production",
     permission: "warpbeam:read",
     visibleWhen: isWarpBeamsVisible,

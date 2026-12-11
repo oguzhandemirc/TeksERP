@@ -1,4 +1,4 @@
-// Oluştur sayfası: zincir ayarı kapalıyken "Nereye" tek aşamaya kilitli + ayar yolu ipucu; açıkken zincir seçilir.
+// Oluştur sayfası: "Hangi iş?" tek satır; zincir kapalıyken tek seçim, açıkken bitişik aralık çoklu seçilir.
 // Negatif sonda (2026-12-11): `effectiveTo`da `chainEnabled` yok sayılınca stages.test "zincir kapalıyken" kırmızı.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
@@ -24,16 +24,19 @@ beforeEach(() => {
 });
 
 describe("İş emri oluştur sayfası", () => {
-  it("⭐ zincir KAPALI: Nereye kilitli (= Nereden), ipucu ayar yolunu söyler; tek aşama dokuma", async () => {
+  it("⭐ zincir KAPALI: tek satır tek seçim (radyo), ayar ipucu yok; tek aşama dokuma", async () => {
     renderWithProviders(<IsEmriOlusturPage />);
-    expect(screen.getByTestId("stage-from-WEAVING")).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByTestId("stage-to-FINISHING")).toBeDisabled();
-    expect(screen.getByTestId("chain-off-hint")).toHaveTextContent(/zincir kapalı — /);
+    expect(screen.getByTestId("stage-WEAVING")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("stage-WEAVING")).toHaveAttribute("role", "radio");
+    expect(screen.queryByTestId("chain-off-hint")).toBeNull();
     expect(screen.getByTestId("weaving-fields")).toBeInTheDocument();
     expect(screen.queryByTestId("finishing-section")).toBeNull();
+    expect(screen.getByTestId("create-mode")).toHaveTextContent("Dokuma iş emri");
     expect(screen.getByTestId("create-submit")).toHaveTextContent("Oluştur");
-    // Yalnız devere ayar kapalıyken de serbest (sözleşme) → Ana iş emri yolu.
-    await userEvent.click(screen.getByTestId("stage-from-WARPING"));
+    // Kapalıyken Terbiye'ye basmak aralık değil, yer değiştirme.
+    await userEvent.click(screen.getByTestId("stage-FINISHING"));
+    expect(screen.getByTestId("stage-WEAVING")).toHaveAttribute("aria-checked", "false");
+    await userEvent.click(screen.getByTestId("stage-WARPING"));
     expect(screen.getByTestId("warping-section")).toBeInTheDocument();
     expect(screen.queryByTestId("weaving-fields")).toBeNull();
     expect(screen.getByTestId("create-submit")).toHaveTextContent("Önizle ve oluştur");
@@ -45,21 +48,35 @@ describe("İş emri oluştur sayfası", () => {
 
   it("tek aşama terbiye bugünkü forma 'Devam' der", async () => {
     renderWithProviders(<IsEmriOlusturPage />);
-    await userEvent.click(screen.getByTestId("stage-from-FINISHING"));
+    await userEvent.click(screen.getByTestId("stage-FINISHING"));
     expect(screen.getByTestId("finishing-legacy-note")).toBeInTheDocument();
     expect(screen.queryByTestId("finishing-section")).toBeNull();
     expect(screen.getByTestId("create-submit")).toHaveTextContent("Devam");
   });
 
-  it("⭐ zincir AÇIK: Dokuma → Terbiye seçilir; iki bölüm + tek sipariş bağı + önizleme yolu", async () => {
+  it("⭐ zincir AÇIK: Dokuma + Terbiye çoklu seçilir; ok vurgulanır, özet satırı, iki bölüm + tek sipariş bağı", async () => {
     flags.data = { workOrderChainEnabled: true };
     renderWithProviders(<IsEmriOlusturPage />);
-    expect(screen.queryByTestId("chain-off-hint")).toBeNull();
-    await userEvent.click(screen.getByTestId("stage-to-FINISHING"));
+    await userEvent.click(screen.getByTestId("stage-FINISHING"));
+    expect(screen.getByTestId("stage-WEAVING")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("stage-arrow-FINISHING")).toHaveAttribute("data-active", "true");
+    expect(screen.getByTestId("stage-arrow-WEAVING")).toHaveAttribute("data-active", "false");
+    expect(screen.getByTestId("stage-range-summary")).toHaveTextContent("Dokuma → Terbiye: 2 iş emri tek seferde açılır");
     expect(screen.getByTestId("weaving-fields")).toBeInTheDocument();
     expect(screen.getByTestId("finishing-section")).toBeInTheDocument();
     expect(screen.getAllByTestId("order-lines")).toHaveLength(1);
-    expect(screen.getByTestId("create-mode")).toHaveTextContent("2 aşamalı Ana iş emri");
-    expect(screen.getByTestId("stage-to-WARPING")).toBeDisabled();
+    expect(screen.getByTestId("create-mode")).toHaveTextContent("Dokuma → Terbiye — önce özet gösterilir");
+  });
+
+  it("zincir AÇIK: uçlar seçilince orta otomatik eklenir; ortadaki kalkınca uçtaki de düşer", async () => {
+    flags.data = { workOrderChainEnabled: true };
+    renderWithProviders(<IsEmriOlusturPage />);
+    await userEvent.click(screen.getByTestId("stage-WARPING"));
+    await userEvent.click(screen.getByTestId("stage-FINISHING"));
+    for (const s of ["WARPING", "WEAVING", "FINISHING"]) expect(screen.getByTestId(`stage-${s}`)).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(screen.getByTestId("stage-WEAVING"));
+    expect(screen.getByTestId("stage-WARPING")).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("stage-WEAVING")).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByTestId("stage-FINISHING")).toHaveAttribute("aria-checked", "false");
   });
 });

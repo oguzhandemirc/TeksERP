@@ -45,7 +45,7 @@ export function useSectionTiles(): SectionTilesState {
   const home = {} as Record<OperationGroupKey, VisibleSectionTile[]>;
   const permitted = {} as Record<OperationGroupKey, boolean>;
   for (const g of operationGroups) {
-    const allowed = sectionTiles(g.key).filter((t) => !isHubTileHidden(menu, t.to) && permittedTile(t));
+    const allowed = sectionTiles(g.key).filter((t) => !t.paletteOnly && !isHubTileHidden(menu, t.to) && permittedTile(t));
     permitted[g.key] = allowed.length > 0;
     home[g.key] = allowed
       .filter((t) => !isOff(t) || offEntryMode(true, Boolean(t.offHint), canSeeOff && !isPathLicenseClosed(t.to, ctx.licenseClosedModules)) !== "hide")

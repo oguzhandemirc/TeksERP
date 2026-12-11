@@ -1,7 +1,7 @@
 // =============================================================================
 // İŞ EMRİ OLUŞTUR — tek giriş (`/is-emirleri/yeni`, tek iş emri D5)
 // =============================================================================
-// Adım 1 Nereden → Nereye; seçime göre aşama bölümleri. Zincir ayarı kapalıyken tek aşamaya kilitli (bugünkü sadelik).
+// Adım 1 "Hangi iş?" (tek satır aşama kartları); seçime göre aşama bölümleri. Zincir ayarı kapalıyken tek aşama.
 // Az soru: dokuma bölümü bugünkü dokuma formunun alanlarıdır (çözgü kartı ürün kartından önerilir); sipariş kalemi
 // bir kez seçilir, Ana iş emrinde dokumaya ve terbiyeye birlikte bağlanır.
 // =============================================================================
@@ -15,7 +15,6 @@ import { FieldGrid, FormCard } from "@/components/forms/WideFormDialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useFeatureFlags, useDokumaOrderLineLinkRequired } from "@/hooks/usePricingEnabled";
-import { flagSettingTrail } from "@/lib/flag-setting-path";
 import { IS_EMRI_UST, TERIM } from "@/lib/terim";
 import { screenTitle } from "@/components/layout/screen-title";
 import { useOperationsVisibilityContext } from "@/pages/Operations/useOperationsVisibility";
@@ -26,7 +25,7 @@ import { useTabsStore } from "@/store/tabs";
 import { WEAVING_ORDER_NEW_PATH } from "@/pages/Operations/WorkOrders/oie/nav";
 import { IS_EMIRLERI_PATH } from "../paths";
 import type { PlanStage } from "../types";
-import { StageRangePicker, type StageAvailability } from "./StageRangePicker";
+import { rangeLabel, StageRangePicker, type StageAvailability } from "./StageRangePicker";
 import { WarpingSection } from "./WarpingSection";
 import { FinishingSection, useRouteSequences } from "./FinishingSection";
 import { PlanPreviewDialog } from "./PlanPreviewDialog";
@@ -74,11 +73,11 @@ export function IsEmriOlusturPage() {
   const multi = stages.length > 1 || s.mode === "PLAN";
   return (
     <PageShell>
-      <PageHeader title={screenTitle("/is-emirleri/yeni")} description="Nereden başlayıp nereye kadar gideceğini seç; yalnız gereken alanlar sorulur." parent={{ label: IS_EMRI_UST.genel.cogul, to: IS_EMIRLERI_PATH }} />
+      <PageHeader title={screenTitle("/is-emirleri/yeni")} description="Hangi işi vereceğini seç; yalnız gereken alanlar sorulur." parent={{ label: IS_EMRI_UST.genel.cogul, to: IS_EMIRLERI_PATH }} />
       <PageBody className="bg-muted/40 px-4 py-5 sm:px-6">
         <div className="mx-auto flex max-w-[90rem] flex-col gap-5">
-          <FormCard title="Nereden → Nereye" icon={ArrowRight}>
-            <StageRangePicker from={range.from} to={to} onChange={(from, t) => setRange({ from, to: t })} available={available} chainEnabled={chainEnabled} chainOffPath={flagSettingTrail(CHAIN_FLAG_KEY)} />
+          <FormCard title="Hangi iş?" icon={ArrowRight}>
+            <StageRangePicker from={range.from} to={to} onChange={(from, t) => setRange({ from, to: t })} available={available} chainEnabled={chainEnabled} />
           </FormCard>
           {stages.includes("WARPING") && (
             <FormCard title="Devere" icon={Layers} note="leventler stoğa planlanır; zincirde dokumaya ayrılır">
@@ -129,7 +128,7 @@ export function IsEmriOlusturPage() {
         </div>
       </PageBody>
       <PageFooter>
-        <span className="text-muted-foreground mr-auto text-xs" data-testid="create-mode">{modeText(s.mode, stages.length)}</span>
+        <span className="text-muted-foreground mr-auto text-xs" data-testid="create-mode">{modeText(s.mode, range.from, to, stages.length)}</span>
         <Button onClick={s.submit} disabled={s.busy || stages.length === 0} data-testid="create-submit">
           {s.mode === "WORK_ORDER" ? "Devam" : s.mode === "PLAN" ? "Önizle ve oluştur" : "Oluştur"}
         </Button>
@@ -144,7 +143,8 @@ function noteTitle(n: number): string {
   return n > 1 ? `${IS_EMRI_UST.ana.cumleBasi.yalin} notu` : "Not";
 }
 
-function modeText(mode: ReturnType<typeof useCreateSubmit>["mode"], n: number): string {
-  if (mode === "PLAN") return n > 1 ? `${n} aşamalı ${IS_EMRI_UST.ana.cumleBasi.yalin} — önce özet gösterilir` : `Devere ${IS_EMRI_UST.genel.tekilKucuk} — önce özet gösterilir`;
-  return "Tek aşama";
+/** Alt çubuk seçimin adını söyler: "Dokuma iş emri" ya da "Dokuma → Terbiye". */
+function modeText(mode: ReturnType<typeof useCreateSubmit>["mode"], from: PlanStage, to: PlanStage, n: number): string {
+  const name = n > 1 ? rangeLabel(from, to) : `${rangeLabel(from, to)} ${IS_EMRI_UST.genel.tekilKucuk}`;
+  return mode === "PLAN" ? `${name} — önce özet gösterilir` : name;
 }
