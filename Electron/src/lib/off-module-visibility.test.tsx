@@ -6,7 +6,7 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "@/test/render";
 import { useAuthStore } from "@/store/auth";
 import type { OperationsVisibilityContext } from "@/pages/Operations/tile-config";
-import { TERIM_AD, TERIM } from "@/lib/terim";
+import { TERIM_AD } from "@/lib/terim";
 import { canSeeOffModules, offEntryMode } from "./off-module-visibility";
 
 let ready = true;
@@ -88,7 +88,7 @@ describe("Hub karoları — kapalı modül karosu", () => {
     expect(screen.getAllByTestId("hub-off-hint").length).toBeGreaterThan(0);
     q.unmount();
     renderWithProviders(<OperationsHubPage />);
-    expect(screen.getByText(TERIM.dokumaIsEmri.cogul)).toBeInTheDocument();
+    expect(screen.getByText("Tezgâh Yükü")).toBeInTheDocument();
   });
   it.each(["factoryAdmin", "operator"] as const)("%s: kapalı karo hiç çizilmez, açık karo kalır", (role) => {
     asRole(role);
@@ -97,7 +97,7 @@ describe("Hub karoları — kapalı modül karosu", () => {
     expect(screen.queryByTestId("hub-off-hint")).toBeNull();
     q.unmount();
     renderWithProviders(<OperationsHubPage />);
-    expect(screen.queryByText(TERIM.dokumaIsEmri.cogul)).toBeNull();
+    expect(screen.queryByText("Tezgâh Yükü")).toBeNull();
     expect(screen.queryByTestId("hub-off-hint")).toBeNull();
   });
 });
