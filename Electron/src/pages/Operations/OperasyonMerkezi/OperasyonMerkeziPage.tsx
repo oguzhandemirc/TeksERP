@@ -16,6 +16,7 @@ import { useFullscreen } from "@/components/monitor/useFullscreen";
 import { useDataTable } from "@/hooks/useDataTable";
 import { useRoleAccess } from "@/hooks/useRoleAccess";
 import { cn } from "@/lib/utils";
+import { apiErrorMessage } from "@/services/apiClient";
 import { buildOpsColumns, opsKeyPresence, type OpsKeyPresence } from "./columns";
 import { OPS_PERSIST, OPS_PRIMARY_KEYS, opsFilters } from "./filters";
 import { OpsDetailPanel } from "./OpsDetailPanel";
@@ -119,6 +120,7 @@ export function OperasyonMerkeziPage() {
                   table={table}
                   isLoading={query.isLoading}
                   isError={query.isError}
+                  errorText={query.isError ? apiErrorMessage(query.error, "Liste yüklenemedi.") : undefined}
                   onRetry={() => void query.refetch()}
                   pagination={pagination}
                   emptyText="Bu süzgeçte açık sipariş kalemi yok."

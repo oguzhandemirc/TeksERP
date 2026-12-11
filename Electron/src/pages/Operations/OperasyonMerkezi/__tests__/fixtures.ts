@@ -16,6 +16,7 @@ export function opsRow(over: Partial<OpsRow> = {}): OpsRow {
     kalanM: 600,
     risk: "RISKLI",
     uretimRengi: "YELLOW",
+    asama: "KISMI_SEVK",
     planBitis: null,
     ...over,
   };

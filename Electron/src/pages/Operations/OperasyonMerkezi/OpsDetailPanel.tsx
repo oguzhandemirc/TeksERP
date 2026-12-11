@@ -8,6 +8,7 @@ import { useOpenTarget } from "@/components/layout/tabs/use-tab-target";
 import { Button } from "@/components/ui/button";
 import { fmtCalendarDay, fmtFactoryDate } from "@/lib/factory-time";
 import { formatQty } from "@/lib/format";
+import { apiErrorMessage } from "@/services/apiClient";
 import { RiskChip, devereText, dokumaText, terbiyeText } from "./columns";
 import { opsDetailGroups, type OpsDetailGroup } from "./detail-links";
 import { fetchOpsDetail, OPS_QUERY_KEY } from "./service";
@@ -31,10 +32,16 @@ function LinkGroup({ group }: { group: OpsDetailGroup }) {
       <ul className="space-y-1">
         {group.items.map((it) => (
           <li key={it.key}>
+            {it.to === undefined ? (
+              <span className="block px-2 py-1 text-sm">
+                <span className="font-mono text-xs">{it.label}</span>
+                {it.sub && <span className="ml-2 text-xs text-muted-foreground">{it.sub}</span>}
+              </span>
+            ) : (
             <button
               type="button"
               className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-sm hover:bg-muted"
-              onClick={(e) => open(it.to, e)}
+              onClick={(e) => open(it.to as string, e)}
             >
               <span className="min-w-0">
                 <span className="font-mono text-xs text-primary">{it.label}</span>
@@ -42,6 +49,7 @@ function LinkGroup({ group }: { group: OpsDetailGroup }) {
               </span>
               <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
             </button>
+            )}
           </li>
         ))}
       </ul>
@@ -99,7 +107,7 @@ export function OpsDetailPanel({ row, onClose, onPrev, onNext }: Props) {
       {q.isLoading && <p className="text-sm text-muted-foreground">Bağlı belgeler yükleniyor…</p>}
       {q.isError && (
         <div className="text-sm">
-          <p className="text-destructive">Bağlı belgeler yüklenemedi.</p>
+          <p className="text-destructive">{apiErrorMessage(q.error, "Bağlı belgeler yüklenemedi.")}</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => void q.refetch()}>Tekrar dene</Button>
         </div>
       )}

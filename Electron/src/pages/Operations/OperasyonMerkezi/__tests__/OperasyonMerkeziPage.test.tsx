@@ -28,7 +28,7 @@ vi.mock("../service", async (orig) => {
 });
 
 const listOf = (rows: OpsRow[]) => fetchOpsList.mockResolvedValue(toOpsPage(opsList(rows), 100));
-const DETAIL: OpsDetail = { line: opsRow(), belgeler: { terbiye: [{ id: "t1", no: "TE-0003", status: "PLANNED" }] } };
+const DETAIL: OpsDetail = { line: opsRow(), belgeler: { terbiye: [{ id: "t1", no: "TE-0003", status: "PLANNED" }] }, sevkiyatlar: [] };
 const headers = () => Array.from(document.querySelectorAll("th")).map((h) => h.textContent ?? "");
 
 beforeEach(() => {
@@ -61,6 +61,14 @@ describe("Operasyon Merkezi sayfası", () => {
     const group = await screen.findByTestId("ops-group-terbiye");
     fireEvent.click(within(group).getByText("TE-0003"));
     expect(openSpy).toHaveBeenCalledWith("/operations/work-orders/t1", expect.anything());
+  });
+
+  it("liste hatasında sunucunun cümlesi basılır (ör. OPS_FILTER_FORBIDDEN)", async () => {
+    fetchOpsList.mockRejectedValue({
+      response: { status: 403, data: { success: false, message: "İstasyon süzgeci için iş emri okuma izni gerekir", details: { code: "OPS_FILTER_FORBIDDEN" } } },
+    });
+    renderWithProviders(<OperasyonMerkeziPage />);
+    expect(await screen.findByText("İstasyon süzgeci için iş emri okuma izni gerekir")).toBeTruthy();
   });
 
   it("⭐ monitör modu: düğme girer, Esc çıkar", async () => {

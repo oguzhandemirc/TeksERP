@@ -11,7 +11,8 @@ export interface OpsDetailLink {
   key: string;
   label: string;
   sub: string;
-  to: string;
+  /** Yoksa satır bağlantısız çizilir (kimliksiz eski kayıt). */
+  to?: string;
 }
 
 export interface OpsDetailGroup {
@@ -38,18 +39,17 @@ export function opsDetailGroups(d: OpsDetail): OpsDetailGroup[] {
     docs("levent", "Leventler", b.leventler, (x) => rowTarget({ kind: "WARP_BEAM", id: x.id, number: x.no })),
     docs("dokuma", "Dokuma", b.dokuma, (x) => rowTarget({ kind: "WEAVING_ORDER", id: x.id, number: x.no })),
     docs("terbiye", "Terbiye", b.terbiye, (x) => rowTarget({ kind: "WORK_ORDER", id: x.id, number: x.no })),
-    d.sevkiyatlar === undefined
-      ? null
-      : {
-          key: "sevk",
-          title: "Sevkiyatlar (brüt)",
-          items: d.sevkiyatlar.map((s) => ({
-            key: `sevk-${s.id}`,
-            label: s.no,
-            sub: [s.date ? fmtFactoryDate(s.date) : null, s.metre !== null ? `${formatQty(s.metre, 1)} m` : null].filter(Boolean).join(" · "),
-            to: opsShipmentPath(s),
-          })),
-        },
+    {
+      key: "sevk",
+      title: "Sevkiyatlar (brüt)",
+      // Eski toplu DIRECT satırında `id` boş: kayda gidilemez, satır yine görünür (bağlantısız).
+      items: d.sevkiyatlar.map((s, i) => ({
+        key: `sevk-${s.id || `${s.no}-${i}`}`,
+        label: s.no,
+        sub: [s.date ? fmtFactoryDate(s.date) : null, `${formatQty(s.metre, 1)} m`].filter(Boolean).join(" · "),
+        to: s.id ? opsShipmentPath(s) : undefined,
+      })),
+    },
   ];
   return groups.filter((g): g is OpsDetailGroup => g !== null && g.items.length > 0);
 }

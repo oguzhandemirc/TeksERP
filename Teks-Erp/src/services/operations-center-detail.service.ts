@@ -24,7 +24,7 @@ export interface OpsShipmentRef { id: string; no: string; kind: "SHIPMENT" | "DI
 export interface OpsDetail {
   line: OpsRow;
   belgeler: { anaIsEmirleri?: OpsDocRef[]; leventler?: OpsDocRef[]; dokuma?: OpsDocRef[]; terbiye?: OpsDocRef[] };
-  sevkiyatlar?: OpsShipmentRef[];
+  sevkiyatlar: OpsShipmentRef[];
   serbestDepo?: { metre: number; not: string };
 }
 

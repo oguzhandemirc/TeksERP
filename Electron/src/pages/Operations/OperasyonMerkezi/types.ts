@@ -61,6 +61,8 @@ export interface OpsRow {
   kalanM: number | null;
   risk: OpsRisk;
   uretimRengi: OpsProductionColor;
+  /** Sunucunun türettiği aşama (yalnız görünür bölümlerden); `asama` süzgeci bunu okur. */
+  asama: OpsAsama;
   planBitis: string | null;
 }
 
@@ -94,11 +96,11 @@ export interface OpsLinkedDoc {
 export interface OpsShipment {
   id: string;
   no: string;
-  /** `DIRECT` = fasondan doğrudan sevk (adres ayrı). */
-  kind?: string | null;
-  status?: string | null;
+  /** `DIRECT` = fasondan doğrudan sevk (adres ayrı); eski toplu DIRECT satırında `id` boş olabilir. */
+  kind: "SHIPMENT" | "DIRECT";
+  status: string;
   date: string | null;
-  metre: number | null;
+  metre: number;
 }
 
 export interface OpsDetail {
@@ -109,7 +111,8 @@ export interface OpsDetail {
     dokuma?: OpsLinkedDoc[];
     terbiye?: OpsLinkedDoc[];
   };
-  sevkiyatlar?: OpsShipment[];
-  /** Kaleme bağlı olmayan, aynı kumaş/renkteki serbest depo metresi — kalemler arasında paylaşılır. */
-  serbestDepo?: { metre: number; not?: string | null } | null;
+  /** Her zaman vardır (boş dizi olabilir); `order:read` yeter. BRÜT. */
+  sevkiyatlar: OpsShipment[];
+  /** Yalnız MT kalemde: aynı kumaş/renk/endeki serbest depo metresi — kalemler arasında paylaşılır. */
+  serbestDepo?: { metre: number; not: string };
 }

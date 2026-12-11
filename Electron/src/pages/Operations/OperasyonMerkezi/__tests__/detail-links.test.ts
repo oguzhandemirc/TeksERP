@@ -13,8 +13,8 @@ const detail = (over: Partial<OpsDetail> = {}): OpsDetail => ({
     terbiye: [{ id: "t1", no: "TE-0003", status: "PLANNED" }],
   },
   sevkiyatlar: [
-    { id: "sh1", no: "SV-0001", kind: "NORMAL", status: "SHIPPED", date: "2026-12-05T10:00:00Z", metre: 400 },
-    { id: "sh2", no: "FS-0002", kind: "DIRECT", status: "SHIPPED", date: null, metre: null },
+    { id: "sh1", no: "SV-0001", kind: "SHIPMENT", status: "SHIPPED", date: "2026-12-05T10:00:00Z", metre: 400 },
+    { id: "sh2", no: "FS-0002", kind: "DIRECT", status: "SHIPPED", date: null, metre: 120 },
   ],
   ...over,
 });
@@ -34,7 +34,7 @@ describe("opsDetailGroups", () => {
   });
 
   it("⭐ anahtarı olmayan ya da boş grup çizilmez; durum kod değil ad", () => {
-    const g = opsDetailGroups(detail({ belgeler: { dokuma: [], terbiye: [{ id: "t1", no: "TE-0003", status: "PLANNED" }] }, sevkiyatlar: undefined }));
+    const g = opsDetailGroups(detail({ belgeler: { dokuma: [], terbiye: [{ id: "t1", no: "TE-0003", status: "PLANNED" }] }, sevkiyatlar: [] }));
     expect(g.map((x) => x.key)).toEqual(["siparis", "terbiye"]);
     expect(g[1]!.items[0]!.sub).toBe("Planlandı");
   });
@@ -42,6 +42,13 @@ describe("opsDetailGroups", () => {
   it("sevkiyat satırı tarih ve brüt metre taşır", () => {
     const sevk = opsDetailGroups(detail()).find((x) => x.key === "sevk")!;
     expect(sevk.items[0]!.sub).toMatch(/400 m$/);
-    expect(sevk.items[1]!.sub).toBe("");
+    expect(sevk.items[1]!.sub).toBe("120 m");
+  });
+
+  it("kimliksiz eski toplu DIRECT satırı görünür ama bağlantısızdır", () => {
+    const d = detail({ sevkiyatlar: [{ id: "", no: "FS-ESKI", kind: "DIRECT", status: "SHIPPED", date: null, metre: 50 }] });
+    const sevk = opsDetailGroups(d).find((x) => x.key === "sevk")!;
+    expect(sevk.items[0]!.label).toBe("FS-ESKI");
+    expect(sevk.items[0]!.to).toBeUndefined();
   });
 });
