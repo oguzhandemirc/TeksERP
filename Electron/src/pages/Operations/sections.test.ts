@@ -55,8 +55,8 @@ describe("T5 — hiçbir kart kaybolmadı", () => {
 });
 
 describe("T5 — bölüm içerikleri (kullanıcı kararı)", () => {
-  it("Satış: siparişler, siparişe yazılamayanlar, kumaş dengesi, teklifler", () => {
-    expect(keys("planning")).toEqual(["orders", "allocation-repair", "product-balance", "quotes"]);
+  it("Satış: siparişler, operasyon merkezi, siparişe yazılamayanlar, kumaş dengesi, teklifler", () => {
+    expect(keys("planning")).toEqual(["orders", "operasyon-merkezi", "allocation-repair", "product-balance", "quotes"]);
   });
   it("Üretim: üretim grubunun tamamı + fason (kokpit, içerideki işler, emanet çıkış) sonda", () => {
     expect(keys("production").slice(-3)).toEqual(["fason-kokpiti", "icerideki-isler", "emanet-cikis"]);

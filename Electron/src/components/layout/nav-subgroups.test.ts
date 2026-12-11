@@ -49,7 +49,8 @@ describe("nav-subgroups — süreç sırası (kullanıcı kararı)", () => {
 
   it("⭐ Üretim: İş Emirleri (tek giriş) → Devere/Çözgü → Dokuma → Terbiye → Kurşun → Fason", () => {
     expect(labels("/production")[0]).toBe("İş Emirleri");
-    expect(layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL)[0]!.items.map((t) => t.to)).toEqual(["/is-emirleri", "/is-emirleri/yeni"]);
+    // Operasyon Merkezi Satış'ın ekranı; Üretim'de çapraz listelenir (2026-12-11).
+    expect(layoutSubgroups("/production", HOME["/production"]!, ctx(), POOL)[0]!.items.map((t) => t.to)).toEqual(["/is-emirleri", "/is-emirleri/yeni", "/operations/operasyon-merkezi"]);
     expect(labels("/production")[1]).toBe("Devere / Çözgü");
     expect(labels("/production").slice(2, 3)).toEqual(["Dokuma"]);
     expect(labels("/production").slice(-2)).toEqual(["Kurşun", "Fason"]);

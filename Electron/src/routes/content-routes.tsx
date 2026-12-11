@@ -192,6 +192,7 @@ import { AuditReportsHubPage } from "@/pages/Reports/Audit/AuditReportsHubPage";
 import { SystemLogSummaryPage } from "@/pages/Reports/Audit/SystemLogSummaryPage";
 import { UserActivityPage } from "@/pages/Reports/Audit/UserActivityPage";
 import { OrdersPage } from "@/pages/Operations/Orders/OrdersPage";
+import { OperasyonMerkeziPage } from "@/pages/Operations/OperasyonMerkezi/OperasyonMerkeziPage";
 import { OrderRecordPage } from "@/pages/Operations/Orders/record/OrderRecordPage";
 import { AllocationRepairPage } from "@/pages/Operations/AllocationRepair/AllocationRepairPage";
 import { WorkOrdersPage } from "@/pages/Operations/WorkOrders/WorkOrdersPage";
@@ -1497,6 +1498,15 @@ export const contentRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute requirePermission="order:read">
         <OrdersPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // Operasyon Merkezi — karo (`tiles/planning.ts`) ile AYNI izin; zincir alanları uçta izinle düşer.
+    path: "operations/operasyon-merkezi",
+    element: (
+      <ProtectedRoute requirePermission="order:read">
+        <OperasyonMerkeziPage />
       </ProtectedRoute>
     ),
   },
