@@ -299,6 +299,8 @@ export interface FeatureFlags {
   targetWidthEnabled: boolean;
   /** Ana iş emri zinciri — kapalıyken çok aşamalı plan 400 `PLAN_CHAIN_DISABLED` (default false). */
   workOrderChainEnabled: boolean;
+  /** Y3 otomatik parti — dokumadan doğan top bağlı açık terbiye iş emrine kendiliğinden eklenir (default false = öneri). */
+  workOrderChainAutoBatchEnabled: boolean;
   rawWidthEnabled: boolean;
   /** KK1 ham kumaş girişinde ağırlık (kg) alanı gösterilsin mi. Default false;
    *  backend ENFORCE eder (kapalıyken gelen weightKg reddedilir). */

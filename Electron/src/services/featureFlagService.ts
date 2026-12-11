@@ -508,6 +508,8 @@ export interface FeatureFlags {
   targetWidthEnabled: boolean;
   /** Ana iş emri zinciri (devere → dokuma → terbiye tek seferde) — default false. */
   workOrderChainEnabled: boolean;
+  /** Y3: dokumadan doğan top bağlı terbiye iş emrine otomatik eklenir — default false. */
+  workOrderChainAutoBatchEnabled: boolean;
   rawWidthEnabled: boolean;
   /** KK1 ham kumaş girişinde ağırlık (kg) alanı — default false; backend ENFORCE eder. */
   kk1WeightEntryEnabled: boolean;

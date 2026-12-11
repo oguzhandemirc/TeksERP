@@ -30,6 +30,7 @@ import { loadProducedBuckets } from "../helpers/roll-finalize.helper";
 import { workOrderBoundOnly } from "../helpers/dispatch-header.helper";
 import { hasRoll } from "../helpers/dispatch-item-kind.helper";
 import { TERIM } from "../../constants/terim";
+import { chainWaitingSummary } from "../workorder-chain-batch.service";
 
 export async function findById(id: string): Promise<ApiResponse<Record<string, unknown> | null>> {
     const wo = await prisma.workOrder.findUnique({
@@ -448,6 +449,8 @@ export async function findById(id: string): Promise<ApiResponse<Record<string, u
     const closeSnapshot = await loadCloseSnapshotView(prisma, id);
     // Sipariş paylaştırması — sunucu hesaplar (tavan · toplam · kalan), istemci toplamaz.
     const allocation = await summarizeAllocation(prisma, id);
+    // Y3 (D6): bağlı dokumadan doğup stokta bekleyen top sayısı — panel "Parti Ekle" önerisi.
+    const chainWaiting = await chainWaitingSummary(prisma, wo);
 
     return {
       success: true,
@@ -466,6 +469,7 @@ export async function findById(id: string): Promise<ApiResponse<Record<string, u
         locks,
         closeSnapshot,
         allocation,
+        chainWaiting,
       },
     };
   }

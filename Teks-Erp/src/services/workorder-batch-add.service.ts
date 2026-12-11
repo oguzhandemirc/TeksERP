@@ -78,14 +78,14 @@ export function completedNoAddError(): AppError {
 }
 
 /** Parti eklenebilen durumlar — ALLOWLIST (fail-closed): yeni bir statü doğarsa kapı kapalı doğar. */
-const OPEN_FOR_ADD: readonly WorkOrderStatus[] = [WorkOrderStatus.PLANNED, WorkOrderStatus.IN_PROGRESS];
+export const OPEN_FOR_ADD_STATUSES: readonly WorkOrderStatus[] = [WorkOrderStatus.PLANNED, WorkOrderStatus.IN_PROGRESS];
 
 async function loadOpenWorkOrderTx(tx: Tx, workOrderId: string): Promise<WoForAdd> {
   await touchWorkOrderTx(tx, workOrderId);
   const wo = await sequentialTx(tx).workOrder.findUnique({ where: { id: workOrderId }, select: WO_ADD_SELECT });
   if (!wo) throw AppError.notFound(`${TERIM.terbiyeIsEmri.cumleBasi.yalin} bulunamadı`);
   if (wo.status === WorkOrderStatus.COMPLETED) throw completedNoAddError();
-  if (!OPEN_FOR_ADD.includes(wo.status)) {
+  if (!OPEN_FOR_ADD_STATUSES.includes(wo.status)) {
     throw AppError.conflict(
       `${wo.workOrderNumber} ${TERIM.terbiyeIsEmri.tekilKucuk} ${wo.status === WorkOrderStatus.CANCELLED ? "iptal edildi" : "devredildi"} — top bağlanamaz. Listeyi yenileyin.`,
       { code: "WORKORDER_TERMINAL_DURING_ATTACH" },

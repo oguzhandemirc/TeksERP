@@ -257,6 +257,8 @@ export interface WorkOrder {
   allocation?: OrderAllocationSummary;
   /** Liste — planlanan pay ↔ tavan durumu, SUNUCU hesaplar (teslim toleransı dahil). */
   allocationState?: AllocationState;
+  /** findById — Y3 zinciri: bağlı dokumadan doğup stokta bekleyen top sayısı (sunucu sayar). Eski backend göndermez. */
+  chainWaiting?: { weavingOrderId: string; weavingOrderNumber: string; count: number } | null;
   /**
    * Sadece findById response'unda — iş emrinin EN SON kapanış künyesi (kapanış anında
    * donan üretim çıktısı). Hiç kapanmadıysa null. Canlı `producedRolls` ile yan yana.

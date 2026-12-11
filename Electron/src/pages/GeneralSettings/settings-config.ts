@@ -1371,6 +1371,15 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         audience: ["Planlamacı"],
         desc: `Açıkken “${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur” ekranında Nereden → Nereye seçiminde birden çok aşama (ör. dokumadan terbiyeye) seçilebilir; hepsi tek ${IS_EMRI_UST.ana.tekilKucuk} numarası altında doğar. Kapalıyken (varsayılan) her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamalıdır; yalnız-devere ${IS_EMRI_UST.ana.tekilKucuk} her durumda açılabilir.`,
       },
+      {
+        // Backend `readWorkOrderChainAutoBatchEnabled` kayıt-yok değeri false ile birebir (top stokta kalır, öneri görünür).
+        key: "workOrderChainAutoBatchEnabled",
+        title: "Dokumadan gelen topu otomatik ekle",
+        get summary() { return `Zincirde dokunan top KK1'de doğunca bağlı ${TERIM.terbiyeIsEmri.tekilKucuk} kendiliğinden yeni parti olarak girer.`; },
+        defaultOn: false,
+        audience: ["Planlamacı"],
+        desc: `Açıkken ${TERIM.dokumaIsEmri.tekilKucuk} bir ${TERIM.terbiyeIsEmri.tekilKucuk} ile zincirlenmişse (Aşama zinciri), o dokumadan KK1'de doğan top aynı anda “Parti Ekle” ile terbiyeye girer; eklenemezse top stokta kalır ve uyarı çıkar. Kapalıyken (varsayılan) top stokta bekler, ${TERIM.terbiyeIsEmri.tekilKucuk} detayında “Bu dokumadan N top bekliyor — Parti Ekle” önerisi görünür.`,
+      },
     ],
   },
   {

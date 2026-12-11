@@ -56,6 +56,7 @@
     "targetQuantityEnabled": true,
     "targetWidthEnabled": true,
     "workOrderChainEnabled": true,
+    "workOrderChainAutoBatchEnabled": true,
     "rawWidthEnabled": true,
     "kursunBypassEnabled": true,
     "kursunMeterCapture": "IN_OUT",
