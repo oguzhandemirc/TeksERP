@@ -6,6 +6,7 @@ import { InfoPopover } from "@/components/ui/info-popover";
 import { STAGE_LABEL } from "../labels";
 import type { PlanStage } from "../types";
 import { STAGE_ORDER } from "./stages";
+import { IS_EMRI_UST } from "@/lib/terim";
 
 export interface StageAvailability {
   WARPING: boolean;
@@ -43,7 +44,7 @@ export function StageRangePicker({ from, to, onChange, available, chainEnabled, 
         {!chainEnabled && (
           <p className="text-muted-foreground flex items-center gap-1 text-xs" data-testid="chain-off-hint">
             <Lock className="h-3 w-3" aria-hidden /> zincir kapalı — {chainOffPath}
-            <InfoPopover desc="Birden çok aşamayı (ör. dokumadan tambura) tek seferde vermek için bu ayarı açın. Kapalıyken her iş emri tek aşamadır — bugünkü gibi." />
+            <InfoPopover desc={`Birden çok aşamayı (ör. dokumadan tambura) tek seferde vermek için bu ayarı açın. Kapalıyken her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamadır — bugünkü gibi.`} />
           </p>
         )}
       </div>

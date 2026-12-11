@@ -7,7 +7,7 @@
 // Katalogda olmayan uç kök kaydın anlatısına düşer (fail-open); kapsama cırcırı B4'te.
 // =============================================================================
 
-import { TERIM } from "./terim";
+import { IS_EMRI_UST, TERIM } from "./terim";
 export interface UcEylemi {
   /** Başarılı istekte geçmiş zaman: "sevkiyatı onayladı". */
   fiil: string;
@@ -175,6 +175,11 @@ export const ROUTE_EYLEM_KATALOGU: Readonly<Record<string, UcEylemi>> = {
   "POST /api/finance/invoices/service-period-draft": e("dönem sonu hizmet faturası taslağı oluşturdu", "dönem sonu hizmet faturası taslağı oluşturmaya çalıştı"),
   "POST /api/finance/invoices/from-subcontractor-receipt/:receiptId": e("fason kabulünden alış faturası taslağı oluşturdu", "fason kabulünden alış faturası taslağı oluşturmaya çalıştı"),
   "POST /api/finance/invoices/draft-from-warping": e("devere siparişlerinden devereci faturası taslağı oluşturdu", "devere siparişlerinden devereci faturası taslağı oluşturmaya çalıştı"),
+  // ── Ana iş emri (2026-12-11)
+  "POST /api/production-plans/preview": e(`${IS_EMRI_UST.ana.tekilKucuk} önizledi`, `${IS_EMRI_UST.ana.tekilKucuk} önizlemeye çalıştı`),
+  "POST /api/production-plans": e(`${IS_EMRI_UST.ana.tekilKucuk} açtı`, `${IS_EMRI_UST.ana.tekilKucuk} açmaya çalıştı`),
+  "POST /api/production-plans/:id/cancel/preview": e(`${IS_EMRI_UST.ana.cekimKucuk.ilgi} iptalini önizledi`, `${IS_EMRI_UST.ana.cekimKucuk.ilgi} iptalini önizlemeye çalıştı`),
+  "POST /api/production-plans/:id/cancel": e(`${IS_EMRI_UST.ana.cekimKucuk.belirtme} iptal etti`, `${IS_EMRI_UST.ana.cekimKucuk.belirtme} iptal etmeye çalıştı`),
   // ── Terbiye iş emri
   get "POST /api/work-orders"() { return e(`${TERIM.terbiyeIsEmri.tekilKucuk} açtı`, `${TERIM.terbiyeIsEmri.tekilKucuk} açmaya çalıştı`); },
   get "PATCH /api/work-orders/:id"() { return e(`${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} düzenledi`, `${TERIM.terbiyeIsEmri.cekimKucuk.belirtme} düzenlemeye çalıştı`); },

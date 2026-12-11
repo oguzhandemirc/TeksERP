@@ -96,6 +96,12 @@ export const IS_EMRI_BICIMLERI = {
   yalin: terimKur("İş Emri", "İş Emirleri"),
 } as const;
 
+/**
+ * Tek iş emri (2026-12-11): devere · dokuma · terbiye belgelerini kapsayan ÜST ad ("İş Emirleri" listesi, "İş emri
+ * oluştur") ve Ana iş emri (ProductionPlan). WorkOrder'ın adı DEĞİLDİR — rejimden çözülmez, sabit kalır.
+ */
+export const IS_EMRI_UST = { genel: IS_EMRI_BICIMLERI.yalin, ana: terimKur("Ana İş Emri", "Ana İş Emirleri") } as const;
+
 const DOKUMA_IS_EMRI = terimKur("Dokuma İş Emri", "Dokuma İş Emirleri");
 
 /** Rejim bilinmeden (ilk çizim, test, rejimi bildirmeyen yüzey) bugünkü ad: "Terbiye İş Emri". */

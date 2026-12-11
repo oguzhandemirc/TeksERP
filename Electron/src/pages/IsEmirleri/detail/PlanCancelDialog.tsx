@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { IS_EMIRLERI_QUERY_KEY, isEmriService, PLAN_DETAIL_QUERY_KEY } from "../service";
 import { kindLabel } from "../labels";
 import type { PlanCancelRow } from "../types";
+import { IS_EMRI_UST } from "@/lib/terim";
 
 interface Props {
   planId: string;
@@ -28,7 +29,7 @@ export function PlanCancelDialog({ planId, planNumber, onClose }: Props) {
   const cancel = useMutation({
     mutationFn: () => isEmriService.cancelPlan(planId, [...picked], reason.trim()),
     onSuccess: (res) => {
-      toast.success(res.data?.planCancelled ? "Ana iş emri iptal edildi." : "Seçilen iş emirleri iptal edildi.");
+      toast.success(res.data?.planCancelled ? `${IS_EMRI_UST.ana.cumleBasi.yalin} iptal edildi.` : `Seçilen ${IS_EMRI_UST.genel.cogulKucuk} iptal edildi.`);
       void qc.invalidateQueries({ queryKey: [PLAN_DETAIL_QUERY_KEY, planId] });
       void qc.invalidateQueries({ queryKey: [IS_EMIRLERI_QUERY_KEY] });
       onClose();
@@ -47,8 +48,8 @@ export function PlanCancelDialog({ planId, planNumber, onClose }: Props) {
       open
       onOpenChange={(o) => !o && onClose()}
       title={`${planNumber} iptal edilsin mi?`}
-      description="İptal edilecek iş emirlerini seçin. Başlamış olanlar iptal edilemez."
-      confirmLabel={`Seçilen ${picked.size} iş emrini iptal et`}
+      description={`İptal edilecek ${IS_EMRI_UST.genel.cogulCekimKucuk.belirtme} seçin. Başlamış olanlar iptal edilemez.`}
+      confirmLabel={`Seçilen ${picked.size} ${IS_EMRI_UST.genel.cekimKucuk.belirtme} iptal et`}
       cancelLabel="Vazgeç"
       destructive
       confirmDisabled={picked.size === 0 || q.isLoading || blocking.length > 0 || reason.trim() === ""}
@@ -71,7 +72,7 @@ export function PlanCancelDialog({ planId, planNumber, onClose }: Props) {
       </label>
       {blocking.length > 0 && (
         <p className="text-destructive mt-2 text-xs" data-testid="cancel-blocking-note">
-          Başlamış {blocking.length} iş emri var; önce onları kendi ekranından kapatın ya da iptal edin.
+          Başlamış {blocking.length} {IS_EMRI_UST.genel.tekilKucuk} var; önce onları kendi ekranından kapatın ya da iptal edin.
         </p>
       )}
     </ConfirmDialog>

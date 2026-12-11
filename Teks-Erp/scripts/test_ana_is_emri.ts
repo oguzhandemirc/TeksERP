@@ -66,7 +66,7 @@ async function main(): Promise<void> {
   const weaving = { itemId: fx.fabric, executionKind: "IN_HOUSE" as const, plannedM: 1200, notes: TAG };
   const finishing = { type: "STOCK_PRODUCTION", targetItemId: fx.fabric, routeTemplateId: made.route, targetQuantity: 1000 };
   const warping = (beamCount: number, warpSpecId = fx.spec) => ({ warpSpecId, beamCount, plannedLengthM: 4000, originKind: WarpBeamOrigin.IN_HOUSE });
-  const create = async (body: Omit<PlanCreateInput, "clientToken">, token = randomUUID()) => {
+  const create = async (body: Omit<PlanCreateInput, "clientToken">, token: string = randomUUID()) => {
     const r = await createProductionPlan({ clientToken: token, notes: TAG, ...body }, FULL, admin.id);
     if (r.data && !made.plans.includes(r.data.plan.id)) made.plans.push(r.data.plan.id);
     return r;

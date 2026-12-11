@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { v5 as uuidv5 } from "uuid";
 import { Prisma, WarpBeamOrigin } from "@prisma/client";
+import { IS_EMRI_UST, TERIM } from "../constants/terim";
 import prisma from "../lib/prisma";
 import { AppError } from "../utils/app-error";
 import { ApiResponse } from "../types/api.types";
@@ -17,6 +18,7 @@ import { withBarcodeRetry } from "../utils/barcode-retry";
 import { p2002OnField } from "../utils/p2002";
 import { AuditService } from "./audit.service";
 import { tokenReplay } from "./helpers/token-replay.helper";
+import { qtyText } from "./helpers/qty-text.helper";
 import { nextPlanNumberTx } from "./helpers/production-plan.helper";
 import { assertWeavingOrderLinkableTx } from "./helpers/production-chain-gates.helper";
 import { auditWeavingOrderCreate, insertWeavingOrderTx, prepareWeavingOrderCreate, type WeavingOrderCreateInput } from "./weaving-order.service";
@@ -74,7 +76,7 @@ async function assertPlanAllowed(input: PlanCreateInput, access: PlanAccess): Pr
     throw AppError.badRequest("Aşamalar bitişik olmalı: devereden terbiyeye dokuma olmadan geçilemez.", { code: "PLAN_STAGES_NOT_CONTIGUOUS" });
   }
   if (stages.length > 1 && !(await readWorkOrderChainEnabled())) {
-    throw AppError.badRequest(`Birden çok aşamalı ana iş emri bu kurulumda kapalı (${settingRowPath("workOrderChainEnabled")}).`, { code: "PLAN_CHAIN_DISABLED" });
+    throw AppError.badRequest(`Birden çok aşamalı ${IS_EMRI_UST.ana.tekilKucuk} bu kurulumda kapalı (${settingRowPath("workOrderChainEnabled")}).`, { code: "PLAN_CHAIN_DISABLED" });
   }
   if (input.warping && !(await readDevereEnabled())) throw moduleClosed(SETTING_KEYS.DEVERE_ENABLED, "Devere", "devere");
   if (input.weaving && !(await readDokumaEnabled())) throw moduleClosed(SETTING_KEYS.DOKUMA_ENABLED, "Dokuma", "dokuma");
@@ -167,7 +169,7 @@ function planReplay(input: PlanCreateInput) {
       { ad: "beamCount", mevcut: p.warpBeams.length, gelen: input.warping?.beamCount ?? 0 },
       { ad: "weavingItemId", mevcut: p.weavingOrders[0]?.itemId ?? null, gelen: input.weaving?.itemId ?? null },
     ],
-    collision: "Bu istek anahtarı başka bir ana iş emriyle kullanılmış — formu yenileyip yeniden deneyin.",
+    collision: `Bu istek anahtarı başka bir ${IS_EMRI_UST.ana.cekimKucuk.vasita} kullanılmış — formu yenileyip yeniden deneyin.`,
     collisionEk: (p) => ({ planNumber: p.planNumber }),
     respond: (p) => ({ success: true, data: toResult(p), message: `${p.planNumber} zaten oluşturulmuş`, idempotentReplay: true }),
   });
@@ -208,15 +210,15 @@ export async function previewProductionPlan(input: PlanCreateInput, access: Plan
   const pp = await preparePlan(input, access);
   const stages: Array<{ stage: PlanStage; summary: string }> = [];
   const warnings: string[] = pp.beams[0]?.prep.warnings ?? [];
-  if (input.warping) stages.push({ stage: "WARPING", summary: `${input.warping.beamCount} levent × ${Number(input.warping.plannedLengthM)} m planlanır${pp.weaving ? " (dokuma iş emrine ayrılır)" : " (stoğa)"}` });
+  if (input.warping) stages.push({ stage: "WARPING", summary: `${input.warping.beamCount} levent × ${qtyText(input.warping.plannedLengthM)} m planlanır${pp.weaving ? " (dokuma iş emrine ayrılır)" : " (stoğa)"}` });
   if (pp.weaving) {
     const item = await prisma.item.findUnique({ where: { id: pp.weaving.input.itemId }, select: { name: true } });
     const m = pp.weaving.prep.fields.plannedM;
-    stages.push({ stage: "WEAVING", summary: `Dokuma iş emri: ${item?.name ?? "—"}${m ? `, ${Number(m)} m` : ""}${pp.weaving.input.executionKind === "SUBCONTRACTED" ? " (fasonda)" : ""}` });
+    stages.push({ stage: "WEAVING", summary: `Dokuma iş emri: ${item?.name ?? "—"}${m ? `, ${qtyText(m)} m` : ""}${pp.weaving.input.executionKind === "SUBCONTRACTED" ? " (fasonda)" : ""}` });
   }
   if (pp.workOrder) {
     const p = pp.workOrder.prep;
-    stages.push({ stage: "FINISHING", summary: `Terbiye iş emri: ${p.finalSteps.length} adımlı rota${pp.weaving ? ", girdi bu dokumanın ham kumaşı" : ""}` });
+    stages.push({ stage: "FINISHING", summary: `${TERIM.terbiyeIsEmri.cumleBasi.yalin}: ${p.finalSteps.length} adımlı rota${pp.weaving ? ", girdi bu dokumanın ham kumaşı" : ""}` });
     warnings.push(...p.routeWarnings);
   }
   return { success: true, data: { stages, warnings } };

@@ -761,6 +761,7 @@ const L2_YOLU: Record<string, L2Yolu> = {
   },
   weavingOrder: { not: "Dokuma işi: tezgah + levent + çözgü kartı zinciri ister (E2 üretim diliminde AÇILDI; L2 fikstürü sıradaki turda — ölçülecek)." },
   warpBeam: { not: "Levent: çözgü kartı + tezgah zinciri ister (aynı tur)." },
+  productionPlan: { not: "Ana iş emri: aşama belgeleri (çözgü kartı / dokuma kartı / rota) zinciri ister; L2 fikstürü kabul bekçisinde (`test_ana_is_emri`), burada sıradaki turda." },
   doffEvent: { not: "Doff: açık tezgah koşusu (MachineRun) ister (aynı tur)." },
   shipment: { not: "Sevkiyat: müşteri + çuval zinciri ister; E4 ile YENİ açıldı, L2 fikstürü sıradaki dilimde (ölçülecek, tahmin edilmeyecek)." },
   manifest: {

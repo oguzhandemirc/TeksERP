@@ -140,6 +140,7 @@ function statikAyak(): void {
 /** `licenseModuleError`in `SETTING_KEYS.X` dışı argümanla MEŞRU çağrıldığı yer — gerekçeli; ölü beyan kırmızı. */
 const DOLAYLI_ANAHTARLI_URETICILER: Record<string, string> = {
   "services/system-setting.service.ts#assertModuleWritesLicensed": "yazma tavanı: `MODULE_SETTING_KEY_BY_FLAG` değerleri (hepsi `SETTING_KEYS.*`) üstünde döner",
+  "services/production-plan.service.ts#moduleClosed": "ana iş emri aşama kapısı: üç çağıran da `SETTING_KEYS.DEVERE_ENABLED/DOKUMA_ENABLED/PRODUCTION_ENABLED` geçirir",
 };
 
 /**

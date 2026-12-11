@@ -1,5 +1,5 @@
 // Tür ve durum etiketleri — kod değil ad (kullanıcı ilkesi). Durum grubu sunucudan gelir; panel türetmez.
-import { TERIM } from "@/lib/terim";
+import { IS_EMRI_UST, TERIM } from "@/lib/terim";
 import { workOrderStatusLabels } from "@/types/enums";
 import { WARP_BEAM_STATUS_META } from "@/pages/Operations/WarpBeams/types";
 import { WEAVING_STATUS_META } from "@/pages/Operations/WeavingOrders/types";
@@ -24,7 +24,7 @@ export const DERIVED_STATUS_META: Record<DerivedStatus, { label: string; tone: B
 export function kindLabel(kind: RowKind): string {
   switch (kind) {
     case "PLAN":
-      return "Ana iş emri";
+      return IS_EMRI_UST.ana.cumleBasi.yalin;
     case "WARP_BEAM":
       return "Devere (levent)";
     case "WEAVING_ORDER":

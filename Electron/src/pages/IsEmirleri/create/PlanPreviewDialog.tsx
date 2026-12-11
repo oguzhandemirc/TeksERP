@@ -3,6 +3,7 @@ import { AlertTriangle } from "lucide-react";
 import { ConfirmDialog } from "@/components/forms/ConfirmDialog";
 import { STAGE_LABEL } from "../labels";
 import type { PlanPreview } from "../types";
+import { IS_EMRI_UST } from "@/lib/terim";
 
 interface Props {
   preview: PlanPreview;
@@ -16,8 +17,8 @@ export function PlanPreviewDialog({ preview, busy, onCancel, onConfirm }: Props)
     <ConfirmDialog
       open
       onOpenChange={(o) => !o && onCancel()}
-      title="Ana iş emri oluşturulsun mu?"
-      description="Aşağıdaki iş emirleri tek seferde açılır."
+      title={`${IS_EMRI_UST.ana.cumleBasi.yalin} oluşturulsun mu?`}
+      description={`Aşağıdaki ${IS_EMRI_UST.genel.cogulKucuk} tek seferde açılır.`}
       confirmLabel="Oluştur"
       cancelLabel="Geri dön"
       isPending={busy}

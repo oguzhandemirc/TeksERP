@@ -108,6 +108,9 @@ const TANIM_DOSYALARI = ["src/middlewares/rbac.middleware.ts"] as const;
 const DELEGE = "delege:";
 
 const DINAMIK_IZIN_KAYNAKLARI: Record<string, readonly string[]> = {
+  // Birleşik iş emri listesi (2026-12-11): sekme fail-closed kapısı `matchesPermission(p, TAB_PERMISSION[tur])` —
+  // kodlar dosya-içi sabitte (`TAB_PERMISSION` = warpbeam/weavingorder/workorder:read).
+  "src/routes/is-emirleri.routes.ts": ["TAB_PERMISSION"],
   // ETKİLİ DESTEK (2026-11-20): firma yöneticisi kararı (`scope=tenant` + `/durum.firmaYoneticisi`) TEK helper'da
   // (`isTenantAdmin`); kod dosya-içi sabitte (`SUPPORT_TENANT_ADMIN_PERMISSION` = `admin:settings`), AST değeri çözer.
   "src/services/destek.service.ts": ["SUPPORT_TENANT_ADMIN_PERMISSION"],

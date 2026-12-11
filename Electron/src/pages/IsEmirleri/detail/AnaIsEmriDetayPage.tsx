@@ -20,6 +20,7 @@ import { childStatusLabel, DERIVED_STATUS_META } from "../labels";
 import { IS_EMIRLERI_PATH, rowTarget } from "../paths";
 import type { PlanDetail, RowKind } from "../types";
 import { PlanCancelDialog } from "./PlanCancelDialog";
+import { IS_EMRI_UST } from "@/lib/terim";
 
 interface StageItem {
   kind: RowKind;
@@ -50,10 +51,10 @@ export function AnaIsEmriDetayPage() {
   return (
     <PageShell>
       <PageHeader
-        title={p ? `Ana iş emri ${p.planNumber}` : "Ana iş emri"}
+        title={p ? `${IS_EMRI_UST.ana.cumleBasi.yalin} ${p.planNumber}` : IS_EMRI_UST.ana.cumleBasi.yalin}
         titleExtra={meta ? <Badge variant={meta.tone} data-testid="plan-status">{meta.label}</Badge> : undefined}
         statusLine={p ? `Açılış ${formatCalendarDay(p.createdAt)}${p.notes ? ` · ${p.notes}` : ""}` : undefined}
-        parent={{ label: "İş Emirleri", to: IS_EMIRLERI_PATH }}
+        parent={{ label: IS_EMRI_UST.genel.cogul, to: IS_EMIRLERI_PATH }}
         actions={
           canCancel ? (
             <PermissionGate anyOf={["workorder:write", "weavingorder:write", "warpbeam:write"]}>
@@ -66,7 +67,7 @@ export function AnaIsEmriDetayPage() {
       />
       <PageBody className="bg-muted/40 px-4 py-5 sm:px-6">
         {q.isLoading && <p className="text-muted-foreground text-sm">Yükleniyor…</p>}
-        {q.isError && <p className="text-destructive text-sm">Ana iş emri okunamadı.</p>}
+        {q.isError && <p className="text-destructive text-sm">{IS_EMRI_UST.ana.cumleBasi.yalin} okunamadı.</p>}
         {p && (
           <div className="mx-auto grid max-w-[90rem] gap-5 lg:grid-cols-3">
             {stageGroups(p).map((g) => (

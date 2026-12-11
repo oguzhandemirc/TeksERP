@@ -21,6 +21,7 @@ import type { Subcontractor } from "@/pages/Subcontractors/types";
 import { useSubcontractorRecordForm } from "@/pages/Subcontractors/useSubcontractorRecordForm";
 import { PlaceToggle } from "./PlaceToggle";
 import type { FinishingValues } from "./stages";
+import { TERIM } from "@/lib/terim";
 
 /** Seçili rotanın adım sıraları — "Fasonda" seçilince her adıma fasoncu planı yazmak için. */
 export function useRouteSequences(routeId: string): number[] {
@@ -63,7 +64,7 @@ export function FinishingSection({ value: v, onChange }: Props) {
         <PlaceToggle value={v.executionKind === "SUBCONTRACTED" ? "OUT" : "IN"} onChange={(p) => onChange({ ...v, executionKind: p === "OUT" ? "SUBCONTRACTED" : "IN_HOUSE", subcontractorId: p === "OUT" ? v.subcontractorId : "" })} testId="finishing-place" />
       </FormField>
       {v.executionKind === "SUBCONTRACTED" && (
-        <FormField label="Fasoncu" required info="Rotanın her adımına bu fasoncu planlanır; adım bazında iş emri detayından değiştirilebilir.">
+        <FormField label="Fasoncu" required info={`Rotanın her adımına bu fasoncu planlanır; adım bazında ${TERIM.terbiyeIsEmri.tekilKucuk} detayından değiştirilebilir.`}>
           <EntityPickerModal<Subcontractor> value={v.subcontractorId || null} onChange={(id) => set("subcontractorId", id ?? "")} service={subcontractorService} recordForm={subForm}
             queryKey="subcontractors-plan-finishing" getLabel={(s) => s.name} icon={Handshake} title="Fasoncu seç" placeholder="Fasoncu seç" />
         </FormField>

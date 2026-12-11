@@ -49,7 +49,7 @@ import {
   PACKING_POOL_PACKAGE_NO_OPTIONS,
 } from "@/lib/shipping-flags";
 import { IS_ELECTRON } from "@/lib/runtime-env";
-import { TERIM } from "@/lib/terim";
+import { IS_EMRI_UST, TERIM } from "@/lib/terim";
 
 /** FeatureFlags'in yalnızca BOOLEAN değerli anahtarları (toggle edilebilenler).
  *  travelerCardConfig gibi nesne ayarları bu listeden hariçtir — kendi paneli var. */
@@ -1385,11 +1385,11 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
       {
         // Backend `readWorkOrderChainEnabled` kayıt-yok değeri false ile birebir (bugünkü tek aşamalı iş emri).
         key: "workOrderChainEnabled",
-        title: "Ana iş emri zinciri",
-        summary: "Devere, dokuma ve terbiye iş emirleri tek seferde, tek ana iş emri altında açılabilir.",
+        title: "Aşama zinciri",
+        get summary() { return `Devere, ${TERIM.dokumaIsEmri.cogulKucuk} ve ${TERIM.terbiyeIsEmri.cogulKucuk} tek seferde, tek ${IS_EMRI_UST.ana.tekilKucuk} altında açılabilir.`; },
         defaultOn: false,
         audience: ["Planlamacı"],
-        desc: "Açıkken “İş emri oluştur” ekranında Nereden → Nereye seçiminde birden çok aşama (ör. dokumadan terbiyeye) seçilebilir; hepsi tek ana iş emri numarası altında doğar. Kapalıyken (varsayılan) her iş emri tek aşamalıdır; yalnız-devere ana iş emri her durumda açılabilir.",
+        desc: `Açıkken “${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur” ekranında Nereden → Nereye seçiminde birden çok aşama (ör. dokumadan terbiyeye) seçilebilir; hepsi tek ${IS_EMRI_UST.ana.tekilKucuk} numarası altında doğar. Kapalıyken (varsayılan) her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamalıdır; yalnız-devere ${IS_EMRI_UST.ana.tekilKucuk} her durumda açılabilir.`,
       },
       {
         key: "partyCodeAuto",

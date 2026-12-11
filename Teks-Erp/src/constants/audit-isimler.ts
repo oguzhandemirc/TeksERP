@@ -7,7 +7,7 @@
 // Burada olmayan tablo yedek cümleye düşer ("… <Modül> kaydını …") — fail-open.
 // =============================================================================
 
-import { TERIM, type TermCases } from "./terim";
+import { IS_EMRI_UST, TERIM, type TermCases } from "./terim";
 
 /** Ünsüzle biten, -ı/-i/-u/-ü iyelikli isim: kök + iyelik ünlüsü + ek ünlüleri. */
 function iyelik(kok: string, i: string, a: "a" | "e", ki: string): TermCases {
@@ -52,6 +52,7 @@ export const AUDIT_ISIMLERI: Readonly<Record<string, TermCases>> = {
   ROLL: iyelik("top", "u", "a", "u"),
   get WORK_ORDER() { return TERIM.terbiyeIsEmri.cekimKucuk; },
   WEAVING_ORDER: TERIM.dokumaIsEmri.cekimKucuk,
+  PRODUCTION_PLAN: IS_EMRI_UST.ana.cekimKucuk,
   SHIPMENT: iyelik("sevkiyat", "ı", "a", "ı"),
   SACK: iyelik("çuval", "ı", "a", "ı"),
   BATCH: { yalin: "partisi", belirtme: "partisini", yonelme: "partisine", bulunma: "partisinde", ayrilma: "partisinden", ilgi: "partisinin", vasita: "partisiyle" },

@@ -1,5 +1,5 @@
 import { Send, Cog, Copy, KeyRound, ServerCog, Settings2, Link2, FileText, CalendarRange, ListChecks, Lock, GitMerge, LayoutGrid, FilePlus2 } from "lucide-react";
-import { TERIM } from "@/lib/terim";
+import { IS_EMRI_UST, TERIM } from "@/lib/terim";
 import { isWorkOrdersVisible } from "@/pages/Operations/production-regime";
 import { isWeavingOrdersVisible } from "@/pages/Operations/WeavingOrders/weaving-regime";
 import type { CommandEntry, CommandSection } from "./command-entries.types";
@@ -240,7 +240,7 @@ const orphanPageEntries: CommandEntry[] = [
     icon: FilePlus2,
     to: "/operations/work-orders/new",
     permission: "workorder:write",
-    keywords: "iş emri oluştur kısayol özel terbiye rota belge okut",
+    keywords: `${IS_EMRI_UST.genel.tekilKucuk} oluştur kısayol özel terbiye rota belge okut`,
     deep: true,
     visibleWhen: isWorkOrdersVisible,
   },
