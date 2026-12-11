@@ -36,6 +36,8 @@ export interface FilterRowProps {
   viewKey?: string;
   /** Sağ uç (Sütunlar, kayıtlı görünümler…) — "Temizle"den sonra. */
   trailing?: ReactNode;
+  /** Telefon genişliğinde satırı sarmaya izin ver (opt-in; bkz. `FILTER_ROW_WRAP_NARROW_CLASS`). */
+  wrapNarrow?: boolean;
 }
 
 /**
@@ -48,6 +50,10 @@ export interface FilterRowProps {
  */
 export const FILTER_ROW_CLASS = "flex shrink-0 flex-nowrap items-center gap-2 border-b px-3 py-2";
 export const FILTER_ROW_SCROLL_CLASS = "flex min-w-0 shrink flex-nowrap items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:thin]";
+/** OPT-IN (`wrapNarrow`): yalnız telefon genişliğinde (sm altı) arama tam satır, kutular sarar — kayan kutuda gizlenmez.
+ *  sm ve üstünde tek satır sözleşmesi aynen geçerli. */
+export const FILTER_ROW_WRAP_NARROW_CLASS = "max-sm:flex-wrap";
+export const FILTER_ROW_SCROLL_WRAP_NARROW_CLASS = "max-sm:flex-wrap max-sm:overflow-visible max-sm:[mask-image:none]";
 
 /** Ortak araç çubuğunun tablo araçları — `DataTableTools` sözleşmesi (tablo tipi sayfadan bağımsız). */
 export interface ListTools {
@@ -60,7 +66,7 @@ export interface ListTools {
   extraExports?: ExtraExportOption[];
 }
 
-export function FilterRow({ search = "", onSearchChange, leading, placeholder, searchHint, tools, primary, more = [], trailing, viewKey }: FilterRowProps) {
+export function FilterRow({ search = "", onSearchChange, leading, placeholder, searchHint, tools, primary, more = [], trailing, viewKey, wrapNarrow = false }: FilterRowProps) {
   const [sp, setSp] = useSearchParams();
   const { pathname } = useLocation();
   const { overrides, write } = useFilterRowVisibility(viewKey ?? pathname);
@@ -128,9 +134,9 @@ export function FilterRow({ search = "", onSearchChange, leading, placeholder, s
   };
 
   return (
-    <div data-testid="filter-row" data-list-surface="toolbar" className={FILTER_ROW_CLASS}>
-      {leading ?? (onSearchChange && <RowSearch value={search} onChange={onSearchChange} {...searchLabels(placeholder, searchHint)} />)}
-      <div ref={scrollRef} data-testid="filter-row-scroll" className={cn(FILTER_ROW_SCROLL_CLASS, fadeClass(edges))}>
+    <div data-testid="filter-row" data-list-surface="toolbar" className={cn(FILTER_ROW_CLASS, wrapNarrow && FILTER_ROW_WRAP_NARROW_CLASS)}>
+      {leading ?? (onSearchChange && <RowSearch value={search} onChange={onSearchChange} fullNarrow={wrapNarrow} {...searchLabels(placeholder, searchHint)} />)}
+      <div ref={scrollRef} data-testid="filter-row-scroll" className={cn(FILTER_ROW_SCROLL_CLASS, fadeClass(edges), wrapNarrow && FILTER_ROW_SCROLL_WRAP_NARROW_CLASS)}>
         {shown.map(chip)}
       </div>
       {/* Kayan bölgenin DIŞINDA: dar ekranda kutular kaysa da ekleme düğmesi görünür kalır. */}
@@ -157,10 +163,10 @@ function fadeClass({ left, right }: { left: boolean; right: boolean }): string |
   return undefined;
 }
 
-function RowSearch({ value, onChange, placeholder, hint }: { value: string; onChange: (v: string) => void; placeholder: string; hint: string }) {
+function RowSearch({ value, onChange, placeholder, hint, fullNarrow }: { value: string; onChange: (v: string) => void; placeholder: string; hint: string; fullNarrow?: boolean }) {
   return (
     // Dar ekranda ilk küçülen arama: taban 7rem, 2xl altında 10rem, üstünde 16rem (etkin kutulara yer).
-    <div className="relative w-28 min-w-[7rem] shrink sm:w-40 2xl:w-64">
+    <div className={cn("relative w-28 min-w-[7rem] shrink sm:w-40 2xl:w-64", fullNarrow && "max-sm:w-full max-sm:basis-full")}>
       <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
       <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} title={hint} aria-label={hint} className="h-8 pl-8 text-sm" />
     </div>

@@ -27,6 +27,7 @@ export const PANEL_SETTING_SCREEN = {
   belgeler: "Sistem → Baskı & Cihazlar → Belgeler",
   "gelen-belge": "Sistem → Özellik Anahtarları → Gelen Belge",
   orders: "Sistem → Özellik Anahtarları → Siparişler",
+  "uretim-planlama": "Sistem → Özellik Anahtarları → Üretim Planlama",
   // Panel kategori adı rejime bağlı TERIM getter'ıdır (dokumada "Terbiye İş Emirleri") — okuma anında çözülür.
   get "work-orders"() { return `Sistem → Özellik Anahtarları → ${TERIM.terbiyeIsEmri.cogul}`; },
 } as const;
@@ -57,7 +58,7 @@ export const PANEL_SETTING_ROW = {
   financeExpenseAllocationField: { ekran: "finance", baslik: "Masrafı makineye / işe bağlama" },
   financeAutoAllocateOnPaymentEnabled: { ekran: "finance", baslik: "Tahsilat/ödemeyi en eski faturalara otomatik kapat (FIFO)" },
   orderProductionProposal: { ekran: "orders", baslik: "Siparişten üretim önerisi" },
-  workOrderChainEnabled: { ekran: "work-orders", baslik: "Aşama zinciri" },
+  workOrderChainEnabled: { ekran: "uretim-planlama", baslik: "Aşama zinciri" },
 } as const satisfies Record<string, { ekran: PanelSettingScreen; baslik: string }>;
 
 export type PanelSettingRow = keyof typeof PANEL_SETTING_ROW;

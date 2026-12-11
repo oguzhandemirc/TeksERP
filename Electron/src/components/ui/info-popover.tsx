@@ -99,6 +99,8 @@ export function InfoPopover({
         role="tooltip"
         side={side}
         align="start"
+        // Kenara yapışmasın: Radix çarpışma kaydırması ekran kenarından 16px pay bırakır.
+        collisionPadding={16}
         onMouseEnter={openNow}
         onMouseLeave={closeSoon}
         onOpenAutoFocus={(e) => e.preventDefault()}

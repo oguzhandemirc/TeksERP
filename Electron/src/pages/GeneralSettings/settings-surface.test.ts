@@ -97,6 +97,7 @@ describe("§1 üç yüzeyin dağılımı", () => {
       "production",
       "shipping",
       "tezgah",
+      "uretim-planlama",
       "warehouse",
       "work-orders",
       "yarn",

@@ -102,7 +102,7 @@ export function IsEmriOlusturPage() {
           {s.mode === "WORK_ORDER" && (
             <FormCard title={TERIM.terbiyeIsEmri.tekil} icon={Paintbrush}>
               <p className="text-muted-foreground text-sm" data-testid="finishing-legacy-note">
-                Tek aşama terbiye bugünkü tam formla açılır (belge okutma, özel kısayol rotaları dahil). “Devam” ile forma geçin.
+                Terbiye formu ayrı sayfada açılır; devam etmek için Devam'a basın.
               </p>
             </FormCard>
           )}
@@ -117,8 +117,8 @@ export function IsEmriOlusturPage() {
             </FormCard>
           )}
           {multi && (
-            <FormCard title={`${IS_EMRI_UST.ana.cumleBasi.yalin} notu`}>
-              <Textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label={`${IS_EMRI_UST.ana.cumleBasi.yalin} notu`} />
+            <FormCard title={noteTitle(stages.length)}>
+              <Textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} aria-label={noteTitle(stages.length)} />
             </FormCard>
           )}
           {s.problems.length > 0 && (
@@ -139,7 +139,12 @@ export function IsEmriOlusturPage() {
   );
 }
 
+/** Tek aşama (yalnız devere) kullanıcıya "ana iş emri" olarak görünmez — o dil yalnız zincirde. */
+function noteTitle(n: number): string {
+  return n > 1 ? `${IS_EMRI_UST.ana.cumleBasi.yalin} notu` : "Not";
+}
+
 function modeText(mode: ReturnType<typeof useCreateSubmit>["mode"], n: number): string {
-  if (mode === "PLAN") return n > 1 ? `${n} aşamalı ${IS_EMRI_UST.ana.cumleBasi.yalin} — önce özet gösterilir` : `Devere ${IS_EMRI_UST.ana.cumleBasi.yalin} — önce özet gösterilir`;
+  if (mode === "PLAN") return n > 1 ? `${n} aşamalı ${IS_EMRI_UST.ana.cumleBasi.yalin} — önce özet gösterilir` : `Devere ${IS_EMRI_UST.genel.tekilKucuk} — önce özet gösterilir`;
   return "Tek aşama";
 }

@@ -10,10 +10,16 @@ export interface IsEmriRow {
   id: string;
   number: string;
   title: string;
+  /** Türsüz konu ("Tür" sütunu türü zaten söyler); eski sunucu göndermez → `title`. */
+  subject?: string;
   status: string;
   statusGroup: StatusGroup;
   customerName: string | null;
   quantityLabel: string | null;
+  /** Ham metre — Operasyon Merkezi ile aynı biçimleyiciden yazılır. Eski sunucu göndermez → `quantityLabel`. */
+  quantityM?: number | null;
+  /** Yalnız ana iş emri: levent adedi. */
+  beamCount?: number | null;
   plannedEndDate: string | null;
   createdAt: string;
   planId: string | null;

@@ -44,7 +44,7 @@ export function StageRangePicker({ from, to, onChange, available, chainEnabled, 
         {!chainEnabled && (
           <p className="text-muted-foreground flex items-center gap-1 text-xs" data-testid="chain-off-hint">
             <Lock className="h-3 w-3" aria-hidden /> zincir kapalı — {chainOffPath}
-            <InfoPopover desc={`Birden çok aşamayı (ör. dokumadan tambura) tek seferde vermek için bu ayarı açın. Kapalıyken her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamadır — bugünkü gibi.`} />
+            <InfoPopover desc={`Birden çok aşamayı (ör. dokumadan tambura) tek seferde vermek için bu ayarı açın. Kapalıyken her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamadır.`} />
           </p>
         )}
       </div>

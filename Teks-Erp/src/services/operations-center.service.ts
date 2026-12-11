@@ -61,7 +61,8 @@ export interface OpsRow {
   risk: OrderLineRisk; uretimRengi: OrderLineProductionState; asama: OpsStage; planBitis: string | null;
 }
 export interface OpsSummary { toplam: number; zamaninda: number; riskli: number; gecikti: number; bekliyor: number; kalanM: number }
-export interface OpsList { items: OpsRow[]; nextCursor: string | null; summary: OpsSummary; warnings: string[]; guncellendi: string }
+/** `columns`: zincir sütunlarının görünürlüğü yanıtın kendisinden (izin ∧ modül) — boş sonuçta da sütunlar kaybolmasın. */
+export interface OpsList { items: OpsRow[]; nextCursor: string | null; summary: OpsSummary; warnings: string[]; guncellendi: string; columns: OpsVisibility }
 export interface OpsVisibility { devere: boolean; dokuma: boolean; terbiye: boolean }
 
 const num3 = (v: Prisma.Decimal | null): number | null => (v === null ? null : Number(v.toFixed(3)));
@@ -264,7 +265,7 @@ export async function listOperationsCenter(q: OpsQuery, perms: OpsPermissions, n
   const nextCursor = start >= 0 && start + limit < filtered.length && last
     ? encodeDynamicCursor({ v: JSON.stringify([last.order.deadline, last.order.no]), id: last.lineId, t: "s" })
     : null;
-  const data: OpsList = { items: page, nextCursor, summary: summarize(filtered), warnings, guncellendi: now.toISOString() };
+  const data: OpsList = { items: page, nextCursor, summary: summarize(filtered), warnings, guncellendi: now.toISOString(), columns: { ...vis } };
   return { success: true, data, ...(warnings.length > 0 ? { warnings } : {}) };
 }
 

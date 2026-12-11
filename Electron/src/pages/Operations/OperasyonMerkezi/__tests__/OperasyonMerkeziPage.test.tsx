@@ -54,6 +54,14 @@ describe("Operasyon Merkezi sayfası", () => {
     expect(screen.getByTestId("ops-updated").textContent).toMatch(/\d{2}:\d{2}:\d{2}/);
   });
 
+  it("⭐ sütun varlığı yanıtın `columns`ından: boş sonuçta da zincir sütunları durur", async () => {
+    fetchOpsList.mockResolvedValue(toOpsPage({ ...opsList([]), columns: { devere: true, dokuma: true, terbiye: false } }, 100));
+    renderWithProviders(<OperasyonMerkeziPage />);
+    await waitFor(() => expect(headers().some((h) => h.includes("Dokuma"))).toBe(true));
+    expect(headers().some((h) => h.includes("Devere"))).toBe(true);
+    expect(headers().some((h) => h.includes("Terbiye"))).toBe(false);
+  });
+
   it("⭐ satır tıkı detay panelini açar; bağlı belge kendi ekranında açılır", async () => {
     listOf([opsRow()]);
     renderWithProviders(<OperasyonMerkeziPage />);

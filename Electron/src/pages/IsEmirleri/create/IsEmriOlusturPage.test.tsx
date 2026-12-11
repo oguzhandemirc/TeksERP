@@ -37,6 +37,10 @@ describe("İş emri oluştur sayfası", () => {
     expect(screen.getByTestId("warping-section")).toBeInTheDocument();
     expect(screen.queryByTestId("weaving-fields")).toBeNull();
     expect(screen.getByTestId("create-submit")).toHaveTextContent("Önizle ve oluştur");
+    // Tek aşama devere kullanıcıya "Ana iş emri" demez.
+    expect(screen.getByTestId("create-mode")).toHaveTextContent("Devere iş emri — önce özet gösterilir");
+    expect(screen.queryByText(/Ana iş emri/i)).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Not" })).toBeInTheDocument();
   });
 
   it("tek aşama terbiye bugünkü forma 'Devam' der", async () => {

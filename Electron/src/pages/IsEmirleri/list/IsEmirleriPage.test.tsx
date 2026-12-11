@@ -4,7 +4,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "@/test/render";
 import type { IsEmriListQuery, IsEmriRow } from "../types";
-import { IsEmirleriPage, listTabs } from "./IsEmirleriPage";
+import { IsEmirleriPage, listTabs, summaryItems } from "./IsEmirleriPage";
+import { rowQuantityText } from "../labels";
 
 const navigateActive = vi.fn();
 vi.mock("@/store/tabs", () => ({ useTabsStore: (sel: (s: unknown) => unknown) => sel({ navigateActive }) }));
@@ -61,6 +62,27 @@ describe("İş Emirleri listesi", () => {
     await screen.findByText("AE1");
     await userEvent.click(screen.getByRole("tab", { name: "Dokuma" }));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ tur: "DOKUMA" })));
+  });
+
+  it("özet şeridi süzgece uyar: Açık olanlarda Bitti/İptal yok, Biten/iptal'de Planlandı/Üretimde yok", () => {
+    const s = { toplam: 3, planlandi: 1, uretimde: 2, bitti: 0, iptal: 0 };
+    expect(summaryItems(s, "ACIK").map((i) => i.key)).toEqual(["toplam", "planlandi", "uretimde"]);
+    expect(summaryItems(s, "KAPALI").map((i) => i.key)).toEqual(["toplam", "bitti", "iptal"]);
+    expect(summaryItems(s, "TUMU")).toHaveLength(5);
+  });
+
+  it("miktar Operasyon Merkezi biçiminde; Ne sütunu türü tekrarlamaz; ana iş emri yoksa ok sütunu yok", async () => {
+    expect(rowQuantityText({ quantityM: 510.204, beamCount: null, quantityLabel: "510,204 m" })).toBe("510,2 m");
+    expect(rowQuantityText({ quantityM: 1000, beamCount: 2, quantityLabel: null })).toBe("2 levent · 1000 m");
+    expect(rowQuantityText({ quantityLabel: "eski sunucu" })).toBe("eski sunucu");
+    const dk: IsEmriRow = { ...child("WEAVING_ORDER", "w9", "DK9"), title: "Dokuma · Tül 280", subject: "Tül 280", quantityM: 510.204, beamCount: null, planId: null, planNumber: null };
+    list.mockResolvedValue({ items: [dk], nextCursor: null, summary: { toplam: 1, planlandi: 1, uretimde: 0, bitti: 0, iptal: 0 } });
+    renderWithProviders(<IsEmirleriPage />);
+    const row = await screen.findByTestId("is-emri-row");
+    expect(within(row).getByText("Tül 280")).toBeInTheDocument();
+    expect(within(row).getByText("510,2 m")).toBeInTheDocument();
+    expect(row.querySelectorAll("td")).toHaveLength(7);
+    expect(screen.queryByLabelText("Aç / kapa")).toBeNull();
   });
 
   it("kartela kısayolu mevcut diyaloğu açar; 'İş emri oluştur' yeni sayfaya gider", async () => {

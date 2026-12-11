@@ -28,14 +28,15 @@ import { useOpsRefresh } from "./useOpsRefresh";
 const NONE: OpsKeyPresence = { devere: false, dokuma: false, terbiye: false };
 const samePresence = (a: OpsKeyPresence, b: OpsKeyPresence) => a.devere === b.devere && a.dokuma === b.dokuma && a.terbiye === b.terbiye;
 
-/** Başlık: normalde sayfa başlığı + "Monitör modu"; monitörde yalnız ad + görünür çıkış (Esc de çıkar). */
+/** Başlık: normalde sayfa başlığı + "Monitör modu"; monitörde yalnız ad + görünür çıkış (Esc de çıkar). Çıkış düğmesi
+ *  ve ipucu başlık satırında kalır — özet şeridini ("Son güncelleme") örtmez. */
 function OpsTopBar({ monitor, onEnter, onExit }: { monitor: boolean; onEnter: () => void; onExit: () => void }) {
   if (monitor) {
     return (
-      <>
-        <TvExitControl onExit={onExit} label="Monitör modundan çık" />
-        <h1 className="px-4 pt-3 text-xl font-bold">Operasyon Merkezi</h1>
-      </>
+      <div className="relative flex min-h-14 items-center px-4" data-testid="ops-monitor-bar">
+        <h1 className="text-xl font-bold">Operasyon Merkezi</h1>
+        <TvExitControl onExit={onExit} label="Monitör modundan çık" inline />
+      </div>
     );
   }
   return (
@@ -73,10 +74,10 @@ export function OperasyonMerkeziPage() {
   const first = pages?.[0];
   const rows = table.getRowModel().rows.map((r) => r.original);
 
-  // Uç anahtarı düşürdüyse (izin/modül) sütun hiç çizilmez; varlık ilk yanıttan öğrenilir.
+  // Sütun varlığı yanıtın `columns`ından (boş sonuçta da sütunlar durur); eski sunucuda satır anahtarlarından.
   useEffect(() => {
     if (!pages) return;
-    const next = opsKeyPresence(pages.flatMap((p) => p.data));
+    const next = pages[0]?.columns ?? opsKeyPresence(pages.flatMap((p) => p.data));
     setPresence((cur) => (samePresence(cur, next) ? cur : next));
   }, [pages]);
 
@@ -95,7 +96,8 @@ export function OperasyonMerkeziPage() {
         ref={setRoot}
         data-testid="ops-root"
         data-monitor={monitor.active ? "1" : "0"}
-        className={cn("relative flex min-h-0 flex-1 flex-col bg-background", monitor.active && "fixed inset-0 z-[60] text-[1.05rem]")}
+        // Yatay kaydırma çubuğu belirgin: detay paneli açıkken sağdaki sütunlara kaydırılabildiği görünsün.
+        className={cn("relative flex min-h-0 flex-1 flex-col bg-background [&_[data-list-surface=table]>div]:[--scrollbar-thumb:hsl(var(--primary)/0.45)]", monitor.active && "fixed inset-0 z-[60] text-[1.05rem]")}
       >
         <TabPortalProvider value={root}>
           <OpsTopBar monitor={monitor.active} onEnter={monitor.enter} onExit={monitor.exit} />
@@ -116,6 +118,7 @@ export function OperasyonMerkeziPage() {
                   placeholder="Ara..."
                   searchHint="Sipariş no, müşteri ya da kumaş"
                   tools={{ table, fetchAll, exportName: "Operasyon Merkezi" }}
+                  wrapNarrow
                 />
                 <DataTable<OpsTableRow>
                   table={table}

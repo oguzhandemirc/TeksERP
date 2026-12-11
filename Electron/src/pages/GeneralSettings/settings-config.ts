@@ -1351,6 +1351,29 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
     ],
   },
   {
+    // Zincir devere · dokuma · terbiye'yi birlikte ilgilendirir — terbiye kategorisinde (ve onun üretim kilidinde) durmaz.
+    // Yazma kapsamı `settings:work-orders` (backend settings-scopes) ile aynı.
+    id: "uretim-planlama",
+    label: "Üretim Planlama",
+    icon: ClipboardList,
+    get description() { return `“${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur” ekranının davranışı: birden çok aşamanın tek ${IS_EMRI_UST.ana.tekilKucuk} altında açılması.`; },
+    get keywords() { return `${IS_EMRI_UST.genel.tekilKucuk} oluştur aşama zincir ${IS_EMRI_UST.ana.tekilKucuk} devere dokuma terbiye nereden nereye çok aşama plan`; },
+    kind: "flags",
+    section: "production",
+    permissionAny: [SETTINGS_ADMIN_PERMISSION, "settings:work-orders"],
+    flags: [
+      {
+        // Backend `readWorkOrderChainEnabled` kayıt-yok değeri false ile birebir (bugünkü tek aşamalı iş emri).
+        key: "workOrderChainEnabled",
+        title: "Aşama zinciri",
+        get summary() { return `Devere, ${TERIM.dokumaIsEmri.cogulKucuk} ve ${TERIM.terbiyeIsEmri.cogulKucuk} tek seferde, tek ${IS_EMRI_UST.ana.tekilKucuk} altında açılabilir.`; },
+        defaultOn: false,
+        audience: ["Planlamacı"],
+        desc: `Açıkken “${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur” ekranında Nereden → Nereye seçiminde birden çok aşama (ör. dokumadan terbiyeye) seçilebilir; hepsi tek ${IS_EMRI_UST.ana.tekilKucuk} numarası altında doğar. Kapalıyken (varsayılan) her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamalıdır; yalnız-devere ${IS_EMRI_UST.ana.tekilKucuk} her durumda açılabilir.`,
+      },
+    ],
+  },
+  {
     id: "work-orders",
     get label() { return TERIM.terbiyeIsEmri.cogul; },
     icon: ClipboardList,
@@ -1381,15 +1404,6 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
         defaultOn: true,
         audience: ["Planlamacı"],
         get desc() { return `Açıkken (varsayılan) tablet ${TERIM.terbiyeIsEmri.tekilKucuk} formunda hedef en (cm) kutusu görünür. Kapalıyken kutu çizilmez ve gövdeye en gönderilmez; belgedeki gelen en yalnız belge satırında kalır.`; },
-      },
-      {
-        // Backend `readWorkOrderChainEnabled` kayıt-yok değeri false ile birebir (bugünkü tek aşamalı iş emri).
-        key: "workOrderChainEnabled",
-        title: "Aşama zinciri",
-        get summary() { return `Devere, ${TERIM.dokumaIsEmri.cogulKucuk} ve ${TERIM.terbiyeIsEmri.cogulKucuk} tek seferde, tek ${IS_EMRI_UST.ana.tekilKucuk} altında açılabilir.`; },
-        defaultOn: false,
-        audience: ["Planlamacı"],
-        desc: `Açıkken “${IS_EMRI_UST.genel.cumleBasi.yalin} oluştur” ekranında Nereden → Nereye seçiminde birden çok aşama (ör. dokumadan terbiyeye) seçilebilir; hepsi tek ${IS_EMRI_UST.ana.tekilKucuk} numarası altında doğar. Kapalıyken (varsayılan) her ${IS_EMRI_UST.genel.tekilKucuk} tek aşamalıdır; yalnız-devere ${IS_EMRI_UST.ana.tekilKucuk} her durumda açılabilir.`,
       },
       {
         key: "partyCodeAuto",
