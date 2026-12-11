@@ -14,7 +14,7 @@ import { buildPayload, WEAVING_ORDERS_QUERY_KEY } from "@/pages/Operations/Weavi
 import type { WeavingOrderFormValues } from "@/pages/Operations/WeavingOrders/schema";
 import { WORK_ORDER_NEW_PATH } from "@/pages/Operations/WorkOrders/oie/nav";
 import { IS_EMIRLERI_QUERY_KEY, isEmriService } from "../service";
-import { anaIsEmriPath } from "../paths";
+import { anaIsEmriPath, dokumaDetayPath } from "../paths";
 import type { PlanBody, PlanPreview, PlanStage } from "../types";
 import { buildPlanBody, finishingErrors, submitMode, warpingErrors, type FinishingValues, type WarpingValues } from "./stages";
 import { IS_EMRI_UST } from "@/lib/terim";
@@ -62,7 +62,7 @@ export function useCreateSubmit(i: Input) {
       toast.success(res.message ?? "Dokuma iş emri oluşturuldu.");
       void qc.invalidateQueries({ queryKey: [WEAVING_ORDERS_QUERY_KEY] });
       void qc.invalidateQueries({ queryKey: [IS_EMIRLERI_QUERY_KEY] });
-      navigateActive(`/operations/weaving-orders?search=${encodeURIComponent(res.data.weavingOrderNumber)}`);
+      navigateActive(dokumaDetayPath(res.data.id));
     });
 
   const previewPlan = async (weavingValues: WeavingOrderFormValues) => {

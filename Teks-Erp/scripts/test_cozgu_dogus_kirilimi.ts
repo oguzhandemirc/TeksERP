@@ -29,6 +29,7 @@ import { getWarpBeamTabletContext } from "../src/services/warp-beam-tablet.servi
 import { warpLengthFromWeight } from "../src/services/helpers/warp-beam-mount.helper";
 import { WARP_SPEC_YARN_DENIER_SELECT, warpSpecDenierLines, warpSpecKgPerMExact } from "../src/services/helpers/warp-spec-yarn.helper";
 import { buildCostInput, type CostSources } from "../src/services/helpers/cost-assembler.helper";
+import { costInputHash, parseCostInputSnapshot, serializeCostInput } from "../src/services/helpers/cost-snapshot.helper";
 import { yarnUsagePerM } from "../src/services/helpers/fabric-cost.helper";
 import { AppError } from "../src/utils/app-error";
 import { ensureTestDyeHouse } from "./fixture-subcontractor";
@@ -152,6 +153,13 @@ async function main(): Promise<void> {
     const priced = buildCostInput({ ...costSrc(monoRow), prices } as unknown as CostSources, { itemId: "i1" });
     const yarnLinesOk = priced.warp?.yarns?.length === 2 && priced.warp.yarns.map((y) => y.price?.amount.toString()).join(",") === "5,3";
     check("§5c iplik başına fiyat girdide (her ipliğin WARP_YARN satırı kendi fiyatıyla)", yarnLinesOk);
+    // Regresyon: katı fotoğraf şeması çözgü `yarns`ını tanımıyordu → maliyet detayı 400 "Tanınmayan anahtar: yarns".
+    let snapOk = false;
+    try {
+      const back = parseCostInputSnapshot(JSON.parse(JSON.stringify(serializeCostInput(priced))));
+      snapOk = back.warp?.yarns?.length === 2 && costInputHash(back) === costInputHash(priced);
+    } catch (e) { console.log("   ", (e as Error).message.slice(0, 200)); }
+    check("§5e ⭐ çok iplikli çözgü girdisi katı fotoğraf şemasından geçer, geri okunur, hash aynı", snapOk);
     const inSingle = buildCostInput(costSrc(singleRow), { itemId: "i1" });
     check("§5d tek iplikli kartta girdide `yarns` anahtarı YOK (inputHash bayt-aynı)", !!inSingle.warp && !("yarns" in inSingle.warp) && yarnUsagePerM(inSingle).warp?.kgPerM.equals(warpYarnKgExact(7000, 70, 1)) === true);
 

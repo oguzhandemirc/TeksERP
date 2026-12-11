@@ -49,7 +49,7 @@ describe("useCreateSubmit — ağ sözleşmesi", () => {
     const { clientToken, ...rest } = body;
     expect(typeof clientToken).toBe("string");
     expect(JSON.stringify(rest)).toBe(JSON.stringify(buildPayload(values)));
-    await waitFor(() => expect(navigateActive).toHaveBeenCalledWith("/operations/weaving-orders?search=DK1"));
+    await waitFor(() => expect(navigateActive).toHaveBeenCalledWith("/is-emirleri?dokuma=wo1"));
   });
 
   it("⭐ tek aşama terbiye: bugünkü tam form sayfasına gider, istek atmaz", () => {

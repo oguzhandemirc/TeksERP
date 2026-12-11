@@ -26,7 +26,7 @@ describe("opsDetailGroups", () => {
       "SP-0001": "/operations/orders/o1",
       "AE-0001": "/is-emirleri/ae1",
       "LV-0009": "/operations/warp-beams?search=LV-0009",
-      "DK-0007": "/operations/weaving-orders?search=DK-0007",
+      "DK-0007": "/is-emirleri?dokuma=w1",
       "TE-0003": "/operations/work-orders/t1",
       "SV-0001": "/operations/shipments/sh1",
       "FS-0002": "/operations/shipments/direct/sh2",
