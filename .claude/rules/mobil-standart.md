@@ -12,4 +12,4 @@ paths:
 - Kayıt yaratan çağrı deneme başına tek `clientToken` taşır (`attemptToken`).
 - Okutma geri bildirimi `signalScan`; Paper/AppModal/FlashList sözleşmesi.
 - `!== "mobile"` yazma; `clientType` güvenlik sınırı değil.
-- Bitince `npx tsc --noEmit` + `npm run lint` + `npx jest --runInBand`.
+- Bitince `npx tsc --noEmit` + `npm run lint` + dokunulan testler (`npx jest <yol>`); ajan yalnız kendi alanını koşar, tam set CI'da.

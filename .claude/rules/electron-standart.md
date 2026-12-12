@@ -11,4 +11,4 @@ paths:
 - İzin aynası `matchesPermission`; ekran izinsiz açılmaz.
 - Zod şeması ↔ Prisma `VarChar` hizalı; istek gövdesine yeni alanı iki uçta ekle.
 - Saat/gün `src/lib/factory-time.ts`ten; seçici doğrudan modal açar.
-- Bitince `npm run typecheck` + `npm run lint` + `npx vitest run`.
+- Bitince `npm run typecheck:plain` + `npm run lint` + dokunulan testler (`npx vitest run <yol>`); ajan yalnız kendi alanını koşar, tam set CI'da.
