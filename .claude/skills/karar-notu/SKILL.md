@@ -5,7 +5,7 @@ description: Yeni bir karar/saha bulgusu/tasarım kararını belge katmanına do
 
 # karar-notu
 
-Kök `CLAUDE.md` her oturumda yüklenir ve boyut kapısı vardır (`scripts/check-docs.mjs`: kök ≤ 26 KB). Hikâye köke GİRMEZ.
+Kök `CLAUDE.md` her oturumda yüklenir ve boyut kapısı vardır (`scripts/check-docs.mjs`: kök ≤ 12 KB). Hikâye köke GİRMEZ.
 
 ## Üç kat, üç yazım
 

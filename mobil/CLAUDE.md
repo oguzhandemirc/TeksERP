@@ -33,7 +33,7 @@ node ../deploy/mobil-grup-yayinla.mjs --grup=<test|oncu|genel> --paket=…   # O
 
 - **Okutma geri bildirimi üç ortak katman:** `services/scanFeedback.signalScan` (ekranlar `Haptics`i doğrudan çağırmaz; bekçi `src/test/scan-haptics.guard.test.ts`) · `hooks/useScanFeedback` · `components/ScannerRollStrip` (`rolls` EKLENME sırasında). Çok top okutan ekran `trigger="tap"`, tek okuyan `auto`. Ayrıntı `docs/standart/MOBIL.md` § okutma.
 - **Okutma kararı saf yüklem** (`scanClassify`); statü kontrolü çuval/sevkiyattan ÖNCE.
-- **İdempotency:** token mantıksal deneme başına, yalnız belirsiz hatada yapışır (`offline/entryAttempt.ts`); çuval mutasyonları online-only; çakışma 409'ları modal. `docs/kurallar/kk1.md`.
+- **İdempotency:** deneme jetonu `offline/entryAttempt.ts` (kural kökte); çuval mutasyonları online-only; çakışma 409'ları modal. `docs/kurallar/kk1.md`.
 - **Numara girişi:** modalda `NumpadInput` + `useNativeKeyboard`; `NumpadHost autoActivate` yalnız tek alanda. Metraj kaynağı CİHAZ ayarı (`deviceSettingsStore`).
 - **Sebep seçimi:** `ReasonPresetPicker` tek bileşen. `docs/kurallar/sebep-katalogu.md`.
 - Kısa kesim tek birleştirme `resolveShortCutConfig`. `docs/kurallar/tambur.md`.

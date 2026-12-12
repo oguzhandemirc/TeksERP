@@ -1,6 +1,6 @@
 # Test ve derleme — ne zaman ne koşar
 
-Bu dosya **kadansı** tarif eder: hangi kapı hangi anda koşar ve neyi garanti eder. Bekçi yazma sözleşmesinin tamamı `Teks-Erp/CLAUDE.md` § "Bekçi (test) yazma sözleşmesi"nde; alan → bekçi haritası `Teks-Erp/docs/BEKCI-HARITASI.md`'de.
+Bu dosya **kadansı** tarif eder: hangi kapı hangi anda koşar ve neyi garanti eder. Bekçi yazma sözleşmesinin tamamı `docs/RECETELER.md` § "Yeni bekçi"de; alan → bekçi haritası `Teks-Erp/docs/BEKCI-HARITASI.md`'de.
 
 Kural biçimi: [`README.md`](README.md).
 

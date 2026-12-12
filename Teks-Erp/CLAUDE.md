@@ -17,11 +17,11 @@ npm test                        # productionDbGate + tip + migration kapısı + 
 npx tsx scripts/run-all-tests.ts <ad-parçası>   # tek bekçi
 ```
 
-- Pull sonrası: `npm install` → `prisma:generate` → `prisma:migrate`. `migrate dev` yalnız yeni migration yazmak için ve `--create-only` + `DropForeignKey` satırları silinerek (DEFERRABLE FK'lar).
+- Pull sonrası: `npm install` → `prisma:generate` → `prisma:migrate`. Yeni migration kuralı kök § Yasaklar'da (`DropForeignKey` satırları FK'lar DEFERRABLE olduğu için silinir).
 - Prisma komutları `Teks-Erp/` içinden koşulur.
 - tsc "temiz" hükmü ÇIKIŞ KODUNDAN verilir; grep için `*:plain`.
 - `.env`: `PORT`, `DATABASE_URL`, `JWT_SECRET`; DB adı PROFİL değeridir, koda/dokümana sabitlenmez.
-- Yalnız kendi başlattığın PID'i durdur ya da ayrı port kullan; `pkill -f tsx` YASAK.
+- Yalnız kendi başlattığın PID'i durdur ya da ayrı port kullan (tek process kuralı kökte).
 
 ## Katmanlar
 
@@ -29,7 +29,6 @@ npx tsx scripts/run-all-tests.ts <ad-parçası>   # tek bekçi
 
 - `controllers/` HTTP + Zod · `services/` iş mantığı, transaction, `AuditService.log()` · `routes/` Swagger JSDoc + `verifyToken` + `requirePermission` · `middlewares/` (dizin kanonik).
 - Master data CRUD `BaseController` + `BaseService` (`searchFields`); liste/cursor/özet tek where `buildListWhere`.
-- Hata kodu `details.code`; kapalı modül 403 `MODULE_DISABLED`.
 
 ## İzin ve rol — katalog koda, atama panele
 
@@ -39,7 +38,8 @@ npx tsx scripts/run-all-tests.ts <ad-parçası>   # tek bekçi
 
 ## Veritabanı kuralları (her zaman)
 
-1. Her `@relation` kolonuna `@@index`. 2. Composite: eşitlik önce, range/order sonra. 3. Partial index ham SQL migration ile; partial unique için şemada `@@unique`. 4. Şema-dışı nesne `scripts/test_db_invariants.ts` envanterine yazılır; kırmızıya tepki silmek değil. 5. Yüksek hacim tablolar cursor pagination; `MAX_OFFSET=10000`. 6. Sorgulanan JSON için önce GIN. 7. `select`, `include` değil. 8. Karmaşık aggregation `$queryRaw`. 9. `createMany`. 10. Tx kısa, tx içinde dış I/O yok. 11. `tx.*` + `Promise.all` YASAK. 12. Büyük tabloya değen yeni uçta `EXPLAIN ANALYZE`. 13. Snapshot JSON listede çekilmez. 14. Canlıda index migration vardiya dışında; büyük tabloda migration başına `SET statement_timeout = 0;`.
+Numaralar eski listeyle aynı (atıflar bozulmasın); 2, 6–10, 12, 13 genel alışkanlıktır, `docs/standart/VERITABANI.md` § 10'a taşındı.
+1. Her `@relation` kolonuna `@@index`. 3. Partial index ham SQL migration ile; partial unique için şemada `@@unique`. 4. Şema-dışı nesne `scripts/test_db_invariants.ts` envanterine yazılır; kırmızıya tepki silmek değil. 5. Yüksek hacim tablolar cursor pagination; `MAX_OFFSET=10000`. 11. `tx.*` + `Promise.all` YASAK. 14. Canlıda index migration vardiya dışında; büyük tabloda migration başına `SET statement_timeout = 0;`.
 - Elle migration `npx tsx scripts/apply-migration.ts <ad> [--apply]`; `migrate resolve --applied` SQL'in koştuğunu doğrulamaz. Ayrıntı `docs/kurallar/deploy-kurulum.md`.
 - Zaman: her `DateTime` `@db.Timestamptz`; `PG_SESSION_OPTIONS` silinmez, `new Pool(` kuran her dosya geçirir; ham SQL'de çıplak `now()` (gerekçeli `-- tz-ok:`); fabrika günü `src/constants/time.ts`. Ayrıntı `docs/kurallar/raporlar.md`.
 - Decimal kolonda JS float yok — DB-side increment ya da `Prisma.Decimal`.
@@ -50,25 +50,10 @@ npx tsx scripts/run-all-tests.ts <ad-parçası>   # tek bekçi
 - SystemLog arşivi otomatik; kalıcı sayaç `SystemLog`tan değil kolondan okunur. Mutabakat kırmızısında bölüm daraltılmaz.
 - Bloat ölçümle (`index-health.sql`).
 
-## Yeni endpoint kontrol listesi
+## Yeni endpoint ve yeni bekçi
 
-- [ ] Yeni FK `@@index` · `prisma generate`
-- [ ] Service: tx + `AuditService.log()` (tx dışında) · Route: `verifyToken` + `requirePermission(kod)` + Swagger
-- [ ] Modül kapısı ADLANDIRILMIŞ (`module.middleware.ts`, `requireFinanceEnabled`); jenerik `requireModule("x")` YASAK
-- [ ] `app.ts` mount · fiziksel DELETE yok · `any` yok
-- [ ] Dış referans var-mı + `isActive` · `@unique` numara → `withBarcodeRetry`, sequence tx İÇİNDE
-- [ ] Durum geçişi atomik claim; claim'den SONRA içerik tx içinde taze okunur
-- [ ] Depo çuvalı içeriği `touchWarehouseSackTx`; PLANNED sevkiyat `touchShipmentPlannedTx`; içerik değişince `markSackContentChangedTx` (`Sack.notes` istisna)
-- [ ] Eski istemci ne yapar? (altı sözleşme tetiği) → gerekirse `client-version-policy.ts` `minVersion`; bekçi `test_client_policy.ts`
-
-## Bekçi (test) yazma sözleşmesi
-
-Altyapı `scripts/test_*.ts` — jest/vitest kurma. Server'sız entegrasyon varsayılan; HTTP ayaklı bekçi sunucusuz bölümünü beyanla atlar (yeşil ≠ kapsandı; `scripts/bekci-http.ts`). HTTP bekçileri kendi geçici kullanıcısını yaratır.
-- Fixture business-key ile; hardcoded UUID yok; veri `TEST-` ön ekli ve damgalı. Fason/kartela firması YALNIZ `scripts/fixture-subcontractor.ts`'ten. Yardımcı dosyaya `test_` ön eki verilmez.
-- Ortamdaki veriye bağımlı olunmaz; sayım kontrollerine körlük zemini konur.
-- Temizlik `finally`de, FK sırasıyla. Global durum yazan bekçinin ilk adımı `hedefDbEngeli()`; `SystemSetting` birebir geri yüklenir; muaf listesi keşifle kurulur ve iki yönlü denetlenir; bekçi kullanıcısı sert silinmez; RESTRICT FK'lı defter satırları (`rollVariance`, `warehouseMovement`) doğru sırayla temizlenir.
-- Çıktı `check(label, ok)` + `=== Sonuç: N geçti, M başarısız ===` + `process.exitCode = fail > 0 ? 1 : 0` (yeni `process.exit(` yasak, `test_process_exit_kalibi`); `$disconnect()` + `pool.end()` + sunucu/zamanlayıcı kapatılır, süreç doğal çıkar.
-- **Negatif sonda zorunlu**; yarış bekçisi elle açık tutulan tx ile kurulur. Harita `Teks-Erp/docs/bekci-harita/<alan>.md` (dizin `Teks-Erp/docs/BEKCI-HARITASI.md`); reçete `docs/RECETELER.md` § bekçi.
+- Yeni uç eklerken kontrol listesi: `docs/RECETELER.md` § "Yeni backend route + izin kodu" (sonundaki "Kısa kontrol listesi" dahil).
+- Bekçi altyapısı `scripts/test_*.ts`; jest/vitest kurma. Yazım sözleşmesi `docs/RECETELER.md` § "Yeni bekçi"; **negatif sonda zorunlu**. Harita `Teks-Erp/docs/bekci-harita/<alan>.md`.
 
 ## Paketler
 

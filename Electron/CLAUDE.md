@@ -30,7 +30,7 @@ JWT yalnız `permissions[]`; `useRoleAccess` + `<PermissionGate>` yazma butonlar
 
 ## Sayfa kalıpları
 
-- **Yeni master data sayfası:** `pages/<Module>/` → `types.ts` · `service.ts` (`createCrudService`) · `schema.ts` (zod — backend master-data CRUD'da Zod YOK, panel şeması tek kapıdır; `max(n)` = `@db.VarChar(n)`) · `columns.tsx` · `<Module>FormDialog.tsx` + `<Module>Page.tsx`. Route `content-routes.tsx` + backend `screen-catalog.ts` girdisi (`modul` zorunlu); hub karosu (izin route ile birebir) ya da `command-entries.ts`; **Sidebar'a satır EKLENMEZ**. Reçete `docs/RECETELER.md` § Electron sayfası.
+- **Yeni master data sayfası:** `pages/<Module>/` → `types.ts` · `service.ts` (`createCrudService`) · `schema.ts` (zod — backend master-data CRUD'da Zod YOK, panel şeması tek kapıdır; `max(n)` = `@db.VarChar(n)`) · `columns.tsx` · `<Module>FormDialog.tsx` + `<Module>Page.tsx`. Route `content-routes.tsx` + backend `screen-catalog.ts` girdisi (`modul` zorunlu); hub karosu (izin route ile birebir) ya da `command-entries.ts`. Yeni ekran yan menüde bulunabilir OLMALI: menü karolardan üretilir, yolu `components/layout/nav-subgroups.ts`te doğru süreç grubuna yaz (`nav-subgroups.test.ts` "Diğer"e düşeni yakalar); `Sidebar.tsx`'e elle satır yazılmaz. Reçete `docs/RECETELER.md` § Electron sayfası.
 - **Sayfa iskeleti:** `<PageShell>` · sabit `PageHeader`/toolbar · TEK kaydırıcı `<PageBody min-h-0>` · `<PageFooter>`. Sonsuz kaydırma otomatik; "Daha Fazla Yükle" YOK.
 - **Gezinme:** geri daima `PageHeader` üzerinden yedeğe düşer; derinlik `tabs/history-depth.ts`, `location.key` ile çözülmez. Ayrıntı `docs/kurallar/filtre-liste.md`.
 - **Picker:** `loadAllForPicker(service)`; inline `pageSize:N` yazma.

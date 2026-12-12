@@ -9,7 +9,7 @@
 // NE ÖLÇER (gerçek kanca, sahte HOME + geçici git deposu; kullanıcı hafızasına dokunmaz):
 //   §1 "## GÜNCEL DURUM" bölümü basılır, öteki bölümler basılmaz
 //   §2 bölüm yoksa yalnız ilk 15 satır
-//   §3 dev bölüm TAVANI (2.000 karakter) aşmaz, kesik notu taşır
+//   §3 dev bölüm TAVANI (1.200 karakter) aşmaz, kesik notu taşır
 //   §4 hafıza dosyası yoksa ve TEKSERP_HOOK_SKIP=1 iken sessiz, çıkış 0
 //   §5 (yerel) gerçek hafıza dosyasıyla çıktı ≤ tavan — dosya yoksa ⏭ beyanla
 // Kalıcı sonda: `--sonda` — kancanın bozulmuş kopyaları (tavan kaldırıldı · bölüm seçimi
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 const KOK = join(dirname(fileURLToPath(import.meta.url)), "..");
 const KANCA = join(KOK, "scripts", "claude-hooks", "oturum-baslangic.mjs");
-const TAVAN = 2000;
+const TAVAN = 1200;
 const SONDA = process.argv.includes("--sonda");
 
 let pass = 0;

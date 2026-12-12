@@ -1,6 +1,6 @@
 ---
 name: bekci-kos
-description: Bir değişiklikten sonra hangi bekçilerin (scripts/test_*.ts, vitest, jest) koşulacağını bulur ve koşturur; sonucu çıkış koduyla yorumlar. "testleri koş", "bekçileri çalıştır", "bu değişiklik neyi kırar" dendiğinde ve her kod değişikliğinin sonunda kullan.
+description: Bir değişiklikten sonra hangi bekçilerin (scripts/test_*.ts, vitest, jest) koşulacağını bulur ve koşturur; sonucu çıkış koduyla yorumlar. "testleri koş", "bekçileri çalıştır", "bu değişiklik neyi kırar" dendiğinde ve davranış değiştiren kod değişikliği bitince kullan; görünüm işinde (yerleşim, metin) yalnız dokunulan dosyaların testleri koşulur.
 ---
 
 # bekci-kos
