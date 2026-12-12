@@ -18,7 +18,7 @@ Master-data CRUD sayfası altı dosyaya bölünür ve her dosyanın tek işi var
 - **[EL-04]** Sayfaya özel saf yardımcıyı (biçimleme, eşleme, karar tablosu) ayrı dosyaya çıkar ve yanına `.test.ts`'ini koy · zorlama: insan:"saf mı" ölçülemez · kanıt: `pages/System/Clients/clients-utils.ts` + `clients-utils.test.ts` (2026-09-04, en yeni referans sayfa) · devralınan: yok
 - **[EL-05]** Basit master-data formunu `EntityFormDialog` sarmalayıcısıyla kur; kendi `useForm`'unu yalnız satır kalemli/karma form için aç · zorlama: insan:form karmaşıklığı ölçülemez · kanıt: 26 FormDialog'un 12'si sarmalayıcı; kendi form'unu kuran 14 dosyanın hepsi ≥118 satır (ortalama ~340) · devralınan: yok
 
-Route kaydı, `screen-catalog.ts` girdisi, hub karosu / komut paleti girişi ve "Sidebar'a satır EKLENMEZ" kuralı `Electron/CLAUDE.md` § Sayfa kalıpları ile `docs/RECETELER.md` § Electron sayfası'ndadır.
+Route kaydı, `screen-catalog.ts` girdisi, hub karosu / komut paleti girişi ve yan menü kuralı (elle `Sidebar.tsx` satırı yok; yol `nav-subgroups.ts` grubuna yazılır) `Electron/CLAUDE.md` § Sayfa kalıpları ile `docs/RECETELER.md` § Electron sayfası'ndadır.
 
 ## 2 · İskelet
 

@@ -39,6 +39,17 @@ Mekanik kapı: Kısmen VAR, adım başına dağınık: test_permission_catalog.t
 - Mobil `MobilePermission` union'a eklemeyi unutmanın `has()` üzerinden SESSİZ `false` ürettiği uyarısı yalnız mobil kaynak yorumunda; Teks-Erp/CLAUDE.md:244 'bekçi orayı taramaz' diyerek TERSİNİ ima ediyor.
 - Adımların SIRASI hiçbir yerde yazılı değil (kapı `verifyToken`dan sonra, `router.use` satırından önce tanımlanan uç kapısız kalır — yalnız route dosyası yorumunda).
 
+### Kısa kontrol listesi (2026-12-12'de `Teks-Erp/CLAUDE.md`'den taşındı)
+
+- [ ] Yeni FK `@@index` · `prisma generate`
+- [ ] Service: tx + `AuditService.log()` (tx dışında) · Route: `verifyToken` + `requirePermission(kod)` + Swagger
+- [ ] Modül kapısı ADLANDIRILMIŞ (`module.middleware.ts`, `requireFinanceEnabled`); jenerik `requireModule("x")` YASAK
+- [ ] `app.ts` mount · fiziksel DELETE yok · `any` yok
+- [ ] Dış referans var-mı + `isActive` · `@unique` numara → `withBarcodeRetry`, sequence tx İÇİNDE
+- [ ] Durum geçişi atomik claim; claim'den SONRA içerik tx içinde taze okunur
+- [ ] Depo çuvalı içeriği `touchWarehouseSackTx`; PLANNED sevkiyat `touchShipmentPlannedTx`; içerik değişince `markSackContentChangedTx` (`Sack.notes` istisna)
+- [ ] Eski istemci ne yapar? (altı sözleşme tetiği) → gerekirse `client-version-policy.ts` `minVersion`; bekçi `test_client_policy.ts`
+
 ## Yeni servis metodu
 
 Mekanik kapı: KISMİ. Var olanlar: `Teks-Erp/eslint.config.mjs` (tx closure + `Promise.all` · route/controller'da `lib/prisma` import · `notIn: []` · `orderBy: { batchNumber }` · jenerik `requireModule()`) · tip geçidi (`npm run typecheck` + `npm run typecheck:scripts`; hüküm ÇIKIŞ KODUNDAN verilir) · bekçi paketi (`Teks-Erp/scripts/run-all-tests.ts`, tip + üretim-DB + migration durumu geçitleriyle). Kapısı OLMAYANLAR: servis biçimi (fonksiyon mu class mı), zarfı kimin kurduğu, dönüşün adlandırılmış DTO'ya bağlanması — üçü de yalnız insan incelemesiyle tutulur. Standart metni: `docs/standart/BACKEND.md` (§3 anatomi · §4 biçim · §5 zarf · §6 projeksiyon · §11 boyut).
@@ -271,6 +282,13 @@ Mekanik kapı: KISMİ. Var olanlar: `scripts/check-migrations.mjs` GATE 4 (untra
 - `process.exitCode = fail>0?1:0`ın gerekçesi (koşucunun doğruluk kaynağı exit kodu + `!res.error`) belgede yok; format kuralı var, sebebi yok.
 - Bekçi standardının TAMAMINI anlatan tek bir belge yok — bilgi dört .md'ye ve üç kod dosyasının başlık yorumuna dağılmış.
 
+### Kısa özet (2026-12-12'de `Teks-Erp/CLAUDE.md`'den taşındı)
+
+- Server'sız entegrasyon varsayılan; HTTP ayaklı bekçi sunucusuz bölümünü beyanla atlar (yeşil ≠ kapsandı; `scripts/bekci-http.ts`); HTTP bekçisi kendi geçici kullanıcısını yaratır.
+- Fixture business-key ile, veri `TEST-` önekli ve damgalı; ortamdaki veriye bağlanılmaz; sayım kontrolüne körlük zemini.
+- Temizlik `finally`de FK sırasıyla; RESTRICT FK'lı defter satırları (`rollVariance`, `warehouseMovement`) doğru sırayla silinir; bekçi kullanıcısı sert silinmez.
+- Yarış bekçisi elle açık tutulan tx ile kurulur. Negatif sonda zorunlu.
+
 ## Belge bölme (`docs/standart` boyut tavanı)
 
 Mekanik kapı: `scripts/check-docs.mjs` — tavan 24 KB (SERT, CI kırmızı) + tavana 3 KB'tan az kalınca ADVISORY. Tavan YÜKSELTİLMEZ; dosya BÖLÜNÜR.
@@ -333,7 +351,7 @@ Mekanik kapı: KISMEN VAR, dört ayrı bekçi — hiçbiri prosedürün tamamın
 11. Sekme başlığı/ikonu otomatik: `resolveTabMeta` sabit eşleme → palet kataloğu → son-segment fallback. Hub/sistem sayfaları için `STATIC` eşlemesine elle satır gerekir. <sub>(Electron/src/components/layout/tabs/tab-meta.ts:28-46 (STATIC), :74 (allCommandEntries.find), :83 (titleFromSegment fall)</sub> — atlanırsa: Sekmede Türkçe başlık yerine slug'dan üretilmiş ad çıkar (ör. 'Station Efficiency') ve ikon jenerik FileText olur.
 12. `queryKey` string'i seç ve CrudPage ile useCrudMutations'a AYNI değeri ver — invalidasyon ad alanı odur. <sub>(Electron/src/components/layout/CrudPage.tsx:33,118,204,271 · Electron/src/hooks/useCrudMutations.ts:11-13 `qc.invalidate)</sub> — atlanırsa: Kayıt/silme sonrası liste tazelenmez (kullanıcı 'kaydolmadı' sanır) ya da başka sayfanın sorgusunu tazeler; Yenile düğmesi ölü query-key'e vurur.
 13. Rapor sayfasıysa palet/karo izni `report:<domain>` kalıbında olmak zorunda (domain = /reports/<domain> segmenti). <sub>(Electron/src/components/layout/command-entries.test.ts:67-71 (her /reports/ girişi `report:${domain}` taşımalı))</sub> — atlanırsa: Palet girişi görünür ama tıklayınca /forbidden — rapor domain izni ile route izni ayrışır.
-14. Sidebar'a satır EKLENMEZ — giriş hub karosundan olur; sidebar satırı yalnız kök gruplar içindir ve modül bayrağı `featureFlag` alanıyla taşınır. <sub>(Electron/src/components/layout/nav-config.ts:12-48 (NavItem/featureFlag sözleşmesi), :55-70 (navGroups yalnız 6 kök satı)</sub> — atlanırsa: Sidebar şişer; ayrıca satır bayrak alanı olmadan eklenirse modül kapalı kurulumda menüde durur, backend 403 döner.
+14. `Sidebar.tsx`e elle satır yazılmaz — yan menü karolardan ve `components/layout/nav-subgroups.ts` süreç gruplarından üretilir; yeni ekranın yolu doğru gruba yazılır (yeni ekran menüde bulunabilir OLMALI, `nav-subgroups.test.ts` "Diğer"e düşeni yakalar); sidebar satırı yalnız kök gruplar içindir ve modül bayrağı `featureFlag` alanıyla taşınır. <sub>(Electron/src/components/layout/nav-config.ts:12-48 (NavItem/featureFlag sözleşmesi), :55-70 (navGroups yalnız 6 kök satı)</sub> — atlanırsa: Sidebar şişer; ayrıca satır bayrak alanı olmadan eklenirse modül kapalı kurulumda menüde durur, backend 403 döner.
 15. BOYUT sınırları yeni ve dokunulan dosyada zorunludur: dosya ≤300 · `*Page.tsx` ≤200 · `*FormDialog.tsx` ≤200 · fonksiyon ≤80 · parametre ≤4 (satır = KOD satırı; yorum ve boş satır SAYILMAZ). Muafiyet ADLI `files` override'ı ile verilir, heuristikle değil. <sub>(docs/standart/ELECTRON.md §10 [EL-35]/[EL-36]/[EL-37] · docs/standart/ILKELER.md §6 · kapı: `eslint max-lines`/`max-lines-per-function` (warn) + `node scripts/check-lint-baseline.mjs --proje=electron`)</sub> — atlanırsa: Uyarı kapı değildir (eslint uyarıyla çıkış kodu 0 döner); tavan olmadan `warn` sessizce birikir — 2026-09-03/04'te açılan sayfalar 442/304/257 satırla tam böyle geçti.
 16. Kalıbın TAMAMI `docs/standart/ELECTRON.md`'dedir (iskelet · `apiClient` tek kapısı · sunucu süzmesi · TEK hata toast'ı · izin aynası · şema ↔ Prisma `VarChar` hizası · named export · testin yeri); kadans ve kapılar `docs/standart/TEST-VE-DERLEME.md`'de. Tip kontrolü `npm run typecheck` ile koşulur. <sub>(docs/standart/TEST-VE-DERLEME.md [TD-21])</sub> — atlanırsa: Çıplak `npx tsc --noEmit` kök tsconfig `files: []` + `references` yüzünden HİÇBİR dosyayı derlemez; "tsc temiz" cümlesi hiçbir şey ölçmez (CI'ın Type-check adımı 2026-09-05'e dek tam bu yüzden no-op'tu, 9 tip hatası main'de bir gün durdu).
 

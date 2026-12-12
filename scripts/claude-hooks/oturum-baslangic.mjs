@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-export const TAVAN_KARAKTER = 2000;
+export const TAVAN_KARAKTER = 1200;
 export const YEDEK_SATIR = 15;
 const KESIK = "\n…(kesildi — tamamı hafızada: yapilacaklar-listesi.md)\n";
 
