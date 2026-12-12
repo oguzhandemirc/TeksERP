@@ -1,18 +1,11 @@
 ---
 name: electron-admin-page
-description: Adnan Şahin ERP Admin uygulamasında yeni bir CRUD sayfası iskeleti üretir. types/service/schema/columns/FormDialog/Page dosyalarını ayrı ayrı oluşturur, route ve (gerekirse) tanımlar kartını ekler. Tek satırda yüzlerce kod barındıran monolit sayfa yazmaz.
+description: TeksERP yönetim panelinde (`Electron/`) yeni bir CRUD sayfası iskeleti üretir. types/service/schema/columns/FormDialog/Page dosyalarını ayrı ayrı oluşturur, route ve (gerekirse) tanımlar kartını ekler. Tek satırda yüzlerce kod barındıran monolit sayfa yazmaz.
 ---
 
 # electron-admin-page
 
 Yeni admin CRUD sayfası eklerken bu skill'i kullan. Çıktı = 5–6 küçük dosya + router/tile güncellemesi.
-
-## Kullanım
-
-Kullanıcı şunlardan birini söylediğinde tetikle:
-- "Yeni bir <X> sayfası ekle"
-- "Müşteri/İstasyon/Hata Tipi sayfası yaz"
-- "Şu modül için CRUD sayfası lazım"
 
 ## Soracakların
 
@@ -20,7 +13,7 @@ Kullanıcı şunlardan birini söylediğinde tetikle:
 2. **Backend endpoint** (ör. `/api/customers`)
 3. **Permission kodu** (ör. `customer:read`, `customer:write`)
 4. **Alanlar** — her alan için: ad, tip (string/number/boolean/date/select), zorunluluk, validasyon
-5. **Sidebar konumu:** Tanımlar hub'ı altında mı (`tile-config.ts`'e kart eklenecek), yoksa root sidebar'a mı (Yetkilendirme/Sistem altı)?
+5. **Giriş noktası:** Tanımlar hub'ı karosu mu (`tile-config.ts`; izin listesi route ile birebir), yoksa komut girdisi mi (`src/components/layout/command-entries.ts`)? Sidebar'a satır eklenmez (`Electron/CLAUDE.md` § Sayfa kalıpları).
 
 ## Üreteceğin dosyalar
 
@@ -41,11 +34,11 @@ Ardından şunları **güncelle**:
 
 ## Kurallar
 
-- Dosya başına 300 satır limiti. Form 5+ alan içeriyorsa form sub-bileşenlere böl.
+- Satır tavanı: dosya ≤300, `<Module>Page.tsx` ≤200, `<Module>FormDialog.tsx` ≤200 (`Electron/CLAUDE.md` § Sayfa kalıpları). Form 5+ alan içeriyorsa form sub-bileşenlere böl.
 - `<Module>Page.tsx` **orkestrasyonu yazmaz** — onu `<CrudPage<T>>` (`components/layout/CrudPage.tsx`) yapar (state, mutation, dialog açma, tablo, silme onayı). Sayfa yalnızca props verir. Tablo/form/kolon mantığını sayfaya gömme.
 - `useCrudMutations` mutation'ında `onError` toast EKLEME — `apiClient` zaten gösteriyor.
 - `any` yasak. Backend tipi belirsizse önce `Teks-Erp/prisma/schema.prisma` veya `Electron/src/types/`'ten doğrula.
-- Yeni paket eklemen gerekiyorsa **önce kullanıcıdan onay al**. Allowed packages tablosu `Electron/CLAUDE.md`'de.
+- Yeni paket eklemen gerekiyorsa **önce kullanıcıdan onay al**. Paket kümesi ve karar kaydı `docs/standart/KUTUPHANELER.md` §2.2.
 - Sidebar'a doğrudan satır ekleme — Tanımlar hub'ından geçer.
 
 ## İskelet Şablonları
@@ -96,4 +89,4 @@ export const <module>Columns: ColumnDef<<Module>>[] = [ /* sütunlar */ ];
 - [ ] Tablo backend'den veri çekiyor mu?
 - [ ] Yeni/Düzenle/Sil akışı çalışıyor mu?
 - [ ] Permission kontrolü doğru mu? (yetkisiz kullanıcı butonu görmüyor)
-- [ ] Hiçbir dosya 300 satırı aştı mı?
+- [ ] Satır tavanları (dosya 300 · Page 200 · FormDialog 200) aşıldı mı?

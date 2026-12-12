@@ -1,18 +1,11 @@
 ---
 name: electron-ipc-handler
-description: Adnan Şahin ERP Admin uygulamasında yeni bir typed IPC kanalı (main ↔ renderer) eklerken kullanılır. shared contract → main handler → preload bridge → renderer çağrısı dört adımı atomik tutar. Renderer'a `electron`/`fs` sızdırmaz.
+description: TeksERP yönetim panelinde (`Electron/`) yeni bir typed IPC kanalı (main ↔ renderer) eklerken kullanılır. shared contract → main handler → preload bridge → renderer çağrısı dört adımı atomik tutar. Renderer'a `electron`/`fs` sızdırmaz.
 ---
 
 # electron-ipc-handler
 
 Renderer'dan main process'e güvenli, tipli bir kanal eklemek için bu skill'i kullan. Çıktı = 1 yeni handler dosyası + 3 dosyada güncellenmiş tip/bridge/registry.
-
-## Kullanım
-
-Kullanıcı şu cümlelerden birini söylediğinde tetikle:
-- "Renderer'dan <X> yapmak istiyorum" (file save, print, system info...)
-- "Main process'te <Y> kanalı ekle"
-- "Preload'a <Z> bridge'i ekle"
 
 ## Süreç (4 ZORUNLU adım)
 
@@ -29,12 +22,14 @@ export interface ApiBridge {
 ```
 
 ### 2. `electron/ipc/<domain>.ipc.ts` (yeni dosya)
+Kayıt yalnız `handleTrusted` / `onTrusted` (`electron/security/trusted-ipc.ts`) ile yapılır; çıplak `ipcMain.*` kaydını `src/test/trusted-ipc.test.ts` reddeder.
 ```ts
-import { ipcMain, dialog } from "electron";
+import { dialog } from "electron";
+import { handleTrusted } from "../security/trusted-ipc.js";
 
 export function register<Domain>Ipc(): void {
-  ipcMain.handle("<domain>:<action>", async (_e, arg) => {
-    /* iş mantığı */
+  handleTrusted("<domain>:<action>", async (_e, arg: unknown) => {
+    /* girdiyi doğrula, sonra iş mantığı */
   });
 }
 ```
@@ -62,8 +57,8 @@ const path = await window.api.file.saveDialog({ defaultName: "rapor.xlsx" });
 - **Kanal adı:** `<domain>:<action>` formatı. Örn: `file:save-dialog`, `print:document`.
 - **Renderer'dan `electron`/`fs`/`path`/`child_process`/`os` import ETME.** ESLint kuralı yakalar; yakalamasa bile kural budur.
 - **Validation:** main tarafında girdiyi doğrula (URL whitelist, path traversal, vs). `system.ipc.ts`'deki `openExternal` örneği gibi.
-- **Error propagation:** `ipcMain.handle` reject olursa renderer'da Promise reject olur. Mesajı kullanıcıya doğrudan gösterme — sanitize et.
-- **Yeni native paket gerekiyorsa onay al.** Allowed packages `Electron/CLAUDE.md`'de.
+- **Error propagation:** handler reject olursa renderer'da Promise reject olur. Mesajı kullanıcıya doğrudan gösterme — sanitize et.
+- **Yeni native paket gerekiyorsa onay al.** Paket kümesi `docs/standart/KUTUPHANELER.md` §2.2.
 
 ## Ne ZAMAN bu skill'i KULLANMA
 
